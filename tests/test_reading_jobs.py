@@ -6,6 +6,7 @@ import asyncio
 import json
 import time
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -16,7 +17,7 @@ from facetmark.db import ensure_vec_tables, upsert_content_vector, upsert_intent
 from facetmark.enrich import Enrichment, store_enrichment, targets
 from facetmark.enrich.prompts import resolve_summary_language, summary_prompt_hash
 from facetmark.fetch import store as fetchstore
-from facetmark.fetch.client import BatchResult, FetchResult, Verdict
+from facetmark.fetch.client import BatchResult, FetchResult, Verdict, fetch_many
 from facetmark.providers import Provider, ProviderError
 
 
@@ -30,6 +31,7 @@ def client(tmp_path, monkeypatch):
         raise AssertionError("A reading job must not construct a combined provider")
 
     monkeypatch.setattr(admin, "get_provider", forbidden)
+    fake_fetch(monkeypatch)
     with TestClient(create_app(settings), client=("127.0.0.1", 40001)) as test:
         test.headers["Authorization"] = f"Bearer {test.app.state.fm.token}"
         yield test
@@ -190,6 +192,7 @@ def test_selected_summary_uses_chat_only_and_retires_stale_vectors(client, monke
     other = save(client, "other", body="A separate article", enriched=True)
     private = save(client, "private", url="https://private.test/item")
     vectors(client, [selected, other])
+    contacted = fake_fetch(monkeypatch)
     instances = configure_chat(client, monkeypatch)
     state = client.app.state.fm
     state.pending_settings["embed_dim"] = 16
@@ -200,7 +203,7 @@ def test_selected_summary_uses_chat_only_and_retires_stale_vectors(client, monke
     job = wait_job(client)
     assert job["state"] == "done", job
     assert job["planned"] == job["done"] == ["enrich"]
-    assert job["params"]["fetch"] is False
+    assert job["params"]["fetch"] is True and not contacted
     assert job["items"] == {"done": 1, "total": 1, "failed": 0}
     assert len(instances) == 1 and len(instances[0].prompts) == 1
     assert instances[0].settings.base_url == "https://chat.test/v1"
@@ -215,7 +218,22 @@ def test_selected_summary_uses_chat_only_and_retires_stale_vectors(client, monke
 
 
 def test_summary_requires_only_chat_test_and_consent(client, monkeypatch):
-    bid = save(client, "title only")
+    bid = save(client, "uncached")
+    fetched = []
+    source = "The backup tool verifies each snapshot before restoring files."
+
+    def website(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nAllow: /\n")
+        fetched.append(str(request.url))
+        return httpx.Response(200, headers={"content-type": "text/html"},
+                              text=f"<html><body><article><p>{source}</p></article></body></html>")
+
+    async def fetch_fixture(urls, *, policy, on_result, client=None):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(website)) as transport:
+            return await fetch_many(urls, client=transport, policy=policy, on_result=on_result)
+
+    monkeypatch.setattr(fetchstore, "fetch_many", fetch_fixture)
     body = {"mode": "summarize", "bookmark_ids": [bid]}
     assert client.post("/admin/jobs/start", json={**body, "confirmed": True}).status_code == 409
     instances = configure_chat(client, monkeypatch)
@@ -226,9 +244,44 @@ def test_summary_requires_only_chat_test_and_consent(client, monkeypatch):
     admin.remember_probe(state.probe_results, "chat", admin.probe_fingerprint(state.settings, "chat"),
                          {"ok": True, "model": state.settings.chat_model}, state.settings)
     assert client.post("/admin/jobs/start", json={**body, "confirmed": True}).status_code == 200
-    assert wait_job(client)["state"] == "done"
+    job = wait_job(client)
+    assert job["state"] == "done", job
     assert len(instances[0].prompts) == 1
-    assert state.conn.execute("SELECT basis FROM enrichment WHERE bookmark_id=?", (bid,)).fetchone()[0] == "title"
+    assert fetched == ["https://reading.test/uncached"]
+    assert source in instances[0].prompts[0]
+    assert state.conn.execute("SELECT basis FROM enrichment WHERE bookmark_id=?", (bid,)).fetchone()[0] == "body"
+
+
+def test_failed_fetch_does_not_generate_a_summary_and_resume_uses_new_text(client, monkeypatch):
+    url = "https://reading.test/blocked"
+    bid = save(client, "blocked", enriched=True)
+    cached = save(client, "cached", body="Already saved source text.")
+    assert client.get("/bookmarks?status=done").json()["total"] == 0
+    assert client.get("/bookmarks?status=pending").json()["total"] == 2
+    hit = client.get("/quick?q=blocked").json()["hits"][0]
+    assert hit["bookmark_id"] == bid and not hit["summary"] and not hit["snippet"]
+    contacted = fake_fetch(monkeypatch, failures=(url,))
+    instances = configure_chat(client, monkeypatch)
+    response = client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True})
+    assert response.status_code == 200, response.text
+    first = wait_job(client)
+    assert first["state"] == "partial" and first["items"] == {"total": 2, "done": 2, "failed": 1}
+    assert contacted == [url]
+    assert len(instances[0].prompts) == 1 and "Already saved source text." in instances[0].prompts[0]
+    indexed = client.get(f"/bookmark/{bid}?body=true").json()["indexed"]
+    assert indexed["error"] and indexed["browser_pending"]
+    assert client.get("/bookmarks?status=failed").json()["items"][0]["bookmark_id"] == bid
+    assert client.get("/bookmarks?status=done").json()["items"][0]["bookmark_id"] == cached
+    assert not client.get("/bookmarks?status=failed").json()["items"][0]["summary"]
+
+    # The browser extension or a separate fetch may have supplied text in the meantime.
+    state = client.app.state.fm
+    fetchstore.store_body(state.conn, bid, body="Source text recovered before resume.")
+    assert client.post("/admin/jobs/resume", json={"resume_id": first["id"], "confirmed": True}).status_code == 200
+    assert wait_job(client)["state"] == "done"
+    assert contacted == [url]
+    assert len(instances[1].prompts) == 1 and "Source text recovered before resume." in instances[1].prompts[0]
+    assert client.get(f"/bookmark/{bid}").json()["indexed"]["summary_basis"] == "body"
 
 
 def test_chat_probe_does_not_construct_an_embedding_provider(client, monkeypatch):
@@ -475,9 +528,8 @@ def test_limit_applies_to_selected_pending_work_only(client, monkeypatch, mode):
     })
     assert response.status_code == 200
     assert wait_job(client)["items"] == {"done": 1, "total": 1, "failed": 0}
-    if mode == "fetch":
-        assert contacted == ["https://reading.test/first"]
-    else:
+    assert contacted == ["https://reading.test/first"]
+    if mode == "summarize":
         assert len(instances[0].prompts) == 1
         assert "https://reading.test/first" in instances[0].prompts[0]
 
@@ -545,7 +597,8 @@ async def test_summary_shutdown_drains_model_tasks_before_closing_provider(tmp_p
     settings = Settings(data_dir=tmp_path, use_mock_provider=True, enrich_concurrency=2)
     conn = open_db(settings.db_path)
     for i in range(2):
-        service.save_bookmark(conn, f"https://reading.test/{i}", settings=settings)
+        bid = service.save_bookmark(conn, f"https://reading.test/{i}", settings=settings)["bookmark_id"]
+        fetchstore.store_body(conn, bid, body="Saved source text.")
     conn.close()
     entered = asyncio.Event()
     events = []
@@ -587,6 +640,7 @@ def test_scoped_summary_preview_and_execution_skip_exclusions_and_private_rows(c
     excluded = save(client, "chosen excluded")
     save(client, "outside")
     save(client, "chosen private", url="https://private.test/excluded")
+    contacted = fake_fetch(monkeypatch)
     instances = configure_chat(client, monkeypatch)
     scope = {"q": "chosen", "exclude_ids": [excluded]}
     preview = client.post("/admin/jobs/preview", json={"mode": "summarize", "scope": scope}).json()
@@ -599,15 +653,15 @@ def test_scoped_summary_preview_and_execution_skip_exclusions_and_private_rows(c
     data = client.get("/bookmarks", params={"q": "chosen", "status": "done"}).json()
     assert [row["bookmark_id"] for row in data["items"]] == [first]
     assert data["items"][0]["summary"] == "A fresh reading summary."
-    assert data["items"][0]["summary_basis"] == "title"
+    assert data["items"][0]["summary_basis"] == "body"
+    assert contacted == ["https://reading.test/chosen first"]
 
 
-def test_preview_rejects_changed_library_and_title_only_changes_are_eligible(client, monkeypatch):
-    bid = save(client, "before", enriched=True)
+def test_preview_rejects_changed_library_without_reprocessing_valid_summary(client, monkeypatch):
+    save(client, "before", body="Existing text.", enriched=True)
     configure_chat(client, monkeypatch)
-    state = client.app.state.fm
     assert client.post("/admin/jobs/preview", json={"mode": "summarize"}).json()["total"] == 0
-    state.conn.execute("UPDATE bookmark SET title='after' WHERE id=?", (bid,))
+    save(client, "legacy", enriched=True)
     preview = client.post("/admin/jobs/preview", json={"mode": "summarize"}).json()
     assert preview["total"] == 1
     save(client, "added after preview")
@@ -619,7 +673,7 @@ def test_preview_rejects_changed_library_and_title_only_changes_are_eligible(cli
 
 def test_failure_filter_retry_does_not_reprocess_success(client, monkeypatch):
     failed = save(client, "will fail", enriched=True)
-    save(client, "successful", enriched=True)
+    save(client, "successful", body="Source of previous summary.", enriched=True)
     configure_chat(client, monkeypatch, fail=True)
     client.post("/admin/jobs/start", json={"mode": "summarize", "bookmark_ids": [failed], "force": True, "confirmed": True})
     assert wait_job(client)["state"] == "partial"
@@ -638,6 +692,8 @@ async def test_pause_drains_inflight_work_and_restart_resumes_original_snapshot(
     settings = Settings(data_dir=tmp_path, use_mock_provider=True, enrich_concurrency=2)
     conn = open_db(settings.db_path)
     ids = [service.save_bookmark(conn, f"https://resume.test/{i}", title=f"item {i}", settings=settings)["bookmark_id"] for i in range(6)]
+    for bid in ids:
+        fetchstore.store_body(conn, bid, body="Saved source text.")
     conn.close()
     runner = admin.JobRunner(tmp_path)
     calls = []
@@ -678,6 +734,7 @@ async def test_summary_and_progress_rollback_together_on_callback_failure(tmp_pa
     settings = Settings(data_dir=tmp_path, use_mock_provider=True)
     conn = open_db(settings.db_path)
     bid = service.save_bookmark(conn, "https://atomic.test/page", title="atomic", settings=settings)["bookmark_id"]
+    fetchstore.store_body(conn, bid, body="Saved source text.")
     def failed_callback(target, enrichment, error):
         assert conn.execute("SELECT summary FROM enrichment WHERE bookmark_id=?", (bid,)).fetchone()
         raise RuntimeError("injected after summary before progress commit")

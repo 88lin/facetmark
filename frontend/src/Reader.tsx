@@ -137,7 +137,8 @@ export default function Reader({
   const scroller = useRef<HTMLDivElement>(null);
   const scrollPositions = useRef<Record<string, number>>({});
   const tabs = useTabIndicator(`${tab}-${language}`);
-  const hasSummary = Boolean(record?.summary && (record.ai_title || record.indexed?.enriched_by
+  const titleOnly = record?.indexed?.summary_basis === "title";
+  const hasSummary = Boolean(!titleOnly && record?.summary && (record.ai_title || record.indexed?.enriched_by
     || record.indexed?.summary_basis === "karakeep"));
   const paragraphs = useMemo(
     () =>
@@ -179,7 +180,12 @@ export default function Reader({
   const fetchFeedback = fetchError && <div className="reader-fetch-feedback" role="status">
     <div><p>{record?.body_text ? t("最近一次提取失败，已保留保存的正文。", "The last fetch failed. Your saved source text is retained.")
       : t("正文提取失败，可以重试或打开原网页。", "Source text could not be fetched. Retry or open the original page.")}</p>
-      <p className="reader-fetch-reason">{fetchError}</p></div>
+      <p className="reader-fetch-reason">{fetchError}</p>
+      {!record?.body_text && record?.indexed?.browser_pending && <p>{t(
+        "已加入浏览器读取队列。可在扩展中读取排队页面，正文补到后再生成摘要。",
+        "Queued for the browser extension. Read the queued page there, then generate the summary once the text is saved.",
+      )}</p>}
+    </div>
     {canProcess && <CapsuleButton type="button" className="secondary" disabled={running || processingDisabled}
       onClick={() => onAction?.({ kind: "process", mode: "fetch", ids: [record!.bookmark_id] })}>{t("重试提取正文", "Retry fetching text")}</CapsuleButton>}
   </div>;
@@ -228,9 +234,7 @@ export default function Reader({
           </CapsuleButton>}
           </div>
         </div>
-        <p className="reader-summary-basis">{record?.indexed?.summary_basis === "title"
-          ? t("基于标题与网址推断，尚未读取正文", "Inferred from title and URL; page text has not been read")
-          : record?.indexed?.summary_basis === "karakeep" ? t("来自 Karakeep 的摘要", "Summary from Karakeep")
+        <p className="reader-summary-basis">{record?.indexed?.summary_basis === "karakeep" ? t("来自 Karakeep 的摘要", "Summary from Karakeep")
             : t("基于保存的原文生成", "Generated from saved source text")}</p>
         <p className="reader-summary-text">{record?.summary}</p>
         {!!record?.key_points?.length && <ul>{record.key_points.map((point, i) => <li key={i}>{point}</li>)}</ul>}
@@ -272,12 +276,12 @@ export default function Reader({
         <h3><FileText size={21} aria-hidden="true"/>{t("还没有阅读内容", "No reading content yet")}</h3>
         <p>
           {t(
-            "提取正文即可在这里阅读，也可以先根据标题与网址生成 AI 概览。",
-            "Fetch source text to read here, or generate an AI overview from the title and URL first.",
+            "生成摘要时会先尝试提取正文。也可以只提取正文，在这里阅读。",
+            "Generating a summary fetches the source text first. You can also fetch it for reading here.",
           )}
         </p>
         {fetchFeedback}
-        {record?.summary_error && <p className="error" role="status">{record.summary_error}</p>}
+        {!fetchError && record?.summary_error && <p className="error" role="status">{record.summary_error}</p>}
         {canProcess && <div className="reader-empty-actions">
           {!fetchError && <CapsuleButton className="primary" disabled={running || processingDisabled} onClick={() => onAction?.({ kind: "process", mode: "fetch", ids: [selected!] })}><FileText size={15}/>{t("提取这篇正文", "Fetch this page")}</CapsuleButton>}
           <CapsuleButton className="secondary" disabled={running || processingDisabled} onClick={() => onAction?.({ kind: "process", mode: "summarize", ids: [selected!] })}><Sparkles size={15}/>{t("生成这篇摘要", "Summarize this page")}</CapsuleButton>
@@ -490,7 +494,7 @@ export default function Reader({
                     </> : null}
                   </div>
                   <h1>
-                    {visibleRecord?.ai_title || visibleRecord?.title ||
+                    {(!titleOnly && visibleRecord?.ai_title) || visibleRecord?.title ||
                       visibleRecord?.url ||
                       t("正在读取收藏…", "Loading bookmark…")}
                   </h1>
@@ -500,7 +504,7 @@ export default function Reader({
                       {compact ? t("收藏信息", "Saved details") : t("收藏信息与检索线索", "Saved details & search context")}
                       <ChevronDown size={13} aria-hidden="true" />
                     </summary>
-                    {record?.ai_title && record.title && record.ai_title !== record.title && <p className="reader-original-title">
+                    {!titleOnly && record?.ai_title && record.title && record.ai_title !== record.title && <p className="reader-original-title">
                       <span>{t("原始标题", "Original title")}</span>{record.title}
                     </p>}
                     <div className="article-context">

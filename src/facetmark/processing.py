@@ -16,7 +16,8 @@ def target_query(*, scope: CollectionScope | None, ids, mode: str, force: bool, 
     if not force:
         if mode == "summarize":
             stale_prompt = " OR e.prompt_hash!=?" if prompt_hash is not None else ""
-            parts.append("(COALESCE(e.summary,'')='' OR e.source_hash IS NULL OR COALESCE(c.body_hash,fm_title_hash(b.title,b.url))!=e.source_hash "
+            parts.append("(COALESCE(e.summary,'')='' OR e.basis='title' OR e.source_hash IS NULL "
+                         "OR COALESCE(c.body_hash,fm_title_hash(b.title,b.url))!=e.source_hash "
                          "OR EXISTS(SELECT 1 FROM enrichment_failure ef WHERE ef.bookmark_id=b.id)" + stale_prompt + ")")
             if prompt_hash is not None:
                 params.append(prompt_hash)

@@ -769,7 +769,7 @@ One SQLite file. The tables you are likely to query directly:
 | Enrichment silently does nothing | Unselected generation skips content whose source, language and writing instructions are unchanged. Select the records and Generate to redo them; the Python CLI also offers `facetmark index --force`. |
 | A page has a vector but bad results | That is the stale-text failure mode above. `facetmark index --force` rebuilds from the current text. |
 | `disk I/O error` opening the database | SQLite cannot run on some network or FUSE filesystems. Copy the file to local disk first. |
-| Fetching gets blocked | facetmark honours `robots.txt` and per-domain rate limits by design. Lower `FETCH_CONCURRENCY` or accept that some pages stay body-less; the pipeline falls back to a title-only fingerprint. |
+| Fetching gets blocked | Facetmark honours `robots.txt` and per-domain rate limits. Search can still find bookmarks by title. Summary generation tries to fetch missing source text and reports the fetch failure if the site cannot be read. |
 
 ---
 

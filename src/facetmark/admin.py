@@ -387,7 +387,7 @@ class JobRunner:
             pinned_settings.summary_prompt = summary_prompt
         job = IndexJob(
             id=resume_id or uuid.uuid4().hex[:12],
-            fetch=fetch if mode == "index" else mode == "fetch",
+            fetch=mode != "index" or fetch,
             limit=limit,
             force=force,
             started_at=time.monotonic(),
@@ -624,8 +624,14 @@ class JobRunner:
                 if bid not in eligible:
                     processing.finished(conn, job, bid)
             if eligible:
+                await fetchstore.crawl(conn, ids=list(eligible), settings=settings)
+                if job.cancel_requested:
+                    raise _Cancelled
+                if job.pause_requested:
+                    raise _Paused
                 result = await enrich_all(conn, provider=provider, settings=settings,
-                    ids=list(eligible), force=job.force, progress=finished, after_commit=after_commit)
+                    ids=list(eligible), force=job.force, report_missing_body=True,
+                    progress=finished, after_commit=after_commit)
                 queries += result.queries_generated
             self.persist(conn)
             if job.cancel_requested:

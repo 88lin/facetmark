@@ -664,9 +664,10 @@ class TestCoerce:
 
 
 class TestEnrichPipeline:
-    async def test_a_first_pass_enriches_everything_indexable(self, loaded, mock_settings):
+    async def test_a_first_pass_enriches_indexable_pages_with_source_text(self, loaded, mock_settings):
         rep = await enrich_all(loaded, settings=mock_settings)
-        n = loaded.execute("SELECT COUNT(*) c FROM bookmark WHERE indexable=1").fetchone()["c"]
+        n = loaded.execute("SELECT COUNT(*) c FROM bookmark b JOIN content c ON c.bookmark_id=b.id "
+                           "WHERE b.indexable=1 AND c.body_hash IS NOT NULL").fetchone()["c"]
         assert rep.enriched == n and rep.failed == 0
         assert rep.queries_generated == n * mock_settings.intent_generate_n
         row = loaded.execute("SELECT * FROM enrichment LIMIT 1").fetchone()
@@ -685,7 +686,7 @@ class TestEnrichPipeline:
         await enrich_all(loaded, settings=mock_settings)
         bid = loaded.execute("SELECT id FROM bookmark ORDER BY id LIMIT 1").fetchone()["id"]
         store_body(loaded, bid, body="Something completely different now. " * 20)
-        assert [t.bookmark_id for t in targets(loaded)] == [bid]
+        assert [t.bookmark_id for t in targets(loaded, require_body=True)] == [bid]
         prov = MockProvider(mock_settings)
         rep = await enrich_all(loaded, provider=prov, settings=mock_settings)
         assert rep.enriched == 1 and prov.usage.calls == 1
@@ -703,28 +704,22 @@ class TestEnrichPipeline:
             "SELECT COUNT(*) c FROM enrichment WHERE bookmark_id=?", (bid,)
         ).fetchone()["c"] == 0
 
-    async def test_a_page_with_no_body_is_still_enriched_from_its_title(
+    async def test_pages_without_source_text_skip_chat_but_can_still_be_indexed(
         self, conn, mock_settings
     ):
         from tests.conftest import NETSCAPE_SAMPLE
 
         import_bookmarks(conn, content=NETSCAPE_SAMPLE)
-        rep = await enrich_all(conn, settings=mock_settings)
-        assert rep.enriched > 0
-        # ...and the title-only hash keeps it from being redone every run.
         prov = MockProvider(mock_settings)
-        assert (await enrich_all(conn, provider=prov, settings=mock_settings)).enriched == 0
+        rep = await enrich_all(conn, provider=prov, settings=mock_settings)
+        assert rep.considered == rep.enriched == 0
         assert prov.usage.calls == 0
+        assert (await embed_content(conn, settings=mock_settings)).content_written > 0
 
     async def test_the_basis_column_says_which_kind_of_summary_each_row_is(
         self, loaded, mock_settings
     ):
-        """A title-only summary is an inference about the page, not a report
-        from it, and the database has to be able to tell the two apart.
-
-        `loaded` mixes both kinds on purpose: PAGES covers the first few
-        bookmarks with bodies and the rest stay title-only.
-        """
+        """New summaries record the source even in a partially fetched library."""
         await enrich_all(loaded, settings=mock_settings)
         got = {
             (r["basis"], r["has_body"])
@@ -733,7 +728,7 @@ class TestEnrichPipeline:
                 "FROM enrichment e LEFT JOIN content c ON c.bookmark_id = e.bookmark_id"
             )
         }
-        assert got == {("body", 1), ("title", 0)}
+        assert got == {("body", 1)}
 
     async def test_enrichment_text_reaches_both_lexical_indexes(self, loaded, mock_settings):
         await enrich_all(loaded, settings=mock_settings)
@@ -811,9 +806,7 @@ class TestEnrichPipeline:
         assert rep.failed == 1 and rep.rescued_by_shorter_body == 0
         assert "retry@2000" in rep.errors[0], rep.errors[0]
 
-    async def test_a_page_with_no_body_is_not_retried_at_all(self, conn, mock_settings):
-        """Halving nothing is nothing. Retrying a title-only page just doubles
-        the bill for the same reply."""
+    async def test_missing_source_is_reported_without_calling_chat(self, conn, mock_settings):
         from tests.conftest import NETSCAPE_SAMPLE
 
         import_bookmarks(conn, content=NETSCAPE_SAMPLE)
@@ -831,8 +824,9 @@ class TestEnrichPipeline:
             async def embed(self, texts):
                 return []
 
-        rep = await enrich_all(conn, provider=Broken(mock_settings), settings=mock_settings)
-        assert calls == rep.considered == rep.failed
+        rep = await enrich_all(conn, provider=Broken(mock_settings), settings=mock_settings, report_missing_body=True)
+        assert calls == 0 and rep.considered == rep.failed > 0
+        assert "No source text available to summarize" in rep.errors[0]
 
     async def test_re_enriching_replaces_candidate_queries_wholesale(self, loaded, mock_settings):
         await enrich_all(loaded, settings=mock_settings)
@@ -1198,7 +1192,7 @@ class TestTheProbeIsBoughtOnce:
         self, scored, mock_settings
     ):
         """`ids` says where to look; `force` says whether to redo. Orthogonal."""
-        bid = scored.execute("SELECT id FROM bookmark LIMIT 1").fetchone()["id"]
+        bid = scored.execute("SELECT bookmark_id FROM enrichment ORDER BY bookmark_id LIMIT 1").fetchone()[0]
         rep = await filter_intents(scored, settings=mock_settings, ids=[bid])
         assert rep.bookmarks == 1
         assert rep.probed == 0
@@ -1380,7 +1374,7 @@ class TestFullIndexingPass:
         c = await embed_content(loaded, settings=mock_settings)
         f = await filter_intents(loaded, settings=mock_settings)
         i = await embed_intents(loaded, settings=mock_settings)
-        assert e.enriched == c.content_written > 0
+        assert c.content_written >= e.enriched > 0
         assert f.candidates == e.queries_generated
         # The filter already stored the vectors it probed with, so the embed
         # step that follows it has nothing left to buy.

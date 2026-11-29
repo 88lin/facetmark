@@ -131,6 +131,7 @@ SELECT b.id, b.url, b.title, b.folder, b.folder_depth, b.domain, b.host,
        e.ai_title, e.language AS summary_language, ef.error AS summary_error,
        c.char_count, c.lang, c.extractor, c.fetch_channel, c.http_status,
        c.fetched_at, c.final_url, c.error AS fetch_error,
+       EXISTS(SELECT 1 FROM fetch_queue q WHERE q.bookmark_id=b.id AND q.state IN ('pending','leased')) AS browser_pending,
        substr(COALESCE(c.body_text, ''), 1, 400) AS body_head
 FROM bookmark b
 LEFT JOIN enrichment e ON e.bookmark_id = b.id
@@ -211,6 +212,7 @@ def bookmark_record(
             "http_status": row["http_status"],
             "fetched_at": row["fetched_at"],
             "error": row["fetch_error"] or "",
+            "browser_pending": bool(row["browser_pending"]),
             "enriched_by": row["enrich_model"] or "",
             # What the summary was written from: 'body', 'title' (inferred --
             # the page itself was never fetched), 'karakeep' (bridge metadata).

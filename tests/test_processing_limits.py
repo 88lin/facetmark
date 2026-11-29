@@ -14,6 +14,7 @@ from facetmark import admin, local_agents, providers, service
 from facetmark.api import create_app
 from facetmark.config import Settings
 from facetmark.db import open_db
+from facetmark.fetch.store import store_body
 from facetmark.providers import MockProvider, OpenAICompatibleProvider, ProviderError, _retry_after
 
 
@@ -230,6 +231,8 @@ async def test_desktop_summary_queue_reaches_the_configured_agent_limit(tmp_path
     try:
         ids = [service.save_bookmark(conn, f"https://queue.test/{index}", title=f"Saved page {index}",
                                      settings=settings)["bookmark_id"] for index in range(12)]
+        for bid in ids:
+            store_body(conn, bid, body="Saved source text for the queue test.")
     finally:
         conn.close()
     monkeypatch.setattr(local_agents, "selected_agent", lambda _: "codex")
