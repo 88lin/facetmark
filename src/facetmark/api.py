@@ -287,6 +287,17 @@ class SaveRequest(BaseModel):
     tags: list[str] = Field(default_factory=list)
     date_added: int | None = None
     request_id: str | None = Field(default=None, strict=True, min_length=1, max_length=128, pattern=r"^[a-zA-Z0-9_.-]+$")
+    source_text: str | None = Field(default=None, strict=True, max_length=200_000)
+
+    @field_validator("source_text")
+    @classmethod
+    def readable_source(cls, value):
+        if value is None:
+            return None
+        value = value.strip()
+        if not value or "\x00" in value:
+            raise ValueError("Source text must be nonempty and cannot contain NUL")
+        return value
 
 
 class OpenRequest(BaseModel):
@@ -598,11 +609,15 @@ def _register(app: FastAPI) -> None:  # noqa: C901 - a route table, not a branch
 
     # ---------------- writes ----------------
 
+    @app.post("/bookmark/source", dependencies=auth)
     @app.post("/bookmark", dependencies=auth)
     async def save(req: SaveRequest, state: AppState = Depends(get_state)) -> dict:
         async with state.lock:
             try:
-                digest = client_operations.fingerprint("save", req.model_dump(exclude={"request_id"}))
+                excluded = {"request_id"}
+                if req.source_text is None:
+                    excluded.add("source_text")
+                digest = client_operations.fingerprint("save", req.model_dump(exclude=excluded))
                 with client_operations.transaction(state.conn):
                     if saved := client_operations.receipt(state.conn, req.request_id, digest=digest):
                         return saved["result"]
@@ -612,6 +627,13 @@ def _register(app: FastAPI) -> None:  # noqa: C901 - a route table, not a branch
                         state.conn, req.url, title=req.title, folder=req.folder,
                         tags=req.tags, date_added=req.date_added, settings=state.settings, commit=False,
                     )
+                    if req.source_text is not None:
+                        bid = result["bookmark_id"]
+                        library.store_provided_source(state.conn, bid, req.source_text, url=result["url"],
+                                                      extractor="extension", channel="b")
+                        record = service.bookmark_record(state.conn, bid, settings=state.settings)
+                        assert record is not None
+                        result = {**record, "created": result["created"], "source_saved": True}
                     client_operations.accept(state.conn, req.request_id, action="save", digest=digest, result=result)
                     return result
             except client_operations.ClientOperationConflict as error:

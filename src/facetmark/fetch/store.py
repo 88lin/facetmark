@@ -168,7 +168,9 @@ def save_result(
                    http_status=result.http_status, final_url=result.final_url,
                    error=result.error, channel=channel)
     queued = False
-    if queue_deferred and result.should_defer_to_browser:
+    if result.verdict is Verdict.VERIFICATION_REQUIRED:
+        clear_queue_item(conn, bookmark_id, state="failed")
+    elif queue_deferred and result.should_defer_to_browser:
         queued = enqueue_for_browser(conn, bookmark_id, reason=result.verdict.value)
     return SaveOutcome(bookmark_id, stored=False, changed=False, queued_for_browser=queued)
 

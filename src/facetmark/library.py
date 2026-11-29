@@ -269,6 +269,25 @@ def retire_derived(conn: sqlite3.Connection, bookmark_id: int, *, discard_conten
             conn.execute(f"DELETE FROM {table} WHERE bookmark_id=?", (bookmark_id,))
 
 
+def store_provided_source(conn: sqlite3.Connection, bookmark_id: int, body: str, *,
+                          url: str, extractor: str, channel: str) -> None:
+    from .fetch.store import clear_queue_item, store_body
+
+    row, = _rows(conn, [bookmark_id])
+    if row["url"] != url:
+        raise HTTPException(409, "The bookmark URL changed. Reload the bookmark and try again")
+    if row["privacy_skipped"] or not row["indexable"]:
+        raise HTTPException(409, "This bookmark is excluded from content processing")
+    current = conn.execute("SELECT body_text FROM content WHERE bookmark_id=?", (bookmark_id,)).fetchone()
+    if current and current["body_text"]:
+        if current["body_text"] != body:
+            raise HTTPException(409, "Source text has already been saved. Reload to read it")
+        return
+    retire_derived(conn, bookmark_id, keep_summary=True)
+    store_body(conn, bookmark_id, body=body, extractor=extractor, channel=channel)
+    clear_queue_item(conn, bookmark_id)
+
+
 def _repair_sessions(conn: sqlite3.Connection, session_ids: Sequence[int]) -> None:
     if not session_ids:
         return
@@ -667,26 +686,12 @@ def register(app: FastAPI, auth: list) -> None:
 
     @app.post("/admin/library/bookmarks/{bookmark_id}/source", dependencies=deps)
     async def save_source(body: SaveSourceText, request: Request, bookmark_id: int = Path(gt=0, le=2**63 - 1)):
-        from .fetch.store import clear_queue_item, store_body
-
         state = request.app.state.fm
         async with state.lock:
             with transaction(state.conn):
                 writable(state)
-                row, = _rows(state.conn, [bookmark_id])
-                if row["url"] != body.url:
-                    raise HTTPException(409, "The bookmark URL changed. Reload the bookmark and try again")
-                if row["privacy_skipped"] or not row["indexable"]:
-                    raise HTTPException(409, "This bookmark is excluded from content processing")
-                current = state.conn.execute("SELECT body_text FROM content WHERE bookmark_id=?",
-                                             (bookmark_id,)).fetchone()
-                if current and current["body_text"]:
-                    if current["body_text"] != body.body:
-                        raise HTTPException(409, "Source text has already been saved. Reload to read it")
-                else:
-                    retire_derived(state.conn, bookmark_id, keep_summary=True)
-                    store_body(state.conn, bookmark_id, body=body.body, extractor="manual", channel="reader")
-                    clear_queue_item(state.conn, bookmark_id)
+                store_provided_source(state.conn, bookmark_id, body.body, url=body.url,
+                                      extractor="manual", channel="reader")
         return {"bookmark_id": bookmark_id}
 
     @app.patch("/admin/library/bookmarks/{bookmark_id}/note", dependencies=deps)

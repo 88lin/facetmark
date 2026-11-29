@@ -82,6 +82,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       .catch((error) => sendResponse(messageError(error)));
     return true;
   }
+  if (msg?.type === "save-source") {
+    saveSource(msg.tabId, msg.url).then((result) => sendResponse({ ok: true, result }))
+      .catch((error) => sendResponse(messageError(error)));
+    return true;
+  }
   if (msg?.type === "retry-save") {
     retrySave(msg.request_id).then((result) => sendResponse({ ok: true, result }))
       .catch((error) => sendResponse(messageError(error)));
@@ -355,6 +360,18 @@ interface Rendered {
   text: string;
   title: string;
   url: string;
+  verification?: boolean;
+}
+
+async function saveSource(tabId: number, url: string) {
+  if (!Number.isInteger(tabId) || typeof url !== "string" || !/^https?:\/\//i.test(url))
+    throw new ApiError("Open the original page before saving its text", 0, "source-tab-changed");
+  const [result] = await chrome.scripting.executeScript({ target: { tabId }, func: extractFromPage });
+  const page = result?.result;
+  if (!page || page.url !== url) throw new ApiError("The active page changed", 0, "source-tab-changed");
+  if (page.verification) throw new ApiError("Complete verification in the browser first", 0, "source-verification");
+  if (!page.text) throw new ApiError("The page has no readable text yet", 0, "source-empty");
+  return savePage({ url, title: page.title || url, source_text: page.text });
 }
 
 function renderInTab(url: string, signal: AbortSignal): Promise<Rendered> {
@@ -400,6 +417,7 @@ function renderInTab(url: string, signal: AbortSignal): Promise<Rendered> {
         try {
           const [res] = await chrome.scripting.executeScript({ target: { tabId: tabId! }, func: extractFromPage });
           const value = res?.result as Rendered | undefined;
+          if (value?.verification) throw new Error("Website verification required");
           if (!value || typeof value.text !== "string" || !value.text.trim()) throw new Error("page had no readable text");
           finish(() => resolve(value));
         } catch (e) {
@@ -447,13 +465,19 @@ function renderInTab(url: string, signal: AbortSignal): Promise<Rendered> {
 }
 
 /** Runs in the page. Keep it dependency-free: it is injected as source. */
-function extractFromPage(): { text: string; title: string; url: string } {
-  const drop = "script,style,noscript,nav,header,footer,aside,iframe,svg,form";
+function extractFromPage(): Rendered {
+  const title = document.title, url = location.href;
+  if (/^(just a moment|checking your browser|verify (that )?you are human|human verification|captcha|人机验证|安全验证)[.!…\s]*$/i.test(title.trim())
+      || document.querySelector("#challenge-form, #cf-challenge-running"))
+    return { text: "", title, url, verification: true };
+  const drop = "script,style,noscript,nav,header,footer,aside,iframe,svg,form,[hidden],[aria-hidden=true]";
   const root = document.querySelector("article, main, [role=main]") ?? document.body;
+  if (!root) return { text: "", title, url };
   const clone = root.cloneNode(true) as HTMLElement;
   clone.querySelectorAll(drop).forEach((n) => n.remove());
+  clone.querySelectorAll("p,h1,h2,h3,li,pre,blockquote,br").forEach((node) => node.after("\n\n"));
   const text = (clone.innerText || clone.textContent || "").replace(/\n{3,}/g, "\n\n").trim();
-  return { text: text.slice(0, 200000), title: document.title, url: location.href };
+  return { text: text.slice(0, 200_000), title, url };
 }
 
 async function progress(done: number, total: number): Promise<void> {

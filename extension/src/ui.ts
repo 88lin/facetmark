@@ -9,6 +9,10 @@ export function describeError(error: unknown): string {
     if (error.code === "permission") return t("opt.permissionDenied");
     if (error.code === "settings-changed") return t("opt.changedElsewhere");
     if (error.code === "invalid") return t("opt.badResponse");
+    if (error.code === "source-verification") return t("pop.sourceVerification");
+    if (error.code === "source-empty") return t("pop.sourceEmpty");
+    if (error.code === "source-tab-changed") return t("pop.sourceTabChanged");
+    if (error.code === "source-unsupported") return t("pop.sourceUnsupported");
   }
   return error instanceof Error ? error.message : String(error);
 }

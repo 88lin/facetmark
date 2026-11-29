@@ -23,6 +23,8 @@ export async function readSaves(): Promise<PendingSave[]> {
     || typeof value.body.title !== "string" || typeof value.body.request_id !== "string"
     || !/^[a-zA-Z0-9_.-]{1,128}$/.test(value.body.request_id)
     || (value.body.folder !== undefined && typeof value.body.folder !== "string")
+    || (value.body.source_text !== undefined && (typeof value.body.source_text !== "string"
+      || !value.body.source_text.trim() || value.body.source_text.length > 200_000))
     || (value.body.tags !== undefined && (!Array.isArray(value.body.tags)
       || value.body.tags.some((tag: unknown) => typeof tag !== "string")))
     || (value.error !== undefined && typeof value.error !== "string"))) {
@@ -50,9 +52,9 @@ async function remove(requestId: string): Promise<void> {
   await chrome.storage.local.set({ [KEY]: (await readSaves()).filter((item) => item.body.request_id !== requestId) });
 }
 
-function confirmedResult(action: string, value: Record<string, unknown>): SaveResult {
+function confirmedResult(action: string, value: Record<string, unknown>, body: SaveBody): SaveResult {
   if (action !== "save" || !Number.isSafeInteger(value.bookmark_id) || Number(value.bookmark_id) <= 0
-    || (value.created !== undefined && typeof value.created !== "boolean")) {
+    || (value.created !== undefined && typeof value.created !== "boolean") || (body.source_text && value.source_saved !== true)) {
     throw new ApiError("The original page save could not be confirmed", 200, "invalid");
   }
   return value as unknown as SaveResult;
@@ -63,14 +65,18 @@ async function deliver(pending: PendingSave, settings: Settings, recovering: boo
     if (recovering) {
       try {
         const receipt = await api.receipt(pending.body.request_id, { settings });
-        const result = confirmedResult(receipt.action, receipt.result);
+        const result = confirmedResult(receipt.action, receipt.result, pending.body);
         await remove(pending.body.request_id);
         return result;
       } catch (error) {
         if (!(error instanceof ApiError) || error.status !== 404) throw error;
       }
     }
-    const result = await api.save(pending.body, { settings });
+    const result = await api.save(pending.body, { settings }).catch((error: unknown) => {
+      if (pending.body.source_text && error instanceof ApiError && error.status === 404)
+        throw new ApiError("Update Facetmark to save the source text", 404, "source-unsupported");
+      throw error;
+    });
     await remove(pending.body.request_id);
     return result;
   } catch (error) {
@@ -87,6 +93,8 @@ export async function savePage(input: SaveBody): Promise<SaveResult> {
     const snapshot = structuredClone(input);
     if (!snapshot || typeof snapshot.url !== "string" || typeof snapshot.title !== "string"
       || (snapshot.folder !== undefined && typeof snapshot.folder !== "string")
+      || (snapshot.source_text !== undefined && (typeof snapshot.source_text !== "string"
+        || !snapshot.source_text.trim() || snapshot.source_text.length > 200_000))
       || (snapshot.tags !== undefined && (!Array.isArray(snapshot.tags) || snapshot.tags.some((tag) => typeof tag !== "string")))) {
       throw new Error("This page could not be read; open an http:// or https:// page and retry");
     }
@@ -94,7 +102,8 @@ export async function savePage(input: SaveBody): Promise<SaveResult> {
     if (!["http:", "https:"].includes(url.protocol)) throw new Error("This page cannot be saved; open an http:// or https:// page");
     const settings = await loadSettings();
     const owner = await ownerKey(settings);
-    let pending = (await readSaves()).find((item) => item.owner === owner && item.body.url === snapshot.url);
+    let pending = (await readSaves()).find((item) => item.owner === owner && item.body.url === snapshot.url
+      && Boolean(item.body.source_text) === Boolean(snapshot.source_text));
     const recovering = !!pending;
     if (!pending) {
       pending = { version: 1, owner, endpoint: normalizeEndpoint(settings.endpoint),
@@ -131,7 +140,7 @@ export async function confirmSaves(): Promise<number> {
       if (pending.owner !== owner) continue;
       try {
         const saved = await api.receipt(pending.body.request_id, { settings });
-        confirmedResult(saved.action, saved.result);
+        confirmedResult(saved.action, saved.result, pending.body);
         await remove(pending.body.request_id);
         confirmed += 1;
       } catch (error) { if (!(error instanceof ApiError) || error.status !== 404) throw error; }

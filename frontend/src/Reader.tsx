@@ -215,21 +215,25 @@ export default function Reader({
     ? !record?.body_text && !fetchError ? t("取得正文后才能生成摘要。", "Source text is required to generate a summary.") : ""
     : summaryError;
   const fakeIp = fetchError.startsWith("DNS lookup returned a Fake-IP");
+  const verification = fetchError === "Website verification required";
   const sourceInput = record && !record.body_text && canProcess && !managed && onSourceSaved &&
     <SourceTextInput key={record.bookmark_id} record={record} disabled={running || processingDisabled} onSaved={onSourceSaved}/>;
   const fetchFeedback = fetchError && <div className="reader-fetch-feedback" role="status">
     <div><p>{record?.body_text ? t("最近一次提取失败，已保留保存的正文。", "The last fetch failed. Your saved source text is retained.")
-      : t("正文提取失败，可以重试或打开原网页。", "Source text could not be fetched. Retry or open the original page.")}</p>
-      <p className="reader-fetch-reason">{fakeIp ? t(
-        "本机 DNS 返回了代理的 Fake-IP。可粘贴浏览器中打开的网页正文。批量提取需要将代理的 DNS 设置为返回真实公网地址后重试。",
-        "Local DNS returned a proxy Fake-IP. Paste text from the page in your browser. For batch fetching, configure the proxy DNS to return real public addresses and retry.",
-      ) : fetchError}</p>
-      {!record?.body_text && record?.indexed?.browser_pending && <p>{t(
-        "已加入浏览器读取队列。可在扩展中读取排队页面，正文补到后再生成摘要。",
-        "Queued for the browser extension. Read the queued page there, then generate the summary once the text is saved.",
+      : verification ? t("网站要求在浏览器中完成验证。", "The site requires verification in your browser.")
+        : t("未取得网页正文。", "Source text could not be fetched.")}</p>
+      {!verification && <p className="reader-fetch-reason">{fakeIp ? t(
+        "本机 DNS 返回了代理的 Fake-IP。批量提取需要 DNS 返回真实公网地址。",
+        "Local DNS returned a proxy Fake-IP. Batch fetching requires real public addresses.",
+      ) : fetchError === "empty" ? t("网页响应里没有可提取的正文。", "The response contains no readable text.") : fetchError}</p>}
+      {!record?.body_text && canProcess && <p>{t(
+        "在浏览器打开原网页，看到正文后，在 Facetmark 扩展中点「保存当前页正文」。",
+        "Open the original page in your browser. Once its content is visible, select Save page text in the Facetmark extension.",
       )}</p>}
     </div>
-    {canProcess && <CapsuleButton type="button" className="secondary" disabled={running || processingDisabled}
+    {!record?.body_text && canProcess && <CapsuleButton type="button" className="secondary" onClick={onRetry}>
+      {t("刷新已保存的正文", "Reload saved text")}</CapsuleButton>}
+    {canProcess && !verification && <CapsuleButton type="button" className="secondary" disabled={running || processingDisabled}
       onClick={() => onAction?.({ kind: "process", mode: "fetch", ids: [record!.bookmark_id] })}>{t("重试提取正文", "Retry fetching text")}</CapsuleButton>}
   </div>;
   const original = safeUrl(visibleRecord?.url || "");
