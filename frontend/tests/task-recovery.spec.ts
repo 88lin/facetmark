@@ -6,16 +6,27 @@ import type { TaskOperation, TaskReceipt } from "../src/task-local-state";
 import { settleVisualLayout } from "./visual-layout";
 
 const prefix = "fm-task-operation:";
+const sourceText = "Saved source text for a recoverable summary task.";
 const runtimeErrors = new WeakMap<Page, string[]>();
-type Owned = { headers: Record<string, string>; create: (title: string) => Promise<Bookmark>; jobs: Set<string> };
+type Owned = { headers: Record<string, string>; create: (title: string, body?: string) => Promise<Bookmark>; jobs: Set<string> };
 const test = base.extend<{ owned: Owned }>({
   owned: async ({ request }, use) => {
     const boot = await request.get("/app/boot"); expect(boot.ok()).toBeTruthy();
     const headers = { Authorization: `Bearer ${(await boot.json()).token}` }, ids = new Set<number>(), jobs = new Set<string>();
-    await use({ headers, jobs, create: async title => {
+    await use({ headers, jobs, create: async (title, body) => {
+      const url = `https://task-recovery.example/${randomUUID()}`;
       const response = await request.post("/admin/library/bookmarks", { headers,
-        data: { url: `https://task-recovery.example/${randomUUID()}`, title } });
-      expect(response.ok()).toBeTruthy(); const value = await response.json() as Bookmark; ids.add(value.bookmark_id); return value;
+        data: { url, title } });
+      expect(response.ok()).toBeTruthy(); const value = await response.json() as Bookmark; ids.add(value.bookmark_id);
+      if (body) {
+        const imported = await request.post("/admin/import", { headers: { ...headers, "Content-Type": "application/json" },
+          data: JSON.stringify({ facetmark: { version: 2, full: true, restorable: true }, bookmarks: [{
+            url, title, folder: "", tags: [], content: { body_text: body },
+          }] }) });
+        expect(imported.ok()).toBeTruthy();
+        expect((await imported.json()).restored_bodies).toBe(1);
+      }
+      return value;
     } });
     const current = await request.get("/admin/job", { headers }); expect(current.ok()).toBeTruthy();
     const job = await current.json() as Job;
@@ -92,7 +103,7 @@ async function realTasks(page: Page, owned: Owned) {
 for (const viewport of [{ width: 1280, height: 850 }, { width: 683, height: 384 }, { width: 320, height: 640 }])
 test(`a lost real summary start survives refresh and status failure at ${viewport.width} by ${viewport.height}`, async ({ page, request, owned }) => {
   await page.setViewportSize(viewport);
-  const title = "task" + randomUUID().replaceAll("-", ""), record = await owned.create(title);
+  const title = "task" + randomUUID().replaceAll("-", ""), record = await owned.create(title, sourceText);
   const control = await realTasks(page, owned); control.lostResponse = true; control.failReceipts = true;
   let release!: () => void; control.hold = new Promise(resolve => { release = resolve; });
   try {
@@ -121,8 +132,9 @@ test(`a lost real summary start survives refresh and status failure at ${viewpor
   await expect.poll(async () => (await pending(page))[0]?.confirmed).toBe(true);
   await expect.poll(async () => {
     const saved = await request.get(`/bookmark/${record.bookmark_id}?body=true`, { headers: owned.headers });
-    expect(saved.ok()).toBeTruthy(); return (await saved.json()).summary;
-  }).toBeTruthy();
+    expect(saved.ok()).toBeTruthy(); const value = await saved.json() as Bookmark;
+    return value.summary ? value.indexed?.summary_basis : undefined;
+  }).toBe("body");
   control.failCurrent = false;
   await expect(recovery.getByRole("button", { name: "读取任务结果", exact: true })).toBeEnabled();
   await recovery.getByRole("button", { name: "读取任务结果", exact: true }).click();
@@ -133,7 +145,7 @@ test(`a lost real summary start survives refresh and status failure at ${viewpor
 });
 
 test("an unaccepted network failure retries the original selection and request ID after changing the visible query", async ({ page, owned }) => {
-  const title = "task" + randomUUID().replaceAll("-", ""), record = await owned.create(title);
+  const title = "task" + randomUUID().replaceAll("-", ""), record = await owned.create(title, sourceText);
   const control = await realTasks(page, owned); control.dropBeforeServer = true;
   await generate(page, title, record.bookmark_id);
   const recovery = page.locator(".task-recovery"); await expect(recovery).toBeVisible();
