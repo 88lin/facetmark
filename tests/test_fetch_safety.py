@@ -41,7 +41,7 @@ class RecordingBackend(httpcore.AsyncNetworkBackend):
 
 
 @pytest.mark.parametrize("address", [
-    "127.0.0.1", "10.1.2.3", "172.20.0.1", "192.168.1.1", "169.254.169.254",
+    "127.0.0.1", "10.1.2.3", "172.20.0.1", "192.168.1.1", "169.254.169.254", "198.18.0.20",
     "100.100.100.200", "168.63.129.16", "0.0.0.0", "224.0.0.1", "192.0.2.1",
     "::1", "fe80::1", "fc00::1", "ff02::1", "::ffff:127.0.0.1", "2002:7f00:1::",
 ])
@@ -86,6 +86,20 @@ async def test_mixed_dns_answers_fail_before_opening_any_socket(monkeypatch):
         with pytest.raises(httpx.ConnectError, match="non-public"):
             await client.get("https://mixed.test")
     assert backend.connected == []
+
+
+async def test_fake_ip_dns_has_a_distinct_error_and_is_not_queued(monkeypatch):
+    async def resolve(host, port):
+        return ["198.19.0.20"]
+
+    monkeypatch.setattr(safety, "resolve_addresses", resolve)
+    backend = RecordingBackend()
+    transport = safety.PublicFetchTransport(backend=backend)
+    async with httpx.AsyncClient(transport=transport, trust_env=False) as client:
+        batch = await fetch_many(["https://public.test/page"], client=client)
+    result = batch.results[0]
+    assert result.verdict is Verdict.DNS_FAIL and "Fake-IP" in result.error
+    assert not result.should_defer_to_browser and not backend.connected
 
 
 @pytest.mark.parametrize("destination", ["http://127.0.0.1/admin", "http://metadata.test/latest"])

@@ -73,12 +73,14 @@ function drawAbout() {
   panel.replaceChildren();
   if (!rec) return;
 
-  const hasSourceSummary = rec.indexed?.summary_basis !== "title";
-  if (hasSourceSummary && rec.summary) {
+  if (rec.summary) {
+    if (rec.indexed?.summary_basis === "title") {
+      panel.appendChild(el("p", "caps", t("detail.titleInference")));
+    }
     panel.appendChild(el("p", "prose", rec.summary));
   }
 
-  if (hasSourceSummary && rec.key_points?.length) {
+  if (rec.key_points?.length) {
     const list = el("ul", "points");
     for (const p of rec.key_points) list.appendChild(el("li", null, p));
     panel.appendChild(list);

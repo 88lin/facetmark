@@ -496,7 +496,8 @@ function Workbench({
           searchInput.current?.select();
         });
       }
-      if (event.key === "Escape" && selected !== null && !drawer && !event.defaultPrevented) {
+      if (event.key === "Escape" && selected !== null && !drawer && !event.defaultPrevented &&
+          !document.querySelector(".task-recovery:popover-open")) {
         event.preventDefault();
         if (focusReading) {
           setFocusReading(false);
@@ -793,6 +794,7 @@ function Workbench({
       onRetry={() => setPreviewRevision((v) => v + 1)}
       onSelect={(id) => select(id)}
       onAction={adminAvailable ? handleLibraryAction : undefined}
+      onSourceSaved={adminAvailable ? invalidateLibrary : undefined}
       onChat={adminAvailable ? chatWithBookmark : undefined}
       running={job.state === "running"}
       processingDisabled={processingBusy}
@@ -818,7 +820,7 @@ function Workbench({
     />
   );
   return (
-    <div className={`app-shell ${paired && view === "library" ? "has-collection" : ""} ${focusReading ? "is-reading-focused" : ""} ${paired && adminAvailable && taskOperations.showRecovery && taskOperations.operations.length ? "has-task-recovery" : ""}`}>
+    <div className={`app-shell ${paired && view === "library" ? "has-collection" : ""} ${focusReading ? "is-reading-focused" : ""}`}>
       <header className="app-header" inert={navOpen} aria-hidden={navOpen}>
         <CapsuleButton
           className="icon-button nav-trigger"
@@ -919,6 +921,15 @@ function Workbench({
         <div className="header-utilities">
           {setup?.demo && <span className="demo-label">{t("合成演示数据", "Synthetic demo")}</span>}
           <div className="utility-cluster">
+            {paired && adminAvailable && taskOperations.showRecovery && <TaskRecovery operations={taskOperations.operations} busy={taskOperations.busy} error={taskOperations.error}
+              onCheck={id => { void taskOperations.check(id); }} onRetry={id => { void taskOperations.check(id, true); }} onEdit={async id => {
+                const change = await taskOperations.abandon(id);
+                if (!change) return;
+                if (change.kind === "start" && change.values.mode !== "index") {
+                  setLibraryAction({ kind: "process", mode: change.values.mode, ids: change.values.bookmark_ids,
+                    scope: change.values.scope ?? undefined, reprocess: change.values.force });
+                } else openView("tasks");
+              }}/>}
             {adminAvailable && (
               <>
                 <CapsuleButton
@@ -1536,15 +1547,6 @@ function Workbench({
           onSettings={() => openView("settings", "models")}
           onBack={() => openView("library")} />}
       </main>
-      {paired && adminAvailable && taskOperations.showRecovery && <TaskRecovery operations={taskOperations.operations} busy={taskOperations.busy} error={taskOperations.error}
-        onCheck={id => { void taskOperations.check(id); }} onRetry={id => { void taskOperations.check(id, true); }} onEdit={async id => {
-          const change = await taskOperations.abandon(id);
-          if (!change) return;
-          if (change.kind === "start" && change.values.mode !== "index") {
-            setLibraryAction({ kind: "process", mode: change.values.mode, ids: change.values.bookmark_ids,
-              scope: change.values.scope ?? undefined, reprocess: change.values.force });
-          } else openView("tasks");
-        }}/>}
       {summaryGeneration.error && <div className="summary-generation-feedback" role="alert">
         <span>{summaryGeneration.error}</span>
         {summaryGeneration.needsConnection && <CapsuleButton className="text-button" onClick={() => {

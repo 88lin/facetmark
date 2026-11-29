@@ -679,6 +679,7 @@ class SearchHit:
     summary_basis: str = ""
     summary_language: str = ""
     summary_error: str = ""
+    body_excerpt: str = ""
 
     def as_dict(self) -> dict:
         d = {
@@ -699,6 +700,7 @@ class SearchHit:
             "tags": self.tags,
             "ai_title": self.ai_title, "summary": self.summary, "summary_basis": self.summary_basis,
             "summary_language": self.summary_language, "summary_error": self.summary_error,
+            "body_excerpt": self.body_excerpt,
         }
         if self.via is not None:
             d["via"] = self.via
@@ -894,7 +896,7 @@ def _to_hit(
     row: Mapping, fused: Fused | None = None, terms: Sequence[str] = ()
 ) -> SearchHit:
     title_only = row["summary_basis"] == "title"
-    summary = "" if title_only else str(row["summary"] or "")
+    summary = str(row["summary"] or "")
     return SearchHit(
         bookmark_id=int(row["id"]),
         url=str(row["url"]),
@@ -904,6 +906,7 @@ def _to_hit(
         summary_basis=str(row["summary_basis"] or ""),
         summary_language=str(row["summary_language"] or ""),
         summary_error=str(row["summary_error"] or ""),
+        body_excerpt=str(row["body_head"] or ""),
         score=fused.score if fused else 0.0,
         base_score=fused.score if fused else 0.0,
         facets=fused.facets if fused else [],
@@ -912,7 +915,7 @@ def _to_hit(
         folder=str(row["folder"] or ""),
         domain=str(row["domain"] or ""),
         date_added=int(row["date_added"]) if row["date_added"] else None,
-        snippet=_snippet(summary, row["body_head"], terms),
+        snippet=_snippet("" if title_only else summary, row["body_head"], terms),
         utility=str(row["utility"] or ""),
         content_type=str(row["content_type"] or ""),
         topics=jload(row["topics"], []),

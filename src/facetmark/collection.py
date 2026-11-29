@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .search.querylang import FieldFilter, _field_sql, parse_query
 from .text import build_fts_query
 
-HAS_SUMMARY = "e.basis!='title' AND COALESCE(e.summary,'')!=''"
+HAS_SUMMARY = "COALESCE(e.summary,'')!=''"
 
 
 class CollectionFilters(BaseModel):

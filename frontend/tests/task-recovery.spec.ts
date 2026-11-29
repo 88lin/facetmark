@@ -8,6 +8,15 @@ import { settleVisualLayout } from "./visual-layout";
 const prefix = "fm-task-operation:";
 const sourceText = "Saved source text for a recoverable summary task.";
 const runtimeErrors = new WeakMap<Page, string[]>();
+async function openRecovery(page: Page, language = "zh") {
+  const recovery = page.locator(".task-recovery");
+  const trigger = page.getByRole("button", { name: language === "zh" ? /^待确认任务/ : /^Unconfirmed tasks/ });
+  await expect(trigger).toBeVisible();
+  if (!await recovery.isVisible()) await trigger.click();
+  await expect(recovery).toBeVisible();
+  return recovery;
+}
+
 type Owned = { headers: Record<string, string>; create: (title: string, body?: string) => Promise<Bookmark>; jobs: Set<string> };
 const test = base.extend<{ owned: Owned }>({
   owned: async ({ request }, use) => {
@@ -111,16 +120,20 @@ test(`a lost real summary start survives refresh and status failure at ${viewpor
     await expect.poll(() => control.starts.length).toBe(1);
     await expect.poll(() => owned.jobs.size).toBe(1);
     await expect(page.locator(".task-recovery")).toHaveCount(0);
-    await expect(page.locator(".app-shell")).not.toHaveClass(/has-task-recovery/);
   } finally { release(); control.hold = null; }
-  const recovery = page.locator(".task-recovery"); await expect(recovery).toBeVisible();
+  await expect(page.getByRole("button", { name: /^待确认任务/ })).toBeVisible();
+  await expect(page.locator(".task-recovery")).toBeHidden();
+  const workspace = page.locator(".main-workspace");
+  const before = await workspace.boundingBox();
+  const recovery = await openRecovery(page);
+  expect(await workspace.boundingBox()).toEqual(before);
   await expect(recovery.getByRole("button", { name: "读取任务结果", exact: true })).toBeEnabled();
   const original = structuredClone(control.starts[0]); expect(original.bookmark_ids).toEqual([record.bookmark_id]);
   await expect.poll(async () => (await pending(page))[0]?.requestId).toBe(original.request_id);
   // Activate the status outage before reload's initial status read. Waiting
   // for an unrelated 4-second poll made this state timing-dependent at 320px.
   const previousReads = control.reads; control.failCurrent = true; await page.reload();
-  await expect(recovery).toBeVisible(); await expect.poll(() => control.reads).toBeGreaterThan(previousReads);
+  await openRecovery(page); await expect.poll(() => control.reads).toBeGreaterThan(previousReads);
   await expect(recovery.getByRole("button", { name: "读取任务结果", exact: true })).toBeEnabled();
   expect(control.starts).toEqual([original]);
   control.failReceipts = false;
@@ -148,10 +161,11 @@ test("an unaccepted network failure retries the original selection and request I
   const title = "task" + randomUUID().replaceAll("-", ""), record = await owned.create(title, sourceText);
   const control = await realTasks(page, owned); control.dropBeforeServer = true;
   await generate(page, title, record.bookmark_id);
-  const recovery = page.locator(".task-recovery"); await expect(recovery).toBeVisible();
+  const recovery = await openRecovery(page);
   const original = structuredClone(control.starts[0]);
   await expect(recovery.getByRole("button", { name: "继续原任务请求", exact: true })).toBeEnabled();
   await page.getByRole("textbox", { name: "搜索书签", exact: true }).fill("a different visible query");
+  await openRecovery(page);
   await recovery.getByRole("button", { name: "继续原任务请求", exact: true }).click();
   await expect(recovery).toHaveCount(0); expect(control.starts).toEqual([original, original]);
   expect(original.bookmark_ids).toEqual([record.bookmark_id]); expect(owned.jobs.size).toBe(1); expect(await pending(page)).toEqual([]);
@@ -205,9 +219,9 @@ for (const action of ["pause", "cancel"] as const) test("rapid " + action + " se
 test("refresh settles an accepted original control without sending it to a newer run", async ({ page }) => {
   const control = await controlled(page); control.lostResponse = true; control.failReceipts = true;
   await openTasks(page); await page.getByRole("button", { name: "暂停任务", exact: true }).click();
-  const recovery = page.locator(".task-recovery"); await expect(recovery).toBeVisible();
+  const recovery = await openRecovery(page);
   control.job = { ...control.job, run_id: "newer-run", pause_requested: false, cancel_requested: false };
-  await page.reload(); await expect(recovery).toBeVisible();
+  await page.reload(); await openRecovery(page);
   await expect(recovery.getByRole("button", { name: "继续原任务请求", exact: true })).toBeEnabled();
   expect(control.writes).toHaveLength(1); control.failReceipts = false;
   await recovery.getByRole("button", { name: "继续原任务请求", exact: true }).click();
@@ -218,9 +232,9 @@ test("refresh settles an accepted original control without sending it to a newer
 test("a refusal survives receipt failure and revising rechecks whether another window accepted it", async ({ page }) => {
   const control = await controlled(page); control.rejectNext = true; control.failReceipts = true;
   await openTasks(page); await page.getByRole("button", { name: "暂停任务", exact: true }).click();
-  const recovery = page.locator(".task-recovery"); await expect(recovery).toBeVisible();
+  const recovery = await openRecovery(page);
   await expect.poll(async () => (await pending(page))[0]?.refused).toBe(true);
-  await page.reload(); await expect(recovery).toBeVisible();
+  await page.reload(); await openRecovery(page);
   await expect(recovery.getByRole("button", { name: "返回修改任务", exact: true })).toHaveCount(0);
   control.failReceipts = false;
   await expect(recovery.getByRole("button", { name: "读取任务结果", exact: true })).toBeEnabled();
@@ -241,7 +255,7 @@ for (const entry of ["tasks", "setup"] as const) test("an unresolved original st
   await page.addInitScript(({ original, prefix }) => localStorage.setItem(prefix + original.requestId, JSON.stringify(original)), { original, prefix });
   const control = await controlled(page); control.failReceipts = true;
   await (entry === "setup" ? openSetupTasks(page) : openTasks(page));
-  const recovery = page.locator(".task-recovery"); await expect(recovery).toBeVisible();
+  const recovery = await openRecovery(page);
   await expect(recovery.getByRole("button", { name: "读取任务结果", exact: true })).toBeEnabled();
   await expect(page.getByRole("button", { name: "暂停任务", exact: true })).toBeDisabled();
   const cancel = page.getByRole("button", { name: "取消任务", exact: true }); await expect(cancel).toBeEnabled();
@@ -250,7 +264,7 @@ for (const entry of ["tasks", "setup"] as const) test("an unresolved original st
   expect(control.writes[0]).toEqual({ action: "cancel", body: { job_id: "abcdef123456", run_id: "original-run", request_id: expect.any(String) } });
   await expect.poll(async () => (await pending(page)).map(value => value.requestId)).toEqual([original.requestId]);
   expect((await pending(page))[0].change).toEqual(original.change);
-  expect(control.job.cancel_requested).toBe(true); await expect(recovery).toBeVisible();
+  expect(control.job.cancel_requested).toBe(true); await openRecovery(page);
 });
 
 test("revising a refused selected fetch preserves its explicit choice to retain completed content", async ({ page, owned }) => {
@@ -263,7 +277,7 @@ test("revising a refused selected fetch preserves its explicit choice to retain 
     starts.push(route.request().postDataJSON());
     return route.fulfill({ json: { id: "synthetic-revised-fetch", run_id: "synthetic-revised-run", state: "done", params: starts[0] } });
   });
-  await page.goto("/app"); const recovery = page.locator(".task-recovery");
+  await page.goto("/app"); const recovery = await openRecovery(page);
   await expect(recovery.getByRole("button", { name: "返回修改任务", exact: true })).toBeEnabled();
   await recovery.getByRole("button", { name: "返回修改任务", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "提取网页正文", exact: true });
@@ -288,7 +302,11 @@ test("long original scopes remain complete and all recovery controls stay reacha
   await page.goto("/app"); await page.emulateMedia({ reducedMotion: "reduce" });
   for (const language of ["zh", "en"] as const) for (const theme of ["light", "dark"] as const) {
     await page.evaluate(({ language, theme }) => { localStorage.setItem("fm-language", language); localStorage.setItem("fm-theme", theme); }, { language, theme });
-    await page.reload(); const recovery = page.locator(".task-recovery"); await expect(recovery).toBeVisible();
+    await page.reload();
+    const trigger = page.getByRole("button", { name: language === "zh" ? /^待确认任务/ : /^Unconfirmed tasks/ });
+    await trigger.focus(); await trigger.press("Enter");
+    const recovery = page.locator(".task-recovery");
+    await expect(recovery).toBeVisible();
     const reviseName = language === "zh" ? "返回修改任务" : "Revise task";
     await expect(recovery.getByRole("button", { name: reviseName, exact: true })).toBeEnabled();
     const detail = recovery.locator("details.task-recovery-scope"), summary = detail.locator("summary");

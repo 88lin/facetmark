@@ -264,8 +264,9 @@ async def enrich_all(
                 conn.execute("SAVEPOINT enrichment_item")
                 try:
                     if enr is None:
-                        from ..admin import safe_error
-                        err = safe_error(ProviderError(err), s)
+                        if t.body.strip():
+                            from ..admin import safe_error
+                            err = safe_error(ProviderError(err), s)
                         rep.failed += 1
                         if len(rep.errors) < 10:
                             rep.errors.append(err)

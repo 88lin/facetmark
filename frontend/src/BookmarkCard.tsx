@@ -53,7 +53,8 @@ export function BookmarkCard({ record, selected, indexVisible, checked, disabled
     if (event && event.button !== 0) return;
     post("/open", { bookmark_id: record.bookmark_id }).catch(() => {});
   };
-  const text = display === "summary" ? record.summary || record.snippet : record.snippet;
+  const excerpt = record.body_excerpt ?? record.snippet;
+  const text = display === "summary" ? record.summary || excerpt : excerpt;
   const tags = record.tags || [];
   const discloseTags = tags.length > 2 || clippedTags;
   useEffect(() => {
@@ -66,7 +67,9 @@ export function BookmarkCard({ record, selected, indexVisible, checked, disabled
     observer.observe(element);
     return () => observer.disconnect();
   }, [record.tags, expandedTags]);
-  const label = display === "summary" && record.summary ? t("AI 摘要", "AI summary") : t("正文摘录", "Page excerpt");
+  const label = display === "summary" && record.summary
+    ? record.summary_basis === "title" ? t("历史标题推断", "Earlier title inference") : t("AI 摘要", "AI summary")
+    : t("正文摘录", "Page excerpt");
   useEffect(() => { setExpanded(false); setClipped(false); }, [record.bookmark_id, display, text]);
   useEffect(() => {
     const element = summary.current;

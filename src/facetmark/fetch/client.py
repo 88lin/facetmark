@@ -170,7 +170,7 @@ class _HostLimiter:
 def _classify_exception(exc: Exception) -> tuple[Verdict, str]:
     if isinstance(exc, httpx.ConnectError):
         msg = str(exc).lower()
-        if "name or service not known" in msg or "nodename nor servname" in msg \
+        if "dns lookup" in msg or "name or service not known" in msg or "nodename nor servname" in msg \
            or "temporary failure in name resolution" in msg or "getaddrinfo" in msg:
             return Verdict.DNS_FAIL, str(exc)
         return Verdict.UNREACHABLE, str(exc)

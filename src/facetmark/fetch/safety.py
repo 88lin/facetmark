@@ -19,6 +19,7 @@ from ..normalize import host_excluded
 
 # Azure's platform virtual IP is globally numbered but serves host metadata.
 _PLATFORM_ADDRESSES = frozenset({"168.63.129.16"})
+_FAKE_IP_RANGE = ipaddress.ip_network("198.18.0.0/15")
 
 
 def public_address(value: str) -> bool:
@@ -65,6 +66,8 @@ class PublicNetworkBackend(httpcore.AsyncNetworkBackend):
         # Reject mixed public/private answers as a whole, including every
         # fallback address. A subsequent connection resolves and checks again.
         if not addresses or not all(public_address(address) for address in addresses):
+            if addresses and host not in addresses and all(ipaddress.ip_address(a) in _FAKE_IP_RANGE for a in addresses):
+                raise httpcore.ConnectError("DNS lookup returned a Fake-IP (198.18.0.0/15)")
             raise httpcore.ConnectError("Public-page fetch blocked a non-public destination")
         last_error = None
         for address in addresses:

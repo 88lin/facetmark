@@ -1,4 +1,5 @@
 import { ArrowLeft, Check, RefreshCw, Send } from "lucide-react";
+import { useId } from "react";
 import { useText } from "./locale";
 import { CapsuleButton } from "./ui/controls";
 import type { TaskChange, TaskOperation } from "./task-local-state";
@@ -7,6 +8,7 @@ import "./task-recovery.css";
 export function TaskRecovery({ operations, busy, error, onCheck, onRetry, onEdit }: { operations: TaskOperation[]; busy: boolean;
   error: string; onCheck: (requestId: string) => void; onRetry: (requestId: string) => void; onEdit: (requestId: string) => void }) {
   const t = useText();
+  const id = useId();
   const name = (change: TaskChange) => change.kind === "start" ? change.values.mode === "summarize" ? t("生成摘要", "Generate summaries")
     : change.values.mode === "fetch" ? t("抓取正文", "Fetch page text") : t("建立完整索引", "Build full index")
     : change.kind === "resume" ? t("继续任务", "Resume task") : change.kind === "pause" ? t("暂停任务", "Pause task") : t("取消任务", "Cancel task");
@@ -22,7 +24,12 @@ export function TaskRecovery({ operations, busy, error, onCheck, onRetry, onEdit
     return t("原范围：", "Original scope: ") + (parts.filter(Boolean).join(" · ") || t("整个收藏库", "Entire collection"));
   };
   if (!operations.length) return null;
-  return <aside className="task-recovery" aria-label={t("任务操作恢复", "Task operation recovery")} aria-busy={busy}>
+  const label = t(`待确认任务（${operations.length}）`, `Unconfirmed tasks (${operations.length})`);
+  return <>
+    <CapsuleButton type="button" className="icon-button task-recovery-trigger" popoverTarget={id} aria-label={label} title={label}>
+      <RefreshCw size={17} aria-hidden="true"/>
+    </CapsuleButton>
+    <aside id={id} popover="auto" className="task-recovery" aria-label={t("任务操作恢复", "Task operation recovery")} aria-busy={busy}>
     {operations.map(value => <div className="task-recovery-item" key={value.requestId}>
       <div className="task-recovery-copy"><strong>{value.confirmed ? <Check size={17}/> : <RefreshCw size={17}/>}{name(value.change)}</strong>
         <p role="status">{value.confirmed ? t("操作已接受。重新读取状态即可，已处理内容会保留。", "Operation accepted. Read the status again; completed content is retained.")
@@ -44,5 +51,6 @@ export function TaskRecovery({ operations, busy, error, onCheck, onRetry, onEdit
       </div>
     </div>)}
     {error && <p className="error" role="alert">{error}</p>}
-  </aside>;
+    </aside>
+  </>;
 }

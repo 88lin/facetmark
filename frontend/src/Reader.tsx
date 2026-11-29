@@ -47,6 +47,37 @@ export function Skeleton({ rows = false }: { rows?: boolean }) {
   );
 }
 
+function SourceTextInput({ record, disabled, onSaved }: { record: Bookmark; disabled: boolean; onSaved: () => void }) {
+  const t = useText();
+  const [body, setBody] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  return <details className="reader-source-input">
+    <summary>{t("粘贴网页正文", "Paste source text")}</summary>
+    <form onSubmit={async event => {
+      event.preventDefault();
+      if (saving || disabled || !body.trim()) return;
+      setSaving(true);
+      setError("");
+      try {
+        await post(`/admin/library/bookmarks/${record.bookmark_id}/source`, { url: record.url, body });
+        onSaved();
+      } catch (failure) {
+        setError(String(failure));
+      } finally {
+        setSaving(false);
+      }
+    }}>
+      <textarea aria-label={t("网页正文", "Page source text")} maxLength={250000} rows={5} required
+        value={body} onChange={event => setBody(event.target.value)} disabled={saving}/>
+      <CapsuleButton type="submit" className="secondary" disabled={disabled || saving || !body.trim()}>
+        {saving ? t("正在保存…", "Saving…") : t("保存正文", "Save source text")}
+      </CapsuleButton>
+      {error && <p className="error" role="alert">{error}</p>}
+    </form>
+  </details>;
+}
+
 export default function Reader({
   record,
   selected,
@@ -73,6 +104,7 @@ export default function Reader({
   onPrevious,
   onNext,
   onAction,
+  onSourceSaved,
   onChat,
   running,
   processingDisabled = false,
@@ -102,6 +134,7 @@ export default function Reader({
   onPrevious?: () => void;
   onNext?: () => void;
   onAction?: (action: LibraryAction) => void;
+  onSourceSaved?: () => void;
   onChat?: (record: Bookmark) => void;
   running: boolean;
   processingDisabled?: boolean;
@@ -138,8 +171,7 @@ export default function Reader({
   const scrollPositions = useRef<Record<string, number>>({});
   const tabs = useTabIndicator(`${tab}-${language}`);
   const titleOnly = record?.indexed?.summary_basis === "title";
-  const hasSummary = Boolean(!titleOnly && record?.summary && (record.ai_title || record.indexed?.enriched_by
-    || record.indexed?.summary_basis === "karakeep"));
+  const hasSummary = Boolean(record?.summary);
   const paragraphs = useMemo(
     () =>
       (record?.body_text || "")
@@ -177,10 +209,21 @@ export default function Reader({
   const managed = Boolean(record?.managed_externally || record?.source === "karakeep");
   const canProcess = Boolean(record && !record.privacy_skipped && onAction);
   const fetchError = record?.indexed?.error || "";
+  const summaryError = record?.summary_error || "";
+  const noSource = summaryError.endsWith("No source text available to summarize");
+  const summaryFeedback = noSource
+    ? !record?.body_text && !fetchError ? t("取得正文后才能生成摘要。", "Source text is required to generate a summary.") : ""
+    : summaryError;
+  const fakeIp = fetchError.startsWith("DNS lookup returned a Fake-IP");
+  const sourceInput = record && !record.body_text && canProcess && !managed && onSourceSaved &&
+    <SourceTextInput key={record.bookmark_id} record={record} disabled={running || processingDisabled} onSaved={onSourceSaved}/>;
   const fetchFeedback = fetchError && <div className="reader-fetch-feedback" role="status">
     <div><p>{record?.body_text ? t("最近一次提取失败，已保留保存的正文。", "The last fetch failed. Your saved source text is retained.")
       : t("正文提取失败，可以重试或打开原网页。", "Source text could not be fetched. Retry or open the original page.")}</p>
-      <p className="reader-fetch-reason">{fetchError}</p>
+      <p className="reader-fetch-reason">{fakeIp ? t(
+        "本机 DNS 返回了代理的 Fake-IP。可粘贴浏览器中打开的网页正文。批量提取需要将代理的 DNS 设置为返回真实公网地址后重试。",
+        "Local DNS returned a proxy Fake-IP. Paste text from the page in your browser. For batch fetching, configure the proxy DNS to return real public addresses and retry.",
+      ) : fetchError}</p>
       {!record?.body_text && record?.indexed?.browser_pending && <p>{t(
         "已加入浏览器读取队列。可在扩展中读取排队页面，正文补到后再生成摘要。",
         "Queued for the browser extension. Read the queued page there, then generate the summary once the text is saved.",
@@ -234,8 +277,10 @@ export default function Reader({
           </CapsuleButton>}
           </div>
         </div>
-        <p className="reader-summary-basis">{record?.indexed?.summary_basis === "karakeep" ? t("来自 Karakeep 的摘要", "Summary from Karakeep")
-            : t("基于保存的原文生成", "Generated from saved source text")}</p>
+        <p className="reader-summary-basis">{titleOnly ? t("历史标题推断 · 当时未读取正文", "Earlier title inference · Source text was unavailable")
+          : record?.indexed?.summary_basis === "karakeep" ? t("来自 Karakeep 的摘要", "Summary from Karakeep")
+            : record?.summary_stale ? t("上次保存的摘要 · 正文已变化", "Previous summary · Source text has changed")
+              : t("基于保存的原文生成", "Generated from saved source text")}</p>
         <p className="reader-summary-text">{record?.summary}</p>
         {!!record?.key_points?.length && <ul>{record.key_points.map((point, i) => <li key={i}>{point}</li>)}</ul>}
       </section> : canProcess && <div className="reader-summary-invitation">
@@ -245,9 +290,9 @@ export default function Reader({
           <Sparkles size={15}/>{t("生成这篇摘要", "Summarize this page")}
         </CapsuleButton>
       </div>}
-      {record?.summary_error && <p className="reader-summary-error" role="status">
+      {summaryFeedback && <p className="reader-summary-error" role="status">
         {hasSummary ? t("最近一次生成失败，已保留上次摘要。", "The last generation failed. The previous summary is retained.")
-          : t("摘要生成失败。", "Summary generation failed.")} {record.summary_error}
+          : t("摘要生成失败。", "Summary generation failed.")} {summaryFeedback}
       </p>}
       <section id="reader-source" className="reader-source" aria-label={t("保存的原文", "Saved source text")}>
       <div className="reader-section-heading"><h2 tabIndex={-1}><FileText size={16}/>{t("保存的原文", "Saved source text")}</h2></div>
@@ -263,11 +308,12 @@ export default function Reader({
           ),
         )}
       </div> : <div className="reader-source-missing">
-        <p>{t("正文尚未保存，提取后可在这里接着读。", "Source text has not been saved. Fetch it to continue reading here.")}</p>
-        {canProcess && <CapsuleButton className="secondary" disabled={running || processingDisabled}
+        {!fetchError && <p>{t("正文尚未保存，提取后可在这里接着读。", "Source text has not been saved. Fetch it to continue reading here.")}</p>}
+        {canProcess && !fetchError && <CapsuleButton className="secondary" disabled={running || processingDisabled}
           onClick={() => onAction?.({ kind: "process", mode: "fetch", ids: [selected!] })}>
           <FileText size={15}/>{t("提取这篇正文", "Fetch this page")}
         </CapsuleButton>}
+        {sourceInput}
       </div>}
       </section>
       </>
@@ -281,11 +327,12 @@ export default function Reader({
           )}
         </p>
         {fetchFeedback}
-        {!fetchError && record?.summary_error && <p className="error" role="status">{record.summary_error}</p>}
+        {summaryFeedback && <p className="error" role="status">{summaryFeedback}</p>}
         {canProcess && <div className="reader-empty-actions">
           {!fetchError && <CapsuleButton className="primary" disabled={running || processingDisabled} onClick={() => onAction?.({ kind: "process", mode: "fetch", ids: [selected!] })}><FileText size={15}/>{t("提取这篇正文", "Fetch this page")}</CapsuleButton>}
           <CapsuleButton className="secondary" disabled={running || processingDisabled} onClick={() => onAction?.({ kind: "process", mode: "summarize", ids: [selected!] })}><Sparkles size={15}/>{t("生成这篇摘要", "Summarize this page")}</CapsuleButton>
         </div>}
+        {sourceInput}
       </div>
     );
   else

@@ -109,6 +109,19 @@ class EditBookmark(OperationRequest):
         return self
 
 
+class SaveSourceText(RequestModel):
+    url: Url
+    body: Annotated[str, Field(strict=True, max_length=250_000)]
+
+    @field_validator("body")
+    @classmethod
+    def nonempty_body(cls, value):
+        value = _clean_text(value)
+        if not value:
+            raise ValueError("source text cannot be empty")
+        return value
+
+
 class EditNote(OperationRequest):
     request_id: RequestId
     note: Annotated[str, Field(strict=True, max_length=60_000)]
@@ -236,15 +249,18 @@ def _rows(conn: sqlite3.Connection, ids: Sequence[int], *, editable: bool = True
     return [found[bid] for bid in dict.fromkeys(ids)]
 
 
-def retire_derived(conn: sqlite3.Connection, bookmark_id: int, *, discard_content: bool = False) -> None:
+def retire_derived(conn: sqlite3.Connection, bookmark_id: int, *, discard_content: bool = False,
+                   keep_summary: bool = False) -> None:
     """Retire stale AI results before deleting the intent IDs that own vectors."""
     if _table_exists(conn, "vec_content"):
         conn.execute("DELETE FROM vec_content WHERE bookmark_id=?", (bookmark_id,))
     if _table_exists(conn, "vec_intent"):
         conn.execute("DELETE FROM vec_intent WHERE intent_id IN "
                      "(SELECT id FROM intent_query WHERE bookmark_id=?)", (bookmark_id,))
-    for table in ("vec_content_meta", "intent_query", "enrichment"):
+    for table in ("vec_content_meta", "intent_query"):
         conn.execute(f"DELETE FROM {table} WHERE bookmark_id=?", (bookmark_id,))
+    if not keep_summary:
+        conn.execute("DELETE FROM enrichment WHERE bookmark_id=?", (bookmark_id,))
     kinds = "kind!='session'" if discard_content else "kind IN ('semantic','supersession')"
     conn.execute(f"DELETE FROM edge WHERE (src=? OR dst=?) AND {kinds}",
                  (bookmark_id, bookmark_id))
@@ -648,6 +664,30 @@ def register(app: FastAPI, auth: list) -> None:
         state = request.app.state.fm
         async with state.lock:
             return read_note(state.conn, bookmark_id)
+
+    @app.post("/admin/library/bookmarks/{bookmark_id}/source", dependencies=deps)
+    async def save_source(body: SaveSourceText, request: Request, bookmark_id: int = Path(gt=0, le=2**63 - 1)):
+        from .fetch.store import clear_queue_item, store_body
+
+        state = request.app.state.fm
+        async with state.lock:
+            with transaction(state.conn):
+                writable(state)
+                row, = _rows(state.conn, [bookmark_id])
+                if row["url"] != body.url:
+                    raise HTTPException(409, "The bookmark URL changed. Reload the bookmark and try again")
+                if row["privacy_skipped"] or not row["indexable"]:
+                    raise HTTPException(409, "This bookmark is excluded from content processing")
+                current = state.conn.execute("SELECT body_text FROM content WHERE bookmark_id=?",
+                                             (bookmark_id,)).fetchone()
+                if current and current["body_text"]:
+                    if current["body_text"] != body.body:
+                        raise HTTPException(409, "Source text has already been saved. Reload to read it")
+                else:
+                    retire_derived(state.conn, bookmark_id, keep_summary=True)
+                    store_body(state.conn, bookmark_id, body=body.body, extractor="manual", channel="reader")
+                    clear_queue_item(state.conn, bookmark_id)
+        return {"bookmark_id": bookmark_id}
 
     @app.patch("/admin/library/bookmarks/{bookmark_id}/note", dependencies=deps)
     async def edit_note(body: EditNote, request: Request, bookmark_id: int = Path(gt=0, le=2**63 - 1)):

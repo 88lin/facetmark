@@ -37,7 +37,7 @@ def browse(conn, *, limit=40, offset=0, folder=None, tag=None, domain=None, sess
     rows = conn.execute(
         "SELECT b.id AS bookmark_id, b.url, b.title, b.folder, b.tags, b.domain, b.date_added, "
         "COALESCE(CASE WHEN e.basis!='title' THEN e.ai_title END,'') AS ai_title, e.language AS summary_language, "
-        "COALESCE(CASE WHEN e.basis!='title' THEN e.summary END,'') AS summary, substr(COALESCE(c.body_text,''),1,400) AS snippet, "
+        "COALESCE(e.summary,'') AS summary, substr(COALESCE(c.body_text,''),1,400) AS snippet, "
         "b.privacy_skipped, e.basis AS summary_basis, ef.error AS summary_error, "
         "CASE WHEN ef.bookmark_id IS NOT NULL THEN 'failed' "
         f"WHEN {HAS_SUMMARY} THEN 'done' ELSE 'pending' END AS summary_status "

@@ -1,9 +1,6 @@
 /* Floating navigation and workspace geometry. Components own controls and paint. */
 :root { --directory-width: 252px; --index-width: 264px; --reader-gutter: 26px; }
 .app-shell { --app-header-height: 60px; display: grid; grid-template-columns: var(--directory-width) minmax(0, 1fr); grid-template-rows: var(--app-header-height) minmax(0, 1fr); gap: 0 16px; height: 100dvh; min-height: 0; padding: 10px 16px 16px; overflow: hidden; background: radial-gradient(ellipse at 65% -10%, var(--ambient-blue), transparent 60%), radial-gradient(ellipse at 0 100%, var(--ambient-mint), transparent 55%), var(--desk); }
-.app-shell.has-task-recovery { grid-template-rows: var(--app-header-height) auto minmax(0, 1fr); }
-.app-shell.has-task-recovery .main-workspace { grid-row: 3; }
-.app-shell:not(.has-collection) .task-recovery { grid-column: 1 / -1; }
 .app-header { position: relative; grid-column: 1 / -1; grid-row: 1; z-index: 25; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 0 10px; color: var(--ink); }
 .brand { display: inline-flex; align-items: center; gap: 11px; min-height: 44px; color: var(--ink); font-family: var(--font-display); font-size: 1.375rem; font-weight: 720; letter-spacing: -.04em; line-height: 1; }
 .app-brand { flex: none; padding-left: 4px; font-size: 1.1875rem; }
