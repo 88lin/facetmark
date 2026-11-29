@@ -38,9 +38,9 @@ def main():
         assert first["total"] == last["total"] == 200000
         assert len(first["items"]) == 30 and len(last["items"]) == 20
         assert not last["has_more"]
-        assert first["summary_counts"] == {"total": 200000, "done": 20000, "pending": 180000, "failed": 0}, first["summary_counts"]
+        assert first["summary_counts"] == {"total": 200000, "done": 40000, "pending": 160000, "failed": 0}, first["summary_counts"]
         legacy = next(item for item in first["items"] if item["summary_basis"] == "title")
-        assert legacy["summary_status"] == "pending" and not legacy["summary"]
+        assert legacy["summary_status"] == "done" and legacy["summary"] == "A legacy title inference."
         found = measure("full_keyword_scope", lambda: browse(conn, q="needle", limit=30))
         assert found["total"] == 20000
         for order in ("oldest", "title", "domain"):

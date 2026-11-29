@@ -1,6 +1,6 @@
 import { settleVisualLayout } from "./visual-layout";
 import { expect, test as base, type APIRequestContext, type Locator, type Page } from "@playwright/test";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 
 type Bookmark = {
@@ -73,6 +73,35 @@ async function search(page: Page, query: string, count: number) {
 function row(page: Page, id: number) {
   return page.locator(`.result-row[data-bookmark-id="${id}"]`);
 }
+
+test("a restored title summary appears before opening the reader and remains after adding source text", async ({ page, request, library }) => {
+  const title = marker();
+  const record = await library.create({ title });
+  const summary = "Previously saved summary from a title.";
+  const sourceHash = "t:" + createHash("sha256").update(title + "\x00" + record.url).digest("hex");
+  const imported = await request.post("/admin/import", { headers: library.headers, data: {
+    facetmark: { version: 2, full: true, restorable: true },
+    bookmarks: [{ url: record.url, title, derived: { basis: "title", model: "old-model", source_hash: sourceHash, summary } }],
+  }});
+  expect(imported.ok()).toBeTruthy();
+  expect((await imported.json()).restored_summaries).toBe(1);
+  await page.goto("/app");
+  await search(page, title, 1);
+  const card = row(page, record.bookmark_id);
+  await expect(card).toContainText(summary);
+  await expect(card).toContainText("历史标题推断");
+  await expect(card.locator(".bookmark-status")).toHaveAttribute("data-summary-status", "done");
+  await card.locator(".bookmark-preview").click();
+  await expect(page.locator(".reader-summary")).toContainText(summary);
+  await page.locator(".reader-source-input > summary").click();
+  const source = "Source supplied from the original page.";
+  await page.getByRole("textbox", { name: "网页正文", exact: true }).fill(source);
+  await page.getByRole("button", { name: "保存正文", exact: true }).click();
+  await expect(page.locator(".reader-source")).toContainText(source);
+  await expect(page.locator(".reader-summary")).toContainText(summary);
+  await expect(card).toContainText(summary);
+  expect((await library.read(record.bookmark_id)).body_text).toBe(source);
+});
 
 async function addTag(dialog: Locator, value: string) {
   const input = dialog.getByRole("textbox", { name: "输入标签", exact: true });
@@ -573,9 +602,10 @@ test("fetch needs no model and tested chat generates directly from the reading p
   await search(page, token, 1);
   await row(page, record.bookmark_id).locator(".bookmark-preview").click();
   await expect(page.locator(".preview-pane h1")).toHaveText(token);
-  await expect(page.getByText("旧的无正文摘要", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("生成摘要时会先尝试提取正文。", { exact: false })).toBeVisible();
-  await page.getByRole("button", { name: "生成这篇摘要", exact: true }).click();
+  await expect(page.locator(".reader-summary")).toContainText("旧的无正文摘要");
+  await expect(page.locator(".reader-summary-basis")).toContainText("历史标题推断");
+  await expect(page.locator(".reader-source")).toContainText("正文尚未保存");
+  await page.getByRole("button", { name: "重新生成这篇摘要", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "生成 AI 摘要", exact: true })).toHaveCount(0);
   await expect.poll(() => starts[1]).toEqual(expect.objectContaining({
     mode: "summarize", bookmark_ids: [record.bookmark_id], confirmed: true, force: true, summary_language: "zh",

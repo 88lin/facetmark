@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 
-from .collection import CollectionScope, predicate
+from .collection import HAS_SUMMARY, CollectionScope, predicate
 
 
 def target_query(*, scope: CollectionScope | None, ids, mode: str, force: bool, limit=None,
@@ -15,6 +15,8 @@ def target_query(*, scope: CollectionScope | None, ids, mode: str, force: bool, 
         params.append(json.dumps(list(ids)))
     if not force:
         if mode == "summarize":
+            if ids is None and (scope is None or scope.status != "failed"):
+                parts.append(f"c.body_hash IS NOT NULL OR NOT ({HAS_SUMMARY})")
             stale_prompt = " OR e.prompt_hash!=?" if prompt_hash is not None else ""
             parts.append("(COALESCE(e.summary,'')='' OR e.basis='title' OR e.source_hash IS NULL "
                          "OR COALESCE(c.body_hash,fm_title_hash(b.title,b.url))!=e.source_hash "

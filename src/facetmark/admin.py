@@ -571,10 +571,7 @@ class JobRunner:
             if current and current["body_hash"] and current["body_hash"] != prior:
                 from .library import retire_derived
 
-                retire_derived(conn, bid)
-            # store_body rebuilds body-only FTS rows even when the hash is
-            # unchanged. Restore the still-current summary and personal tags.
-            service.sync_fts_tag_refresh(conn, bid)
+                retire_derived(conn, bid, keep_summary=True)
             error = None if result.verdict.value == "ok" and result.body else result.verdict.value
             processing.finished(conn, job, bid, error)
 

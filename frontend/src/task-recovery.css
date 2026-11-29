@@ -1,4 +1,5 @@
-.task-recovery { grid-column: 2; grid-row: 2; min-width: 0; max-height: min(42dvh, 320px); overflow: auto; overscroll-behavior: contain; margin: 0 0 12px; padding: 16px 20px; border: 1px solid var(--rule); border-radius: 24px; background: var(--canvas); }
+.utility-cluster > .task-recovery-trigger { color: var(--accent); background: var(--soft); min-height: 44px; }
+.task-recovery { position: fixed; inset: calc(var(--app-header-height) + 8px) 8px auto auto; width: min(480px, calc(100vw - 16px)); max-height: min(320px, calc(100dvh - var(--app-header-height) - 16px)); overflow: auto; overscroll-behavior: contain; margin: 0; padding: 16px 20px; border: 1px solid var(--rule); border-radius: 20px; background: var(--canvas); color: var(--ink); box-shadow: 0 14px 40px -12px #0c244752; }
 .task-recovery-item { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 24px; }
 .task-recovery-item + .task-recovery-item { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--rule); }
 .task-recovery-copy { flex: 1 1 320px; min-width: 0; }
@@ -16,4 +17,3 @@
   .task-recovery-actions { width: 100%; }
   .task-recovery-actions button { flex: 1 1 160px; min-height: 44px; }
 }
-@media (max-width: 959px) { .task-recovery { grid-column: 1; } }

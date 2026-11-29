@@ -177,13 +177,16 @@ def test_refetch_retires_only_changed_data_and_keeps_failed_cached_content(clien
     assert job["state"] == "partial", job
     assert job["stages"][0]["value"]["failed"] == 1
     conn = client.app.state.fm.conn
-    assert not conn.execute("SELECT 1 FROM enrichment WHERE bookmark_id=?", (changed,)).fetchone()
+    record = client.get(f"/bookmark/{changed}?body=true").json()
+    assert record["summary"] == "oldsummary changed" and record["summary_stale"]
     assert not conn.execute("SELECT 1 FROM intent_query WHERE bookmark_id=?", (changed,)).fetchone()
     assert {r[0] for r in conn.execute("SELECT bookmark_id FROM vec_content")} == {same, failed, other}
     assert not conn.execute("SELECT 1 FROM edge WHERE src=? OR dst=?", (changed, changed)).fetchone()
     assert conn.execute("SELECT body_text FROM content WHERE bookmark_id=?", (failed,)).fetchone()[0] == "Keep this cached body"
-    assert {r[0] for r in conn.execute("SELECT bookmark_id FROM enrichment")} == {same, failed, other}
-    assert client.get("/quick?q=oldsummary").json()["total"] == 3
+    assert {r[0] for r in conn.execute("SELECT bookmark_id FROM enrichment")} == {changed, same, failed, other}
+    assert client.get("/quick?q=oldsummary").json()["total"] == 4
+    hit = client.get("/quick?q=oldsummary").json()["hits"]
+    assert next(item["body_excerpt"] for item in hit if item["bookmark_id"] == changed) == "Fresh synthetic body with searchable text."
     assert client.get("/quick?q=personaltag").json()["total"] == 4
 
 
@@ -256,32 +259,60 @@ def test_failed_fetch_does_not_generate_a_summary_and_resume_uses_new_text(clien
     url = "https://reading.test/blocked"
     bid = save(client, "blocked", enriched=True)
     cached = save(client, "cached", body="Already saved source text.")
-    assert client.get("/bookmarks?status=done").json()["total"] == 0
-    assert client.get("/bookmarks?status=pending").json()["total"] == 2
+    assert client.get("/bookmarks?status=done").json()["total"] == 1
+    assert client.get("/bookmarks?status=pending").json()["total"] == 1
+    saved = client.get("/bookmarks?status=done").json()["items"][0]
+    assert saved["bookmark_id"] == bid and saved["summary_basis"] == "title"
+    assert saved["summary"] == "oldsummary blocked"
     hit = client.get("/quick?q=blocked").json()["hits"][0]
-    assert hit["bookmark_id"] == bid and not hit["summary"] and not hit["snippet"]
+    assert hit["bookmark_id"] == bid and hit["summary"] == saved["summary"]
+    assert hit["summary_basis"] == "title"
+    original = client.get(f"/bookmark/{bid}?body=true").json()
+    assert original["summary"] == saved["summary"]
+    assert original["indexed"]["summary_basis"] == "title"
     contacted = fake_fetch(monkeypatch, failures=(url,))
     instances = configure_chat(client, monkeypatch)
-    response = client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True})
+    preview = client.post("/admin/jobs/preview", json={"mode": "summarize"}).json()
+    assert preview["total"] == 1
+    response = client.post("/admin/jobs/start", json={
+        "mode": "summarize", "bookmark_ids": [bid, cached], "confirmed": True,
+    })
     assert response.status_code == 200, response.text
     first = wait_job(client)
     assert first["state"] == "partial" and first["items"] == {"total": 2, "done": 2, "failed": 1}
     assert contacted == [url]
     assert len(instances[0].prompts) == 1 and "Already saved source text." in instances[0].prompts[0]
-    indexed = client.get(f"/bookmark/{bid}?body=true").json()["indexed"]
+    record = client.get(f"/bookmark/{bid}?body=true").json()
+    indexed = record["indexed"]
     assert indexed["error"] and indexed["browser_pending"]
+    assert record["summary_error"] == "No source text available to summarize"
     assert client.get("/bookmarks?status=failed").json()["items"][0]["bookmark_id"] == bid
     assert client.get("/bookmarks?status=done").json()["items"][0]["bookmark_id"] == cached
-    assert not client.get("/bookmarks?status=failed").json()["items"][0]["summary"]
+    assert client.get("/bookmarks?status=failed").json()["items"][0]["summary"] == saved["summary"]
 
-    # The browser extension or a separate fetch may have supplied text in the meantime.
-    state = client.app.state.fm
-    fetchstore.store_body(state.conn, bid, body="Source text recovered before resume.")
+    source = f"/admin/library/bookmarks/{bid}/source"
+    pasting = {"url": url, "body": "Source text recovered before resume."}
+    assert client.post(source, json={**pasting, "url": "https://reading.test/elsewhere"}).status_code == 409
+    assert client.post(source, json={**pasting, "body": "  "}).status_code == 422
+    assert client.post(source, json=pasting).status_code == 200
+    assert client.post(source, json=pasting).status_code == 200
+    assert client.post(source, json={**pasting, "body": "Do not replace saved text."}).status_code == 409
+    record = client.get(f"/bookmark/{bid}?body=true").json()
+    assert record["body_text"] == pasting["body"] and record["summary"] == saved["summary"]
+    assert not record["indexed"]["error"] and not record["indexed"]["browser_pending"]
     assert client.post("/admin/jobs/resume", json={"resume_id": first["id"], "confirmed": True}).status_code == 200
     assert wait_job(client)["state"] == "done"
     assert contacted == [url]
     assert len(instances[1].prompts) == 1 and "Source text recovered before resume." in instances[1].prompts[0]
     assert client.get(f"/bookmark/{bid}").json()["indexed"]["summary_basis"] == "body"
+
+
+def test_manually_provided_source_respects_privacy_exclusions(client):
+    url = "https://private.test/source"
+    bid = save(client, "private", url=url)
+    response = client.post(f"/admin/library/bookmarks/{bid}/source", json={"url": url, "body": "Private text"})
+    assert response.status_code == 409
+    assert not client.get(f"/bookmark/{bid}?body=true").json().get("body_text")
 
 
 def test_chat_probe_does_not_construct_an_embedding_provider(client, monkeypatch):
@@ -662,6 +693,7 @@ def test_preview_rejects_changed_library_without_reprocessing_valid_summary(clie
     configure_chat(client, monkeypatch)
     assert client.post("/admin/jobs/preview", json={"mode": "summarize"}).json()["total"] == 0
     save(client, "legacy", enriched=True)
+    save(client, "new bookmark without a summary")
     preview = client.post("/admin/jobs/preview", json={"mode": "summarize"}).json()
     assert preview["total"] == 1
     save(client, "added after preview")

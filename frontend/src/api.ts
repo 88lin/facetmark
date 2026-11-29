@@ -9,7 +9,9 @@ export type Bookmark = {
   summary_basis?: string;
   summary_status?: "pending" | "done" | "failed";
   summary_error?: string;
+  summary_stale?: boolean;
   summary_language?: string;
+  body_excerpt?: string;
   snippet?: string;
   tags?: string[];
   date_added?: number;

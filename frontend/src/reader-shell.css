@@ -237,6 +237,10 @@
 .reader-fetch-feedback p { margin:0; font-size:var(--type-ui); line-height:1.75; }
 .reader-fetch-feedback .reader-fetch-reason { margin-top:4px; color:var(--danger); overflow-wrap:anywhere; }
 .reader-fetch-feedback .fm-button { min-height:40px; padding:7px 13px; font-size:var(--type-ui); }
+.reader-source-input { margin-top: 12px; text-align: left; }
+.reader-source-input > summary { min-height: 32px; padding: 6px 0; cursor: pointer; color: var(--accent); }
+.reader-source-input form { display: grid; justify-items: start; gap: 8px; }
+.reader-source-input textarea { width: 100%; padding: 10px; resize: vertical; border: 1px solid var(--rule); border-radius: 12px; background: var(--canvas); color: var(--ink); font: inherit; }
 .body-text h2 {
   font-size: calc(1.3125rem * var(--reader-font-scale, 1));
   font-weight: 700;

@@ -81,6 +81,17 @@ try {
     $token = (Get-Content -LiteralPath (Join-Path $dataTarget 'pairing-token.txt') -Raw).Trim()
     $headers = @{ Authorization = "Bearer $token" }
     $saved = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:$($ready.port)/bookmark" -Headers $headers -ContentType 'application/json' -Body '{"url":"https://ci.example/retained","title":"Synthetic retained bookmark"}'
+    $titleHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
+        [Text.Encoding]::UTF8.GetBytes("Synthetic retained bookmark`0https://ci.example/retained"))).ToLowerInvariant()
+    $backupFixture = @{
+        facetmark = @{ version = 2; full = $true; restorable = $true }
+        bookmarks = @(@{
+            url = 'https://ci.example/retained'; title = 'Synthetic retained bookmark'
+            derived = @{ basis = 'title'; source_hash = "t:$titleHash"; model = 'legacy-fixture'; summary = 'Synthetic retained summary' }
+        })
+    } | ConvertTo-Json -Depth 8 -Compress
+    $imported = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:$($ready.port)/admin/import" -Headers $headers -ContentType 'application/json' -Body $backupFixture
+    if ($imported.restored_summaries -ne 1) { throw 'Could not seed the historical summary for upgrade verification.' }
     & (Join-Path $repoRoot '.desktop-build/venv/Scripts/python.exe') (Join-Path $repoRoot 'scripts/installed_window_check.py') $evidenceDir interrupted $app.Id
     if ($LASTEXITCODE -ne 0) { throw 'The installed workbench did not recover from an interrupted service.' }
     $ready = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json

@@ -294,7 +294,9 @@ elif mode == "restored":
     with sync_playwright() as playwright:
         page = installed_page(playwright)
         page.locator(".workspace-search input").fill("Synthetic retained")
-        page.locator(".result-title").filter(has_text="Synthetic retained bookmark").wait_for(timeout=15000)
+        card = page.locator(".result-row").filter(has_text="Synthetic retained bookmark")
+        card.locator(".result-summary").filter(has_text="Synthetic retained summary").wait_for(timeout=15000)
+        assert card.locator(".bookmark-status").get_attribute("data-summary-status") == "done"
         page.evaluate("() => document.fonts.ready")
         page.screenshot(path=str(output / "installed-window-restored.png"))
 
@@ -308,8 +310,13 @@ elif mode == "restored":
         assert snapshot.execute("SELECT title FROM bookmark WHERE url=?", ("https://ci.example/retained",)).fetchone() == (
             "Synthetic retained bookmark",
         )
+        assert snapshot.execute("SELECT summary,basis FROM enrichment e JOIN bookmark b ON b.id=e.bookmark_id "
+                                "WHERE b.url=?", ("https://ci.example/retained",)).fetchone() == (
+            "Synthetic retained summary", "title",
+        )
     report("installed-upgrade.json", {"previous_version_marker": "0.0.0", "version": version,
-        "bookmark_in_workspace": True, "bookmark_in_backup": True, "configuration_backup_matches": True})
+        "bookmark_in_workspace": True, "bookmark_in_backup": True, "configuration_backup_matches": True,
+        "historical_summary_in_collection": True, "historical_summary_in_backup": True})
     report("installed-window-restored.json", {"actual": actual, "saved": saved, "work_area": area,
         "dpi": user32.GetDpiForWindow(hwnd), "scale_factor": metadata["scale_factor"],
         "physical_outer_size_retained": True, "whole_frame_visible": True,
