@@ -23,6 +23,7 @@ export function CollectionTools({ scope, page, display, onDisplay, sort, onSort,
   const displayMenu = useRef<HTMLDetailsElement>(null);
   const statusMenu = useRef<HTMLDetailsElement>(null);
   const compact = useMediaQuery("(max-width: 719px)");
+  const compactStatus = useMediaQuery("(max-width: 1119px)");
   useEffect(() => {
     const dismiss = (event: PointerEvent) => {
       if (!(event.target instanceof Node)) return;
@@ -64,7 +65,7 @@ export function CollectionTools({ scope, page, display, onDisplay, sort, onSort,
         : { kind: "resume", jobId: job.id, ...(job.run_id ? { runId: job.run_id } : {}) });
     } catch (e) { setError(String(e)); } finally { gate.current = false; setBusy(false); }
   }
-  const statusDisplay = compact ? <details ref={statusMenu} className="collection-status-menu"
+  const statusDisplay = compactStatus ? <details ref={statusMenu} className="collection-status-menu"
       onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }}
       onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}>
       <summary aria-label={`${t("摘要状态", "Summary status")}: ${statusLabels[currentStatus]} ${statusCount(currentStatus)}`}>
@@ -79,7 +80,7 @@ export function CollectionTools({ scope, page, display, onDisplay, sort, onSort,
     <div className="collection-state">
       {statusDisplay}
       {showJob && <div className="collection-job-control">
-        <CapsuleButton title={jobStatus} aria-label={jobAction} aria-describedby={jobStatusId}
+        <CapsuleButton type="button" title={jobStatus} aria-label={jobAction} aria-describedby={jobStatusId}
           disabled={busy || taskBusy || job.pause_requested || job.cancel_requested || !job.id || (jobRunning && !job.run_id)} onClick={taskAction}>
           {jobRunning ? <Pause size={15} aria-hidden="true"/> : <Play size={15} aria-hidden="true"/>}
           <span className="collection-job-label">{jobAction}</span>

@@ -98,9 +98,11 @@ test("collection task controls fit the existing row and the keyboard resumes the
     await expect(list.locator(".result-row")).toHaveCount(30);
     await expect(resume).toHaveAccessibleDescription(/24\/80.*2 条失败/);
     await expect(resume).toBeInViewport({ ratio: 1 });
-    await expect(resume.getByText("24/80", { exact: true })).toBeVisible();
+    const progress = resume.getByText("24/80", { exact: true });
+    await expect(progress).toBeVisible();
     await settleVisualLayout(page);
-    expect(Math.abs((await list.boundingBox())!.y - idleTop)).toBeLessThanOrEqual(1);
+    expect(await progress.evaluate(element => element.scrollWidth <= element.clientWidth + 1), `${width}×${height} progress`).toBe(true);
+    expect(Math.abs((await list.boundingBox())!.y - idleTop), `${width}×${height} list position`).toBeLessThanOrEqual(1);
     if (width <= 719) expect((await resume.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await capture(page, `compact-task-${width}`);
   }
