@@ -235,6 +235,26 @@ def review(context, worker, report: dict):
     assert len(calls("/bookmark")) == before + 2
     report["scenarios"].append("unaccepted save, read-only absence check and explicit original retry after changing the active website")
 
+    page = popup()
+    page.evaluate("id => chrome.tabs.update(id,{active:true})", tab_id)
+    website.evaluate("""() => {
+      document.title = 'Human verification';
+      document.body.innerHTML = '<main id="challenge-form">Complete the browser verification</main>';
+    }""")
+    before_source = len(calls("/bookmark/source"))
+    page.locator("#save-source").click()
+    expect(page.locator("#save-status")).to_contain_text("完成验证")
+    assert len(calls("/bookmark/source")) == before_source
+    website.reload()
+    page.evaluate("id => chrome.tabs.update(id,{active:true})", tab_id)
+    page.locator("#save-source").click()
+    expect(page.locator("#save-status")).to_contain_text("已保存当前页正文")
+    captured = calls("/bookmark/source")[-1]["body"]
+    assert captured["url"] == website.url and "Browser extracted paragraph" in captured["source_text"]
+    row = next(row for row in server()["bookmarks"] if row["url"] == website.url)
+    assert row["body_text"] == captured["source_text"]
+    report["scenarios"].append("visible challenge is rejected, then the existing open tab supplies real rendered text without opening a background tab")
+
     queued = server("/_test/queue", {})
     options.locator("#drain").click()
     expect(options.locator("#state")).to_contain_text("已处理 1")

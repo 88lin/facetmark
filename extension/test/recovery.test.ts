@@ -54,6 +54,30 @@ test("a server rejection retains its useful reason", async () => {
   });
 });
 
+test("the open page can supply its source through a deliberate save without queue permissions", async () => {
+  stub.settings.channelB = false;
+  stub.permissions.allowed = false;
+  stub.page = { url: ITEM.url, title: "Completed lesson", text: "Read after completing verification." };
+  stub.routes.set("/bookmark/source", () => ({
+    status: 200, json: { bookmark_id: 7, created: false, source_saved: true },
+  }));
+  const reply = await stub.sendMessage({ type: "save-source", tabId: 7, url: ITEM.url });
+  assert.equal(reply.ok, true);
+  assert.deepEqual(stub.tabs.created, []);
+  assert.deepEqual(stub.permissions.requested, []);
+  assert.deepEqual(stub.calls.map((call) => call.path), ["/bookmark/source"]);
+  assert.equal((stub.calls[0].body as Record<string, unknown>).source_text, stub.page.text);
+});
+
+test("verification screens and a tab that changed never send a source", async () => {
+  stub.page = { url: ITEM.url, title: "Verification", text: "Please verify", verification: true };
+  const read = () => stub.sendMessage({ type: "save-source", tabId: 7, url: ITEM.url });
+  assert.equal((await read()).code, "source-verification");
+  stub.page = { url: ITEM.url + "/other", title: "Other people", text: "Wrong page." };
+  assert.equal((await read()).code, "source-tab-changed");
+  assert.deepEqual(stub.calls, []);
+});
+
 test("a hanging request has a deadline and aborts its transport", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   let aborted = false;

@@ -411,19 +411,21 @@ test("chat controls and long connection states remain reachable in both themes a
 
 for (const retained of [false, true]) test(`reader fetch failures explain ${retained ? "retained source text" : "missing source text"} and retry the exact page`, async ({ page }) => {
   let bookmarkId = 0;
+  let savedInBrowser = false;
   const previews: Record<string, unknown>[] = [];
   await page.route("**/bookmark/*?body=true", async route => {
     const response = await route.fetch(), value = await response.json(); bookmarkId = value.bookmark_id;
-    return route.fulfill({ response, json: { ...value, body_text: retained ? "这段已保存的正文必须保留。\n\n第二段原文仍然可以阅读。" : "",
+    return route.fulfill({ response, json: { ...value,
+      body_text: savedInBrowser ? "浏览器刚保存的正文。" : retained ? "这段已保存的正文必须保留。\n\n第二段原文仍然可以阅读。" : "",
       summary: "", ai_title: "", indexed: { ...value.indexed, enriched_by: "", summary_basis: "",
-        error: "Synthetic fetch failed: the source website is temporarily unavailable. 原网页暂时不可访问。" } } });
+        error: savedInBrowser ? "" : "Synthetic fetch failed: the source website is temporarily unavailable. 原网页暂时不可访问。" } } });
   });
   await page.route("**/admin/jobs/preview", route => {
     previews.push(route.request().postDataJSON()); return route.fulfill({ json: { total: 1, revision: "synthetic-reader-retry" } });
   });
   await page.goto("/app"); await page.locator(".bookmark-preview").first().click();
   const feedback = page.locator(".reader-fetch-feedback");
-  await expect(feedback).toContainText(retained ? "已保留保存的正文" : "正文提取失败");
+  await expect(feedback).toContainText(retained ? "已保留保存的正文" : "保存当前页正文");
   if (retained) await expect(page.locator(".body-text")).toContainText("这段已保存的正文必须保留");
   else await expect(page.locator(".body-text")).toHaveCount(0);
   await feedback.getByRole("button", { name: "重试提取正文", exact: true }).focus(); await page.keyboard.press("Enter");
@@ -433,4 +435,10 @@ for (const retained of [false, true]) test(`reader fetch failures explain ${reta
   await page.setViewportSize({ width: 320, height: 640 }); await settleVisualLayout(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: `screenshots/collection-review/reader-fetch-${retained ? "retained" : "empty"}-320.png`, animations: "disabled" });
+  if (!retained) {
+    savedInBrowser = true;
+    await feedback.getByRole("button", { name: "刷新已保存的正文", exact: true }).click();
+    await expect(page.locator(".body-text")).toContainText("浏览器刚保存的正文");
+    await expect(feedback).toHaveCount(0);
+  }
 });

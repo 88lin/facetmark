@@ -28,7 +28,7 @@ export interface Stub {
   setSettings: (patch: Record<string, unknown>) => Promise<void>;
   sendMessage: (message: Record<string, unknown>) => Promise<Record<string, unknown>>;
   /** What `extractFromPage` would have returned. `null` renders an empty page. */
-  page: { text: string; title: string; url: string } | null;
+  page: { text: string; title: string; url: string; verification?: boolean } | null;
   badges: string[];
   titles: string[];
 }

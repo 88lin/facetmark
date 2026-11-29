@@ -60,6 +60,7 @@ class Verdict(str, Enum):
     OK = "ok"
     EMPTY = "empty"                # 200, but nothing worth indexing
     WALL = "wall"                  # 200, but a bot check or login gate
+    VERIFICATION_REQUIRED = "verification_required"
     REFUSED = "refused"            # 401 / 403 / 429
     NOT_FOUND = "not_found"        # 404 / 410
     SERVER_ERROR = "server_error"  # 5xx
@@ -236,19 +237,30 @@ async def fetch_one(
             v, msg = _classify_exception(exc)
             return done(verdict=v, error=msg)
 
+        if (resp.headers.get("x-amzn-waf-action", "").lower() in {"challenge", "captcha"}
+                or resp.headers.get("cf-mitigated", "").lower() == "challenge"):
+            return done(verdict=Verdict.VERIFICATION_REQUIRED, http_status=resp.status_code,
+                        final_url=str(resp.url), error="Website verification required")
+
         bad = _verdict_for_status(resp.status_code)
         if bad is not None:
             return done(verdict=bad, http_status=resp.status_code,
                         final_url=str(resp.url), error=f"HTTP {resp.status_code}")
 
         ctype = resp.headers.get("content-type", "")
-        if ctype and "html" not in ctype.lower() and "xml" not in ctype.lower():
+        media_type = ctype.partition(";")[0].strip().lower()
+        plain_text = media_type in {"text/plain", "text/markdown"}
+        if media_type and not plain_text and "html" not in media_type and "xml" not in media_type:
             return done(verdict=Verdict.NOT_HTML, http_status=resp.status_code,
                         final_url=str(resp.url), error=ctype)
         raw = resp.content
         if len(raw) > pol.max_bytes:
             return done(verdict=Verdict.TOO_LARGE, http_status=resp.status_code,
                         final_url=str(resp.url), error=f"{len(raw)} bytes")
+        if plain_text:
+            body = resp.text.strip()
+            return done(verdict=Verdict.OK if body else Verdict.EMPTY, http_status=resp.status_code,
+                        final_url=str(resp.url), title=title_hint, extractor="plain-text", body=body)
 
         try:
             html = resp.text
@@ -264,6 +276,9 @@ async def fetch_one(
             return done(verdict=Verdict.WALL, http_status=resp.status_code,
                         final_url=str(resp.url), title=ex.title,
                         extractor=ex.extractor, body=ex.text)
+        if ex.extractor == "metadata":
+            return done(verdict=Verdict.EMPTY, http_status=resp.status_code,
+                        final_url=str(resp.url), title=ex.title, extractor=ex.extractor)
         if not ex.ok:
             # A short body from a short document is the whole document.
             if ex.text and len(html) < SMALL_DOC_BYTES:

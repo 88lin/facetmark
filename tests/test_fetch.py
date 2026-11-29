@@ -244,6 +244,37 @@ async def _one(url: str, **kw):
 
 class TestFetchOne:
     @respx.mock
+    @pytest.mark.parametrize(("status", "headers"), [
+        (202, {"x-amzn-waf-action": "challenge"}),
+        (405, {"x-amzn-waf-action": "captcha"}),
+        (403, {"cf-mitigated": "challenge"}),
+    ])
+    async def test_verification_response_needs_the_open_browser_page(self, status, headers):
+        respx.get("https://example.com/learn").mock(return_value=httpx.Response(status, headers=headers))
+        result = await _one("https://example.com/learn")
+        assert result.verdict.value == "verification_required"
+        assert result.error == "Website verification required"
+        assert not result.body and not result.should_defer_to_browser
+
+    @respx.mock
+    @pytest.mark.parametrize("content_type", ["text/plain; charset=utf-8", "text/markdown"])
+    async def test_plain_text_and_markdown_are_source_documents(self, content_type):
+        content = "# Original notes\n\nUse the document's text in the summary."
+        respx.get("https://example.com/notes").mock(
+            return_value=httpx.Response(200, text=content, headers={"content-type": content_type}),
+        )
+        result = await _one("https://example.com/notes")
+        assert result.verdict is Verdict.OK and result.body == content
+
+    @respx.mock
+    async def test_a_metadata_only_shell_is_not_saved_as_source_text(self):
+        respx.get("https://example.com/shell").mock(return_value=httpx.Response(
+            200, html="<html><head><title>Catalog</title></head><body><div id='root'></div></body></html>",
+        ))
+        result = await _one("https://example.com/shell")
+        assert result.verdict is Verdict.EMPTY and result.should_defer_to_browser
+
+    @respx.mock
     async def test_a_good_page_comes_back_ok_with_a_body(self):
         respx.get("https://example.com/a").mock(
             return_value=httpx.Response(200, html=article_html())

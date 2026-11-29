@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Facetmark",
   "description": "Search your own bookmarks by what they were about, why you saved them, and when.",
-  "permissions": ["storage", "tabs", "scripting", "bookmarks", "alarms", "contextMenus"],
+  "permissions": ["storage", "tabs", "scripting", "bookmarks", "alarms", "contextMenus", "activeTab"],
   "host_permissions": ["http://127.0.0.1:8787/*", "http://localhost:8787/*"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
   "background": { "service_worker": "background.js", "type": "module" },

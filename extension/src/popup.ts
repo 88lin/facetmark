@@ -17,6 +17,7 @@ import {
   type QueryFilters,
   type QueueSummary,
   type RequestContext,
+  type SaveResult,
   type Settings,
   startCursor,
   summarizeQueue,
@@ -36,6 +37,7 @@ const list = $<HTMLUListElement>("#results");
 const status = $<HTMLDivElement>("#status");
 const retrySearch = $<HTMLButtonElement>("#search-retry");
 const saveBtn = $<HTMLButtonElement>("#save");
+const sourceBtn = $<HTMLButtonElement>("#save-source");
 
 let timer: number | undefined;
 let generation = 0;
@@ -45,6 +47,7 @@ let reading: AbortController | undefined;
 let composing = false;
 let paging = false;
 let saving = false;
+let savingSource = false;
 let saveNote = "";
 let saveError: unknown;
 let queue: QueueSummary | undefined;
@@ -374,36 +377,42 @@ function fail(e: unknown): void {
   status.textContent = lastNote();
 }
 
-saveBtn.addEventListener("click", async () => {
+saveBtn.addEventListener("click", () => void saveActivePage(false));
+sourceBtn.addEventListener("click", () => void saveActivePage(true));
+
+async function saveActivePage(source: boolean): Promise<void> {
   if (saving) return;
   saving = true;
-  saveBtn.disabled = true;
-  saveNote = "pop.saving";
+  savingSource = source;
+  saveNote = "";
   saveError = undefined;
   renderSave();
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab?.url || !/^https?:\/\//i.test(tab.url)) throw new Error(t("pop.unsupportedPage"));
-    const value = await workerRequest<{ result: { bookmark_id: number; created?: boolean } }>({
+    const value = await workerRequest<{ result: SaveResult }>(source ? {
+      type: "save-source", tabId: tab.id, url: tab.url,
+    } : {
       type: "save-page", body: { url: tab.url, title: tab.title ?? tab.url },
     });
     const res = value.result;
     if (!res || !Number.isSafeInteger(res.bookmark_id) || res.bookmark_id <= 0
       || (res.created !== undefined && typeof res.created !== "boolean")) throw new ApiError(t("opt.badResponse"), 200, "invalid");
-    saveNote = res.created === false ? "pop.alreadySaved" : "pop.saved";
+    saveNote = source ? "pop.sourceSaved" : res.created === false ? "pop.alreadySaved" : "pop.saved";
   } catch (e) {
     saveNote = "";
     saveError = e;
   } finally {
     saving = false;
-    saveBtn.disabled = false;
     renderSave();
     await showPending();
   }
-});
+}
 
 function renderSave(): void {
-  saveBtn.textContent = t(saving ? "pop.saving" : "pop.save");
+  saveBtn.disabled = sourceBtn.disabled = saving;
+  saveBtn.textContent = t(saving && !savingSource ? "pop.saving" : "pop.save");
+  sourceBtn.textContent = t(saving && savingSource ? "pop.saving" : "pop.saveSource");
   const message = $("#save-status");
   message.textContent = saveError ? describeError(saveError) : saveNote ? t(saveNote) : "";
   message.className = saveError ? "bad" : saveNote && !saving ? "ok" : "";
@@ -418,7 +427,7 @@ async function showPending(): Promise<void> {
 applyI18n();
 initLangToggle();
 input.disabled = false;
-saveBtn.disabled = false;
+renderSave();
 const preset = new URLSearchParams(location.search).get("q");
 if (preset) {
   input.value = preset;

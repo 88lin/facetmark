@@ -315,6 +315,37 @@ def test_manually_provided_source_respects_privacy_exclusions(client):
     assert not client.get(f"/bookmark/{bid}?body=true").json().get("body_text")
 
 
+def test_source_from_the_open_browser_can_replace_an_empty_fetch_in_a_reading_task(client, monkeypatch):
+    bid = save(client, "browser-reading", enriched=True)
+    conn = client.app.state.fm.conn
+    fetchstore.enqueue_for_browser(conn, bid, reason="empty")
+    conn.commit()
+    source = "The reader opened the page and saved this rendered lesson."
+    payload = {"url": "https://reading.test/browser-reading", "title": "Browser page",
+               "source_text": source, "request_id": "capture-source"}
+    for _ in range(2):
+        response = client.post("/bookmark/source", json=payload)
+        assert response.status_code == 200, response.text
+        assert response.json()["bookmark_id"] == bid and response.json()["source_saved"]
+    record = client.get(f"/bookmark/{bid}?body=true").json()
+    assert record["body_text"] == source and not record["indexed"]["browser_pending"]
+    assert record["summary"] == "oldsummary browser-reading"
+    assert client.post("/bookmark/source", json={**payload, "request_id": "replace-source",
+                       "source_text": "Unrelated browser page."}).status_code == 409
+    private = client.post("/bookmark/source", json={**payload, "request_id": "private-source",
+                          "url": "https://private.test/reading"})
+    assert private.status_code == 409
+    assert client.get("/bookmarks", params={"domain": "private.test"}).json()["total"] == 0
+    contacted = fake_fetch(monkeypatch)
+    instances = configure_chat(client, monkeypatch)
+    response = client.post("/admin/jobs/start", json={
+        "mode": "summarize", "bookmark_ids": [bid], "confirmed": True,
+    })
+    assert response.status_code == 200, response.text
+    assert wait_job(client)["state"] == "done" and contacted == []
+    assert len(instances[0].prompts) == 1 and source in instances[0].prompts[0]
+
+
 def test_chat_probe_does_not_construct_an_embedding_provider(client, monkeypatch):
     instances = configure_chat(client, monkeypatch)
     result = client.post("/admin/settings/test", json={"channel": "chat"})

@@ -235,9 +235,10 @@ export interface SaveBody {
   folder?: string;
   tags?: string[];
   request_id?: string;
+  source_text?: string;
 }
 
-export interface SaveResult { bookmark_id: number; created?: boolean; tags?: string[] }
+export interface SaveResult { bookmark_id: number; created?: boolean; tags?: string[]; source_saved?: boolean }
 
 function validate<T>(value: T, valid: boolean, message = "Server response is incomplete; keep the original operation and retry"): T {
   if (!valid) throw new ApiError(message, 200, "invalid");
@@ -300,11 +301,12 @@ export const api = {
       body: JSON.stringify(depth ? { q, limit, offset, depth } : { q, limit, offset }),
     }, context).then(searchResult),
   save: (body: SaveBody, context?: RequestContext) =>
-    request<SaveResult>("/bookmark", {
+    request<SaveResult>(body.source_text ? "/bookmark/source" : "/bookmark", {
       method: "POST",
       body: JSON.stringify(body),
     }, context).then((value) => validate(value, !!value && Number.isSafeInteger(value.bookmark_id) && value.bookmark_id > 0
-      && (value.created === undefined || typeof value.created === "boolean"))),
+      && (value.created === undefined || typeof value.created === "boolean")
+      && (!body.source_text || value.source_saved === true))),
   opened: (bookmark_id: number, query: string, context?: RequestContext) =>
     request<{ ok: boolean }>("/open", {
       method: "POST",
