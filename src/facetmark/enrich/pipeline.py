@@ -95,7 +95,7 @@ def iter_targets(
         body_sql = (f"CASE WHEN length(c.body_text)<={body_chars} THEN c.body_text ELSE "
                     f"substr(c.body_text,1,{head})||' … '||substr(c.body_text,-{tail},{tail}) END") if body_chars else "''"
     sql = (
-        f"SELECT b.id, b.url, b.title, b.folder, {body_sql} AS body_text, c.body_hash, e.source_hash, e.summary, e.prompt_hash, "
+        f"SELECT b.id, b.url, b.title, b.folder, {body_sql} AS body_text, c.body_hash, e.source_hash, e.summary, e.prompt_hash, e.basis, "
         "EXISTS(SELECT 1 FROM enrichment_failure ef WHERE ef.bookmark_id=b.id) AS failed "
         "FROM bookmark b "
         "LEFT JOIN content c    ON c.bookmark_id = b.id "
@@ -105,7 +105,7 @@ def iter_targets(
     count = 0
     for r in conn.execute(sql, params):
         sh = r["body_hash"] or title_only_hash(r["title"] or "", r["url"])
-        if (not force and not r["failed"] and r["summary"] and r["source_hash"] == sh
+        if (not force and not r["failed"] and r["summary"] and r["basis"] != "title" and r["source_hash"] == sh
                 and (prompt_hash is None or r["prompt_hash"] == prompt_hash)):
             continue
         yield Target(r["id"], r["url"], r["title"] or "", r["folder"] or "",
@@ -122,11 +122,11 @@ def targets(conn, **kwargs) -> list[Target]:
 def count_unchanged(conn: sqlite3.Connection, prompt_hash: str | None = None) -> int:
     return conn.execute(
         "SELECT COUNT(*) c FROM bookmark b "
-        "LEFT JOIN content c2   ON c2.bookmark_id = b.id "
+        "JOIN content c2       ON c2.bookmark_id = b.id "
         "JOIN enrichment e      ON e.bookmark_id = b.id "
         "WHERE b.indexable=1 AND b.privacy_skipped=0 "
         "  AND COALESCE(e.summary,'')!='' "
-        "  AND e.source_hash = COALESCE(c2.body_hash, fm_title_hash(b.title,b.url)) "
+        "  AND e.basis!='title' AND e.source_hash = c2.body_hash "
         "  AND NOT EXISTS(SELECT 1 FROM enrichment_failure ef WHERE ef.bookmark_id=b.id) "
         + (" AND e.prompt_hash=?" if prompt_hash is not None else ""),
         (prompt_hash,) if prompt_hash is not None else (),
@@ -200,16 +200,19 @@ async def enrich_all(
     limit: int | None = None,
     force: bool = False,
     ids: Sequence[int] | None = None,
+    report_missing_body: bool = False,
     concurrency: int | None = None,
     progress=None,
     after_commit=None,
 ) -> EnrichReport:
+    """Enrich saved text, recording missing text only for explicit summary tasks."""
     s = settings or get_settings()
     prov = provider or get_provider(s)
     concurrency = concurrency if concurrency is not None else s.enrich_concurrency
     language = resolve_summary_language(s.summary_language)
     prompt_hash = summary_prompt_hash(language, s.summary_prompt)
-    todo = iter_targets(conn, limit=limit, force=force, ids=ids, body_chars=s.body_truncate_chars,
+    todo = iter_targets(conn, limit=limit, force=force, ids=ids, require_body=not report_missing_body,
+                        body_chars=s.body_truncate_chars,
                         prompt_hash=prompt_hash)
     rep = EnrichReport(skipped_unchanged=count_unchanged(conn, prompt_hash) if ids is None else 0)
 
@@ -229,6 +232,8 @@ async def enrich_all(
         return result
 
     async def one(t: Target) -> tuple[Target, Enrichment | None, str, bool]:
+        if not t.body.strip():
+            return t, None, "No source text available to summarize", False
         async with gate:
             try:
                 return t, await attempt(t, s.body_truncate_chars), "", False
@@ -242,7 +247,7 @@ async def enrich_all(
                 # the body is a cheap, provider-agnostic way to find out. It
                 # also helps the read timeouts, since prefill dominates.
                 shorter = max(600, s.body_truncate_chars // 2)
-                if shorter >= s.body_truncate_chars or not t.body:
+                if shorter >= s.body_truncate_chars:
                     return t, None, f"{t.url}: {first}", False
                 try:
                     return t, await attempt(t, shorter), "", True

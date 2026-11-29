@@ -380,6 +380,10 @@ test("compact collection menus retain status, sorting and layout across the brea
   await expect(display).toHaveJSProperty("open", false); await expect(display.locator(":scope > summary")).toBeFocused();
   await expect(page.locator(".main-workspace")).toHaveClass(/list-mode/);
   await page.setViewportSize({ width: 720, height: 850 });
+  await expect(status.locator(":scope > summary")).toHaveAttribute("aria-label", /待生成/);
+  await expect(page.getByRole("combobox", { name: "排序", exact: true })).toHaveValue("oldest");
+  await expect(page.locator(".collection-view-switch").getByRole("button", { name: "列表视图", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.setViewportSize({ width: 1120, height: 850 });
   await expect(status).toHaveCount(0);
   await expect(page.locator('.collection-status [data-status="pending"]')).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("combobox", { name: "排序", exact: true })).toHaveValue("oldest");

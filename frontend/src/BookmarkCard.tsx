@@ -66,9 +66,7 @@ export function BookmarkCard({ record, selected, indexVisible, checked, disabled
     observer.observe(element);
     return () => observer.disconnect();
   }, [record.tags, expandedTags]);
-  const label = display === "summary" && record.summary
-    ? record.summary_basis === "title" ? t("标题推断", "Inferred from title") : t("AI 摘要", "AI summary")
-    : t("正文摘录", "Page excerpt");
+  const label = display === "summary" && record.summary ? t("AI 摘要", "AI summary") : t("正文摘录", "Page excerpt");
   useEffect(() => { setExpanded(false); setClipped(false); }, [record.bookmark_id, display, text]);
   useEffect(() => {
     const element = summary.current;
@@ -79,7 +77,7 @@ export function BookmarkCard({ record, selected, indexVisible, checked, disabled
     observer.observe(element);
     return () => observer.disconnect();
   }, [text, expanded, display, record.bookmark_id, label]);
-  const status = record.summary_status || (record.summary ? "done" : "pending");
+  const status = record.summary_status || (record.summary_error ? "failed" : record.summary ? "done" : "pending");
   const StatusIcon = status === "failed" ? AlertCircle : status === "done" ? CheckCircle2 : Clock3;
   const statusLabel = record.privacy_skipped ? t("已跳过摘要", "Summary skipped")
     : status === "failed" ? t("上次生成失败", "Last attempt failed")

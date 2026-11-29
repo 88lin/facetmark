@@ -17,7 +17,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from . import admin, service
-from .collection import CollectionScope, predicate
+from .collection import HAS_SUMMARY, CollectionScope, predicate
 from .db import SchemaMismatch, vec_tables_exist
 from .importers.discovery import discover_bookmark_files
 from .modelspace import space_id, validate_space
@@ -31,16 +31,16 @@ def browse(conn, *, limit=40, offset=0, folder=None, tag=None, domain=None, sess
     total = conn.execute("SELECT count(*) FROM bookmark b" + where, params).fetchone()[0]
     orders = {"newest": "COALESCE(b.date_added,b.created_at) DESC,b.id DESC",
               "oldest": "COALESCE(b.date_added,b.created_at),b.id",
-              "title": "COALESCE(NULLIF(e.ai_title,''),b.title) COLLATE NOCASE,b.id",
+              "title": "COALESCE(NULLIF(CASE WHEN e.basis!='title' THEN e.ai_title END,''),b.title) COLLATE NOCASE,b.id",
               "domain": "b.domain,b.title COLLATE NOCASE,b.id"}
     order = orders[sort]
     rows = conn.execute(
         "SELECT b.id AS bookmark_id, b.url, b.title, b.folder, b.tags, b.domain, b.date_added, "
-        "COALESCE(e.ai_title,'') AS ai_title, e.language AS summary_language, "
-        "COALESCE(e.summary,'') AS summary, substr(COALESCE(c.body_text,''),1,400) AS snippet, "
+        "COALESCE(CASE WHEN e.basis!='title' THEN e.ai_title END,'') AS ai_title, e.language AS summary_language, "
+        "COALESCE(CASE WHEN e.basis!='title' THEN e.summary END,'') AS summary, substr(COALESCE(c.body_text,''),1,400) AS snippet, "
         "b.privacy_skipped, e.basis AS summary_basis, ef.error AS summary_error, "
         "CASE WHEN ef.bookmark_id IS NOT NULL THEN 'failed' "
-        "WHEN COALESCE(e.summary,'')!='' THEN 'done' ELSE 'pending' END AS summary_status "
+        f"WHEN {HAS_SUMMARY} THEN 'done' ELSE 'pending' END AS summary_status "
         "FROM bookmark b LEFT JOIN enrichment e ON e.bookmark_id=b.id "
         "LEFT JOIN content c ON c.bookmark_id=b.id LEFT JOIN enrichment_failure ef ON ef.bookmark_id=b.id"
         + where
@@ -55,7 +55,7 @@ def browse(conn, *, limit=40, offset=0, folder=None, tag=None, domain=None, sess
     # request already has the answer in `total`: one aggregate pass, not three.
     if not count_where.strip():
         done, failed = conn.execute(
-            "SELECT sum(CASE WHEN COALESCE(e.summary,'')!='' AND ef.bookmark_id IS NULL THEN 1 ELSE 0 END), "
+            f"SELECT sum(CASE WHEN {HAS_SUMMARY} AND ef.bookmark_id IS NULL THEN 1 ELSE 0 END), "
             "sum(CASE WHEN ef.bookmark_id IS NOT NULL THEN 1 ELSE 0 END) "
             "FROM bookmark b LEFT JOIN enrichment e ON e.bookmark_id=b.id "
             "LEFT JOIN enrichment_failure ef ON ef.bookmark_id=b.id").fetchone()
@@ -63,7 +63,7 @@ def browse(conn, *, limit=40, offset=0, folder=None, tag=None, domain=None, sess
     else:
         counts = conn.execute(
             "SELECT count(*) AS total, "
-            "sum(CASE WHEN COALESCE(e.summary,'')!='' AND ef.bookmark_id IS NULL THEN 1 ELSE 0 END) AS done, "
+            f"sum(CASE WHEN {HAS_SUMMARY} AND ef.bookmark_id IS NULL THEN 1 ELSE 0 END) AS done, "
             "sum(CASE WHEN ef.bookmark_id IS NOT NULL THEN 1 ELSE 0 END) AS failed "
             "FROM bookmark b LEFT JOIN enrichment e ON e.bookmark_id=b.id "
             "LEFT JOIN enrichment_failure ef ON ef.bookmark_id=b.id WHERE " + count_where, count_params,

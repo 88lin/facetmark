@@ -534,6 +534,12 @@ test("fetch needs no model and tested chat generates directly from the reading p
     await route.fulfill({ json: data });
   });
   await page.route("**/admin/job", (route) => route.fulfill({ json: job }));
+  await page.route(`**/bookmark/${record.bookmark_id}?**`, async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    await route.fulfill({ response, json: { ...data, ai_title: "旧的标题推断", summary: "旧的无正文摘要",
+      indexed: { ...data.indexed, summary_basis: "title", enriched_by: "legacy" } } });
+  });
   // Exercise job creation and subsequent navigation without fetching fixture
   // URLs or contacting any configured model from the CI server.
   await page.route("**/admin/jobs/start", async (route) => {
@@ -566,6 +572,9 @@ test("fetch needs no model and tested chat generates directly from the reading p
   await page.locator(".header-navigation").getByRole("button", { name: "全部书签", exact: true }).click();
   await search(page, token, 1);
   await row(page, record.bookmark_id).locator(".bookmark-preview").click();
+  await expect(page.locator(".preview-pane h1")).toHaveText(token);
+  await expect(page.getByText("旧的无正文摘要", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("生成摘要时会先尝试提取正文。", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "生成这篇摘要", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "生成 AI 摘要", exact: true })).toHaveCount(0);
   await expect.poll(() => starts[1]).toEqual(expect.objectContaining({

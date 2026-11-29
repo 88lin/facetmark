@@ -893,12 +893,14 @@ def hydrate(conn: sqlite3.Connection, ids: Sequence[int]) -> dict[int, dict]:
 def _to_hit(
     row: Mapping, fused: Fused | None = None, terms: Sequence[str] = ()
 ) -> SearchHit:
+    title_only = row["summary_basis"] == "title"
+    summary = "" if title_only else str(row["summary"] or "")
     return SearchHit(
         bookmark_id=int(row["id"]),
         url=str(row["url"]),
         title=str(row["title"] or ""),
-        ai_title=str(row["ai_title"] or ""),
-        summary=str(row["summary"] or ""),
+        ai_title="" if title_only else str(row["ai_title"] or ""),
+        summary=summary,
         summary_basis=str(row["summary_basis"] or ""),
         summary_language=str(row["summary_language"] or ""),
         summary_error=str(row["summary_error"] or ""),
@@ -910,7 +912,7 @@ def _to_hit(
         folder=str(row["folder"] or ""),
         domain=str(row["domain"] or ""),
         date_added=int(row["date_added"]) if row["date_added"] else None,
-        snippet=_snippet(row["summary"], row["body_head"], terms),
+        snippet=_snippet(summary, row["body_head"], terms),
         utility=str(row["utility"] or ""),
         content_type=str(row["content_type"] or ""),
         topics=jload(row["topics"], []),

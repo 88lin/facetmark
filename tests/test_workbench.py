@@ -16,6 +16,7 @@ from facetmark.api import create_app
 from facetmark.config import Settings
 from facetmark.configfile import read_config, write_config
 from facetmark.db import ensure_vec_tables, get_meta, upsert_content_vector
+from facetmark.fetch.store import store_body
 from facetmark.providers import ProviderError, get_provider
 
 
@@ -508,6 +509,8 @@ def test_real_provider_setup_apply_index_and_search(client):
 
     state = client.app.state.fm
     bid = service.save_bookmark(state.conn, "https://guide.example/sqlite", title="SQLite retrieval guide", settings=state.settings)["bookmark_id"]
+    source_text = "SQLite stores bookmark text and its search index in a single local database."
+    store_body(state.conn, bid, body=source_text)
     values = {
         "chat_base_url": "https://chat.example/v1", "chat_api_key": "chat-only",
         "chat_model": "chat-test", "embed_base_url": "https://embed.example/v1",
@@ -540,7 +543,9 @@ def test_real_provider_setup_apply_index_and_search(client):
         record = client.get(f"/bookmark/{bid}").json()
         assert record["ai_title"] == "SQLite for reliable local retrieval"
         assert record["title"] == "SQLite retrieval guide"
+        assert record["indexed"]["summary_basis"] == "body"
         assert all(call.request.headers["authorization"] == "Bearer chat-only" for call in chat.calls)
+        assert any(source_text in call.request.content.decode() for call in chat.calls)
         result = client.post("/search", json={"q": "SQLite"})
         assert result.status_code == 200 and bid in [row["bookmark_id"] for row in result.json()["hits"]]
         assert client.get("/admin/setup-status").json()["has_vectors"]

@@ -1,6 +1,6 @@
 import { CapsuleButton } from "./ui/controls";
-import { useEffect, useRef, useState } from "react";
-import { ArrowDownWideNarrow, ChevronDown, SlidersHorizontal, Pause, Play } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ArrowDownWideNarrow, ChevronDown, SlidersHorizontal, Pause, Play, TriangleAlert } from "lucide-react";
 import type { CollectionScope, Job, Page } from "./api";
 import type { TaskChange } from "./task-local-state";
 import { useText } from "./locale";
@@ -19,9 +19,11 @@ export function CollectionTools({ scope, page, display, onDisplay, sort, onSort,
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const gate = useRef(false);
+  const jobStatusId = useId();
   const displayMenu = useRef<HTMLDetailsElement>(null);
   const statusMenu = useRef<HTMLDetailsElement>(null);
   const compact = useMediaQuery("(max-width: 719px)");
+  const compactStatus = useMediaQuery("(max-width: 1119px)");
   useEffect(() => {
     const dismiss = (event: PointerEvent) => {
       if (!(event.target instanceof Node)) return;
@@ -47,17 +49,23 @@ export function CollectionTools({ scope, page, display, onDisplay, sort, onSort,
     <option value="newest">{t("最近收藏", "Newest saved")}</option><option value="oldest">{t("最早收藏", "Oldest saved")}</option>
     <option value="title">{t("标题顺序", "Title")}</option>
   </select></label>;
+  const jobRunning = job.state === "running";
+  const showJob = admin && job.params?.mode !== "index" && (jobRunning || job.resumable);
+  const jobAction = job.pause_requested ? t("正在暂停…", "Pausing…") : jobRunning ? t("暂停", "Pause") : t("继续任务", "Resume task");
+  const jobProgress = job.items && `${job.items.done.toLocaleString()}/${job.items.total.toLocaleString()}`;
+  const jobFailures = job.items?.failed || 0;
+  const jobStatus = [jobRunning ? t("正在处理", "Processing") : t("任务已保存", "Task saved"), jobProgress,
+    jobFailures ? t(`${jobFailures.toLocaleString()} 条失败`, `${jobFailures.toLocaleString()} failed`) : null].filter(Boolean).join(" · ");
   async function taskAction() {
-    if (gate.current || taskBusy || !job.id || (job.state === "running" && !job.run_id)) return;
+    if (gate.current || taskBusy || !job.id || (jobRunning && !job.run_id)) return;
     gate.current = true;
     setBusy(true); setError("");
     try {
-      await onTask(job.state === "running" ? { kind: "pause", jobId: job.id, runId: job.run_id! }
+      await onTask(jobRunning ? { kind: "pause", jobId: job.id, runId: job.run_id! }
         : { kind: "resume", jobId: job.id, ...(job.run_id ? { runId: job.run_id } : {}) });
     } catch (e) { setError(String(e)); } finally { gate.current = false; setBusy(false); }
   }
-  return <div className="collection-tools">
-    {compact ? <details ref={statusMenu} className="collection-status-menu"
+  const statusDisplay = compactStatus ? <details ref={statusMenu} className="collection-status-menu"
       onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }}
       onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}>
       <summary aria-label={`${t("摘要状态", "Summary status")}: ${statusLabels[currentStatus]} ${statusCount(currentStatus)}`}>
@@ -67,7 +75,21 @@ export function CollectionTools({ scope, page, display, onDisplay, sort, onSort,
         </span>
         <ChevronDown size={14} aria-hidden="true"/>
       </summary>{statusControls}
-    </details> : statusControls}
+    </details> : statusControls;
+  return <div className="collection-tools">
+    <div className="collection-state">
+      {statusDisplay}
+      {showJob && <div className="collection-job-control">
+        <CapsuleButton type="button" title={jobStatus} aria-label={jobAction} aria-describedby={jobStatusId}
+          disabled={busy || taskBusy || job.pause_requested || job.cancel_requested || !job.id || (jobRunning && !job.run_id)} onClick={taskAction}>
+          {jobRunning ? <Pause size={15} aria-hidden="true"/> : <Play size={15} aria-hidden="true"/>}
+          <span className="collection-job-label">{jobAction}</span>
+          {jobProgress && <span className="collection-job-progress">{jobProgress}</span>}
+          {!!jobFailures && <span className="collection-job-failures"><TriangleAlert size={12} aria-hidden="true"/>{jobFailures.toLocaleString()}</span>}
+        </CapsuleButton>
+        <span id={jobStatusId} className="sr-only">{jobStatus}</span>
+      </div>}
+    </div>
     {!compact && sortControl}
     <details ref={displayMenu} className="collection-options-menu"
       onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }}
@@ -87,12 +109,6 @@ export function CollectionTools({ scope, page, display, onDisplay, sort, onSort,
       </div>}
       </div>
     </details>
-    {admin && job.params?.mode !== "index" && (job.state === "running" || job.resumable) && <div className="collection-job">
-      <span>{job.state === "running" ? t("正在处理", "Processing") : t("任务已保存，可继续", "Task saved; ready to resume")} · {job.items?.done.toLocaleString() || 0} / {job.items?.total.toLocaleString() || 0}
-        {!!job.items?.failed && t(` · ${job.items.failed} 条失败`, ` · ${job.items.failed} failed`)}</span>
-      <CapsuleButton className="secondary" disabled={busy || taskBusy || job.pause_requested || job.cancel_requested || !job.id || (job.state === "running" && !job.run_id)} onClick={taskAction}>{job.state === "running" ? <Pause size={15}/> : <Play size={15}/>}
-        {job.pause_requested ? t("正在暂停…", "Pausing…") : job.state === "running" ? t("暂停", "Pause") : t("继续任务", "Resume")}</CapsuleButton>
-    </div>}
     {error && <p className="error" role="alert">{error}</p>}
   </div>;
 }

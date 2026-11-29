@@ -788,8 +788,8 @@ EN["quickstart"] = {
                 (
                     "p",
                     "Result badges identify matching signals. “Questions this page may answer” in details are "
-                    "model-generated, not search history. A summary can be inferred from a title; the interface labels "
-                    "that case.",
+                    "model-generated, not search history. Summary generation fetches missing page text before calling "
+                    "the chat model. The reader shows the fetch error if the text is unavailable.",
                 ),
                 (
                     "ul",
@@ -2561,8 +2561,8 @@ EN["guide"] = {
                 (
                     "p",
                     "Both are usually intentional. robots.txt is honoured and per-host concurrency is capped at 2 with "
-                    "a minimum interval between hits. Some sites simply refuse. A page with no body still indexes — "
-                    "the pipeline falls back to a title-only fingerprint — it is just weaker. Use "
+                    "a minimum interval between hits. Some sites simply refuse. A page with no body can still be indexed "
+                    "from its title. AI summaries require page text. Use "
                     "<code>--no-fetch</code> if you want a fast, shallow index.",
                 ),
                 ("h3", "The extension cannot reach the service"),

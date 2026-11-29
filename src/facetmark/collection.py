@@ -10,6 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from .search.querylang import FieldFilter, _field_sql, parse_query
 from .text import build_fts_query
 
+HAS_SUMMARY = "e.basis!='title' AND COALESCE(e.summary,'')!=''"
+
 
 class CollectionFilters(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -68,7 +70,7 @@ def predicate(scope: CollectionScope, *, include_status: bool = True) -> tuple[s
             clauses.append("b.id NOT IN(SELECT rowid FROM fts_seg WHERE fts_seg MATCH ?)")
             params.append(match)
     if include_status:
-        done = "EXISTS(SELECT 1 FROM enrichment e WHERE e.bookmark_id=b.id AND COALESCE(e.summary,'')!='')"
+        done = f"EXISTS(SELECT 1 FROM enrichment e WHERE e.bookmark_id=b.id AND {HAS_SUMMARY})"
         failed = "EXISTS(SELECT 1 FROM enrichment_failure ef WHERE ef.bookmark_id=b.id)"
         if scope.status == "done":
             clauses += [done, f"NOT {failed}"]

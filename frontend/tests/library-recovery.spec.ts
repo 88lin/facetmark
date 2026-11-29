@@ -269,11 +269,13 @@ test("keyword selection exports every matching pending page across pagination an
   for (let index = 0; index < 35; index++) pending.push(await owned.create({ title: `${token} Pending ${index}` }));
   const doneUrl = `https://library-recovery.example/${token}/summarized`;
   const doneTitle = `${token} Already summarized`;
-  const sourceHash = "t:" + createHash("sha256").update(`${doneTitle}\0${doneUrl}`).digest("hex");
+  const sourceText = "A saved source for the completed summary.";
+  const sourceHash = createHash("sha256").update(sourceText).digest("hex");
   const imported = await request.post("/admin/import", { headers: { ...owned.headers, "Content-Type": "application/json" },
     data: JSON.stringify({ facetmark: { version: 2, full: true, restorable: true }, bookmarks: [{ url: doneUrl,
       title: doneTitle, folder: "", tags: [], date_added: 1792886400,
-      derived: { summary: "Saved synthetic summary", basis: "title", model: "synthetic", source_hash: sourceHash } }] }) });
+      content: { body_text: sourceText },
+      derived: { summary: "Saved synthetic summary", basis: "body", model: "synthetic", source_hash: sourceHash } }] }) });
   expect(imported.ok()).toBeTruthy();
   const importResult = await imported.json();
   const done = await request.get(`/bookmarks?q=${token}&limit=100`, { headers: owned.headers }); expect(done.ok()).toBeTruthy();

@@ -21,7 +21,7 @@ export type Bookmark = {
   key_points?: string[];
   intent_queries?: string[];
   privacy_skipped?: boolean;
-  indexed?: { summary_basis: string; enriched_by: string; error: string };
+  indexed?: { summary_basis: string; enriched_by: string; error: string; browser_pending?: boolean };
   source?: string;
   managed_externally?: boolean;
   facets?: string[];

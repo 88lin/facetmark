@@ -701,7 +701,7 @@ export FACETMARK_TOKEN=...
 | 富集悄无声息什么都没干 | `enrich.targets()` 在 `source_hash` 已经等于正文哈希时会跳过这一行。用 `facetmark index --force`。 |
 | 某一页有向量但结果很差 | 就是上面说的那种失效模式。`facetmark index --force` 会按当前文本重建。 |
 | 打开数据库报 `disk I/O error` | SQLite 在某些网络盘和 FUSE 文件系统上跑不了。先把文件拷到本地盘。 |
-| 抓取被挡 | facetmark 是**故意**遵守 `robots.txt` 和分域名限速的。调低 `FETCH_CONCURRENCY`，或者接受有些页面就是没有正文；流水线对没有正文的页面会回落到只用标题的指纹，不会卡住。 |
+| 抓取被挡 | Facetmark 遵守 `robots.txt` 和分域名限速。仍可按标题检索收藏。生成摘要会先尝试补抓正文，页面无法读取时会显示抓取失败原因。 |
 
 ---
 
