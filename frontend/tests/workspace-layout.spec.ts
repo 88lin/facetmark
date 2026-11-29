@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
+import type { Job } from "../src/api";
 import { settleVisualLayout } from "./visual-layout";
 
 const output = "screenshots/collection-review";
@@ -69,6 +70,44 @@ test("desktop shares the full header with search and aligns the directory to the
     await capture(page, `collection-${width}-${height}`);
   }
   await writeFile(`${output}/layout-geometry.json`, JSON.stringify(evidence, null, 2));
+});
+
+test("collection task controls fit the existing row and the keyboard resumes the original task", async ({ page }) => {
+  test.setTimeout(60_000);
+  let job: Job = { state: "idle" };
+  const saved: Job = { id: "compact-summary", run_id: "previous-run", state: "partial", resumable: true,
+    params: { mode: "summarize" }, items: { done: 24, total: 80, failed: 2 } };
+  const resumed: unknown[] = [];
+  await page.route("**/admin/job", route => route.fulfill({ json: job }));
+  await page.route("**/admin/jobs/resume", route => {
+    resumed.push(route.request().postDataJSON());
+    job = { ...saved, state: "running", resumable: false, run_id: "resumed-run" };
+    return route.fulfill({ json: job });
+  });
+  const list = page.locator(".result-list");
+  const resume = page.getByRole("button", { name: "继续任务", exact: true });
+  for (const { width, height } of [{ width: 1440, height: 900 }, { width: 1024, height: 768 }, { width: 683, height: 384 }, { width: 320, height: 640 }]) {
+    job = { state: "idle" };
+    await page.setViewportSize({ width, height });
+    await page.goto("/app");
+    await expect(list.locator(".result-row")).toHaveCount(30);
+    await settleVisualLayout(page);
+    const idleTop = (await list.boundingBox())!.y;
+    job = saved;
+    await page.reload();
+    await expect(list.locator(".result-row")).toHaveCount(30);
+    await expect(resume).toHaveAccessibleDescription(/24\/80.*2 条失败/);
+    await expect(resume).toBeInViewport({ ratio: 1 });
+    await expect(resume.getByText("24/80", { exact: true })).toBeVisible();
+    await settleVisualLayout(page);
+    expect(Math.abs((await list.boundingBox())!.y - idleTop)).toBeLessThanOrEqual(1);
+    if (width <= 719) expect((await resume.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await capture(page, `compact-task-${width}`);
+  }
+  await resume.press("Space");
+  await expect.poll(() => resumed).toEqual([{ resume_id: "compact-summary", resume_run_id: "previous-run", confirmed: true,
+    request_id: expect.any(String) }]);
+  await expect(page.getByRole("button", { name: "暂停", exact: true })).toBeVisible();
 });
 
 test("card blank areas open the reader while native links, selection and expansion keep their own behavior", async ({ page }) => {
