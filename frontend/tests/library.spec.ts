@@ -602,9 +602,10 @@ test("fetch needs no model and tested chat generates directly from the reading p
   await search(page, token, 1);
   await row(page, record.bookmark_id).locator(".bookmark-preview").click();
   await expect(page.locator(".preview-pane h1")).toHaveText(token);
-  await expect(page.getByText("旧的无正文摘要", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("生成摘要时会先尝试提取正文。", { exact: false })).toBeVisible();
-  await page.getByRole("button", { name: "生成这篇摘要", exact: true }).click();
+  await expect(page.locator(".reader-summary")).toContainText("旧的无正文摘要");
+  await expect(page.locator(".reader-summary-basis")).toContainText("历史标题推断");
+  await expect(page.locator(".reader-source")).toContainText("正文尚未保存");
+  await page.getByRole("button", { name: "重新生成这篇摘要", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "生成 AI 摘要", exact: true })).toHaveCount(0);
   await expect.poll(() => starts[1]).toEqual(expect.objectContaining({
     mode: "summarize", bookmark_ids: [record.bookmark_id], confirmed: true, force: true, summary_language: "zh",
