@@ -26,7 +26,7 @@ import httpx
 
 from ..config import Settings, get_settings
 from ..db import now
-from ..normalize import body_hash
+from ..normalize import body_hash, host_excluded
 from ..text import detect_lang, segment, sync_stored_fts
 from .client import DEFER_TO_BROWSER, BatchResult, FetchPolicy, FetchResult, Verdict, fetch_many
 from .extract import CONFIGURATION_ERROR, DESCRIPTION_EXTRACTOR, is_application_configuration
@@ -211,7 +211,7 @@ def enqueue_for_browser(conn: sqlite3.Connection, bookmark_id: int, *, reason: s
 
 
 def lease_browser_batch(
-    conn: sqlite3.Connection, n: int = 3, *, ttl_s: int = LEASE_TTL_S
+    conn: sqlite3.Connection, n: int = 3, *, ttl_s: int = LEASE_TTL_S, summary_job: str | None = None,
 ) -> list[dict]:
     """Hand the extension up to ``n`` URLs and mark them leased.
 
@@ -233,9 +233,11 @@ def lease_browser_batch(
         FROM fetch_queue q JOIN bookmark b ON b.id = q.bookmark_id
         WHERE q.state='pending' AND b.indexable=1 AND b.privacy_skipped=0
           AND (q.next_attempt_at IS NULL OR q.next_attempt_at <= ?)
+          AND (? IS NULL OR EXISTS(SELECT 1 FROM summary_continuation sc
+               WHERE sc.bookmark_id=b.id AND sc.job_id=? AND sc.ready=0 AND sc.url_hash=b.url_hash))
         ORDER BY q.queued_at LIMIT ?
         """,
-        (ts, n),
+        (ts, summary_job, summary_job, n),
     ).fetchall()
     items = [{"bookmark_id": r["bookmark_id"], "url": r["url"], "title": r["title"],
               "reason": r["reason"], "attempt": r["attempts"] + 1, "lease_id": uuid4().hex}
@@ -250,7 +252,7 @@ def lease_browser_batch(
 
 
 def validate_browser_delivery(conn: sqlite3.Connection, bookmark_id: int, *, lease_id: str | None = None,
-                              source_url: str = "") -> None:
+                              source_url: str = "") -> str:
     row = conn.execute("SELECT q.state,q.lease_id,q.lease_url,b.url,b.indexable,b.privacy_skipped "
                        "FROM fetch_queue q JOIN bookmark b ON b.id=q.bookmark_id WHERE q.bookmark_id=?",
                        (bookmark_id,)).fetchone()
@@ -262,6 +264,7 @@ def validate_browser_delivery(conn: sqlite3.Connection, bookmark_id: int, *, lea
         raise ValueError("The saved URL changed while the browser was reading it")
     if not row["indexable"] or row["privacy_skipped"]:
         raise ValueError("This page is no longer eligible for browser reading")
+    return row["url"]
 
 
 def release_browser_lease(conn: sqlite3.Connection, bookmark_id: int, lease_id: str) -> bool:
@@ -279,8 +282,15 @@ def complete_browser_item(
     title: str = "",
     final_url: str = "",
     error: str = "",
+    source_url: str = "",
+    excluded_domains: Sequence[str] = (),
 ) -> SaveOutcome:
     """Accept a body the extension read out of a real tab."""
+    if body and final_url and source_url:
+        target, original = httpx.URL(final_url), httpx.URL(source_url)
+        if (target.scheme not in {"http", "https"} or target.userinfo or target.host != original.host
+                or host_excluded(target.host, excluded_domains)):
+            body, final_url, error = "", "", "Browser redirected to another site"
     if is_application_configuration(body):
         body, error = "", CONFIGURATION_ERROR
     if body and body.strip():
@@ -293,7 +303,8 @@ def complete_browser_item(
         "SELECT attempts FROM fetch_queue WHERE bookmark_id=?", (bookmark_id,)
     ).fetchone()
     attempts = row["attempts"] if row else MAX_BROWSER_ATTEMPTS
-    state = "failed" if attempts >= MAX_BROWSER_ATTEMPTS or error == "Website verification required" else "pending"
+    terminal = error in {"Website verification required", "Browser redirected to another site"}
+    state = "failed" if attempts >= MAX_BROWSER_ATTEMPTS or terminal else "pending"
     retry_at = None if state == "failed" else now() + retry_delay_s(attempts)
     conn.execute(
         "UPDATE fetch_queue SET state=?, leased_at=NULL, lease_id=NULL, lease_url=NULL, last_error=?, next_attempt_at=? "

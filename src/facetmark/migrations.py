@@ -401,6 +401,14 @@ def _v18_remove_application_configuration(conn: sqlite3.Connection) -> None:
             sync_stored_fts(conn, bookmark_id)
 
 
+def _v19_summary_continuation(conn: sqlite3.Connection) -> None:
+    conn.execute("""CREATE TABLE IF NOT EXISTS summary_continuation (
+        bookmark_id INTEGER PRIMARY KEY, job_id TEXT NOT NULL, url_hash TEXT NOT NULL,
+        connection TEXT NOT NULL, ready INTEGER NOT NULL DEFAULT 0,
+        FOREIGN KEY(job_id,bookmark_id) REFERENCES processing_item(job_id,bookmark_id) ON DELETE CASCADE)""")
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_summary_ready ON summary_continuation(job_id,bookmark_id) WHERE ready=1")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(2, "browser queue remembers when a retry is allowed", _v2_browser_queue_backoff),
     Migration(3, "content vectors remember what they were built from",
@@ -423,6 +431,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(16, "browser deliveries retain original leases and accepted save receipts", _v16_browser_delivery),
     Migration(17, "link checks retain their accepted run and result across navigation and restart", _v17_health_runs),
     Migration(18, "remove web application startup configuration from reading copies", _v18_remove_application_configuration),
+    Migration(19, "continue accepted summaries when their source arrives", _v19_summary_continuation),
 )
 
 #: What this build writes into a new database. Derived from the migration list

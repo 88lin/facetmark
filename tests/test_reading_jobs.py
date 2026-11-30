@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import threading
 import time
 
 import httpcore
@@ -93,11 +94,11 @@ def fake_fetch(monkeypatch, *, bodies=None, failures=()):
     return contacted
 
 
-def wait_job(client, timeout=5):
+def wait_job(client, timeout=5, *, after_run=None):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         job = client.get("/admin/job").json()
-        if job["state"] != "running":
+        if job["state"] != "running" and job.get("run_id") != after_run:
             return job
         time.sleep(0.01)
     raise AssertionError(f"Reading job did not settle: {job}")
@@ -356,7 +357,7 @@ def test_upgrade_clears_saved_bootstrap_data_and_keeps_bookmarks_and_summaries(c
     db.set_meta(conn, "schema_version", "17")
     conn.commit()
     applied, _ = db.apply_pending(conn, backup=False)
-    assert [migration.version for migration in applied] == [18]
+    assert [migration.version for migration in applied] == [18, 19]
     record = client.get(f"/bookmark/{bid}?body=true").json()
     assert record["indexed"]["error"] == CONFIGURATION_ERROR and not record["body_text"]
     assert record["summary"] == "oldsummary previous" and record["summary_stale"]
@@ -364,7 +365,7 @@ def test_upgrade_clears_saved_bootstrap_data_and_keeps_bookmarks_and_summaries(c
     assert client.post("/admin/jobs/preview", json={"mode": "summarize"}).json()["total"] == 1
 
 
-def test_failed_fetch_does_not_generate_a_summary_and_resume_uses_new_text(client, monkeypatch):
+def test_failed_fetch_keeps_old_summary_and_continues_automatically_when_source_arrives(client, monkeypatch):
     url = "https://reading.test/blocked"
     bid = save(client, "blocked", enriched=True)
     cached = save(client, "cached", body="Already saved source text.")
@@ -404,16 +405,102 @@ def test_failed_fetch_does_not_generate_a_summary_and_resume_uses_new_text(clien
     assert client.post(source, json={**pasting, "url": "https://reading.test/elsewhere"}).status_code == 409
     assert client.post(source, json={**pasting, "body": "  "}).status_code == 422
     assert client.post(source, json=pasting).status_code == 200
+    resumed = wait_job(client, after_run=first["run_id"])
+    assert resumed["id"] == first["id"] and resumed["state"] == "done"
     assert client.post(source, json=pasting).status_code == 200
     assert client.post(source, json={**pasting, "body": "Do not replace saved text."}).status_code == 409
     record = client.get(f"/bookmark/{bid}?body=true").json()
-    assert record["body_text"] == pasting["body"] and record["summary"] == saved["summary"]
+    assert record["body_text"] == pasting["body"] and record["summary"] == "A fresh reading summary."
     assert not record["indexed"]["error"] and not record["indexed"]["browser_pending"]
-    assert client.post("/admin/jobs/resume", json={"resume_id": first["id"], "confirmed": True}).status_code == 200
-    assert wait_job(client)["state"] == "done"
     assert contacted == [url]
     assert len(instances[1].prompts) == 1 and "Source text recovered before resume." in instances[1].prompts[0]
     assert client.get(f"/bookmark/{bid}").json()["indexed"]["summary_basis"] == "body"
+
+
+def test_queue_delivery_only_continues_the_accepted_bookmark_once(client, monkeypatch):
+    bids = [save(client, name) for name in ("recoverable", "still-missing")]
+    urls = ["https://reading.test/recoverable", "https://reading.test/still-missing"]
+    contacted = fake_fetch(monkeypatch, failures=urls)
+    instances = configure_chat(client, monkeypatch)
+    assert client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True}).status_code == 200
+    first = wait_job(client)
+    assert first["items"]["failed"] == 2 and not instances[0].prompts
+    item = next(x for x in client.get("/queue/next?n=2").json()["items"] if x["bookmark_id"] == bids[0])
+    body = {"bookmark_id": bids[0], "lease_id": item["lease_id"], "source_url": urls[0],
+            "body": "A newly rendered course syllabus lists its weekly assignments.", "request_id": "source-in-queue"}
+    assert client.post("/queue/complete", json=body).json()["stored"]
+    assert client.post("/queue/complete", json=body).json()["stored"]
+    resumed = wait_job(client, after_run=first["run_id"])
+    assert resumed["id"] == first["id"] and resumed["items"] == {"total": 2, "done": 2, "failed": 1}
+    assert sorted(contacted) == sorted(urls) and len(instances) == 2
+    assert len(instances[1].prompts) == 1 and body["body"] in instances[1].prompts[0]
+    assert not client.get(f"/bookmark/{bids[1]}").json()["summary"]
+
+
+def test_ready_source_survives_restart_and_only_uses_the_accepted_connection(tmp_path, monkeypatch):
+    settings = Settings(data_dir=tmp_path, use_mock_provider=True)
+    url = "https://reading.test/restart-capture"
+    contacted = fake_fetch(monkeypatch, failures=[url])
+    peer = ("127.0.0.1", 40001)
+    recovered = "The source saved before restarting contains the final course syllabus."
+    with TestClient(create_app(settings), client=peer) as client:
+        state = client.app.state.fm
+        client.headers["Authorization"] = f"Bearer {state.token}"
+        bid = save(client, "restart-capture")
+        cached = save(client, "cached-success", body="This source was summarized in the first run.")
+        assert client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True}).status_code == 200
+        first = wait_job(client)
+        assert first["items"]["failed"] == 1
+        old_summary = client.get(f"/bookmark/{cached}").json()["summary"]
+        state.health_running = True  # The accepted delivery must wait for the active check.
+        assert client.post(f"/admin/library/bookmarks/{bid}/source", json={"url": url, "body": recovered}).is_success
+    from facetmark.processing import ready_summaries
+    conn = db.open_db(settings.db_path)
+    try:
+        assert ready_summaries(conn, "different-connection") is None
+        assert ready_summaries(conn, admin.probe_fingerprint(settings, "chat")) == (first["id"], [bid])
+    finally:
+        conn.close()
+    with TestClient(create_app(settings), client=peer) as client:
+        client.headers["Authorization"] = f"Bearer {client.app.state.fm.token}"
+        resumed = wait_job(client, after_run=first["run_id"])
+        assert resumed["id"] == first["id"] and resumed["state"] == "done"
+        assert recovered in client.get(f"/bookmark/{bid}").json()["summary"]
+        assert client.get(f"/bookmark/{cached}").json()["summary"] == old_summary and contacted == [url]
+
+
+def test_extension_can_deliver_an_already_deferred_page_during_a_summary_batch(client, monkeypatch):
+    state = client.app.state.fm
+    state.settings.enrich_concurrency = 1
+    waiting, release = threading.Event(), threading.Event()
+    bid = save(client, "first")
+    save(client, "second")
+    first_url = "https://reading.test/first"
+    contacted = fake_fetch(monkeypatch, failures=[first_url])
+    original = fetchstore.fetch_many
+
+    async def hold_second(urls, **kwargs):
+        if any(url.endswith("/second") for url in urls):
+            waiting.set()
+            while not release.is_set():
+                await asyncio.sleep(.01)
+        return await original(urls, **kwargs)
+
+    monkeypatch.setattr(fetchstore, "fetch_many", hold_second)
+    instances = configure_chat(client, monkeypatch)
+    assert client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True}).is_success
+    try:
+        assert waiting.wait(5)
+        run_id = client.get("/admin/job").json()["run_id"]
+        item, = client.get("/queue/next").json()["items"]
+        assert item["bookmark_id"] == bid
+        response = client.post("/queue/complete", json={"bookmark_id": bid, "source_url": first_url,
+                               "lease_id": item["lease_id"], "body": "Recovered page content."})
+        assert response.is_success and response.json()["stored"]
+    finally:
+        release.set()
+    assert wait_job(client, after_run=run_id)["state"] == "done"
+    assert contacted.count(first_url) == 1 and sum(len(instance.prompts) for instance in instances) == 2
 
 
 def test_manually_provided_source_respects_privacy_exclusions(client):

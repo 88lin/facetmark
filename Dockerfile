@@ -46,7 +46,8 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 RUN python -c "import subprocess, sys, tomllib; deps = tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']; subprocess.check_call([sys.executable, '-m', 'pip', 'install', '--no-cache-dir', *deps])"
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/facetmark-browsers
-RUN python -m playwright install --with-deps --only-shell chromium && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
+    && python -m playwright install --with-deps --only-shell chromium && rm -rf /var/lib/apt/lists/*
 
 COPY LICENSE ./
 COPY src ./src

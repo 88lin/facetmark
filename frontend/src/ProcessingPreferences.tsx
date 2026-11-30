@@ -183,8 +183,8 @@ export function ProcessingPreferences({ settings, disabled = false, onSave }: {
             <span>{t("通过系统代理抓取网页", "Fetch pages through the system proxy")}</span>
           </label>
           <p id={`${id}-fake-ip-hint`}>{t(
-            "使用系统设置中的本机 HTTP 代理。系统返回代理分配的虚拟地址时，会通过该代理向 Cloudflare DNS 查询域名。",
-            "Uses the local HTTP proxy configured in your system. If DNS returns a synthetic address, the hostname is resolved through that proxy via Cloudflare DNS.",
+            "使用系统设置中的本机 HTTP 代理。公共网站解析失败或返回代理分配的虚拟地址时，会通过该代理向 Cloudflare DNS 查询域名。",
+            "Uses your local system HTTP proxy. If a public site's DNS lookup fails or returns a synthetic address, its hostname is resolved through that proxy via Cloudflare DNS.",
           )}</p>
         </div>}
       </fieldset>)}

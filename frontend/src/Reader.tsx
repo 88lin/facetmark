@@ -221,20 +221,32 @@ export default function Reader({
     ? !record?.body_text && !fetchError ? t("取得正文后才能生成摘要。", "Source text is required to generate a summary.") : ""
     : summaryError;
   const fakeIp = fetchError.startsWith("DNS lookup returned a Fake-IP");
-  const verification = fetchError === "Website verification required";
-  const configuration = fetchError === "Page returned application configuration";
+  const verification = ["Website verification required", "Website sign-in or verification required"].includes(fetchError);
+  const fetchReasons: Record<string, string> = {
+    "Page returned application configuration": t("网页返回了应用配置，未取得可读正文。", "The page returned application configuration instead of readable text."),
+    "empty": t("网页响应里没有可提取的正文。", "The response contains no readable text."),
+    "Rendered page contained no readable text": t("已在后台加载网页，仍未读到正文。", "The page loaded in the background reader without readable text."),
+    "Background browser unavailable": t("后台浏览器未能启动。", "The background browser could not start."),
+    "Background page timed out": t("等待网页加载正文超时。", "Timed out waiting for the page text to load."),
+    "Background browser could not load the page": t("后台浏览器未能加载此页。", "The background browser could not load this page."),
+    "HTTP 404": t("网页不存在（HTTP 404）。", "Page not found (HTTP 404)."),
+    "HTTP 410": t("网站已移除这个网页（HTTP 410）。", "The site removed this page (HTTP 410)."),
+    "HTTP 403": t("网站拒绝了读取请求（HTTP 403）。", "The site refused the request (HTTP 403)."),
+    "HTTP 429": t("网站暂时限制了请求频率（HTTP 429）。", "The site is limiting requests (HTTP 429)."),
+    "Public-page fetch blocked a non-public destination": t("该网址解析到了非公网地址。", "This URL resolved to a non-public address."),
+    "Browser redirected to another site": t("浏览器跳转到了另一个网站，请核对收藏的网址。", "The browser opened another site. Check the saved URL."),
+  };
   const browserPending = Boolean(record?.indexed?.browser_pending);
   const sourceInput = record && !record.body_text && canProcess && !managed && onSourceSaved &&
     <SourceTextInput key={record.bookmark_id} record={record} disabled={running || processingDisabled} onSaved={onSourceSaved}/>;
   const fetchFeedback = fetchError && <div className="reader-fetch-feedback" role="status">
     <div><p>{record?.body_text ? t("最近一次提取失败，已保留保存的正文。", "The last fetch failed. Your saved source text is retained.")
-      : verification ? t("网站要求在浏览器中完成验证。", "The site requires verification in your browser.")
+      : verification ? t("请在原网站完成登录或验证。", "Sign in or complete verification on the original site.")
         : t("未取得网页正文。", "Source text could not be fetched.")}</p>
       {!verification && <p className="reader-fetch-reason">{fakeIp ? t(
         "本机 DNS 返回了代理分配的虚拟地址。请开启系统 HTTP 代理，再到「设置 → 正文抓取」启用系统代理并重试。",
         "Local DNS returned a synthetic address. Enable your system HTTP proxy and turn on system proxy fetching in Settings before retrying.",
-      ) : configuration ? t("网页返回了应用配置，未取得可读正文。", "The page returned application configuration instead of readable text.")
-        : fetchError === "empty" ? t("网页响应里没有可提取的正文。", "The response contains no readable text.") : fetchError}</p>}
+      ) : fetchReasons[fetchError] || fetchError}</p>}
       {!record?.body_text && canProcess && verification && <p>{t(
         "在浏览器打开原网页，看到正文后，在 Facetmark 扩展中点「保存当前页正文」。",
         "Open the original page in your browser. Once its content is visible, select Save page text in the Facetmark extension.",

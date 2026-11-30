@@ -131,12 +131,20 @@ class PublicNetworkBackend(httpcore.AsyncNetworkBackend):
         loop = asyncio.get_running_loop()
         deadline = loop.time() + timeout if timeout is not None else None
         name = host.rstrip(".").lower()
+        public_name = ("." in name and ":" not in name and not name.replace(".", "").isdigit()
+                       and not host_excluded(name, _LOCAL_SUFFIXES))
+        proxy_dns = public_name and self.dns_client is not None
         try:
-            addresses = await asyncio.wait_for(resolve_addresses(host, port), timeout)
-            if (addresses and name not in addresses and "." in name
-                    and not host_excluded(name, _LOCAL_SUFFIXES)
-                    and all(ipaddress.ip_address(address) in _FAKE_IP_RANGE for address in addresses)):
-                reason = "DNS lookup returned a Fake-IP (198.18.0.0/15)"
+            try:
+                local_timeout = timeout / 2 if proxy_dns and timeout else timeout
+                addresses = await asyncio.wait_for(resolve_addresses(host, port), local_timeout)
+            except (OSError, asyncio.TimeoutError):
+                if not proxy_dns:
+                    raise
+                addresses = []
+            fake = public_name and addresses and all(ipaddress.ip_address(a) in _FAKE_IP_RANGE for a in addresses)
+            if fake or (proxy_dns and not addresses):
+                reason = "DNS lookup returned a Fake-IP (198.18.0.0/15)" if fake else "Fetch destination DNS lookup failed"
                 if self.dns_client is None:
                     raise httpcore.ConnectError(reason)
                 remaining = max(0.0, deadline - loop.time()) if deadline is not None else None

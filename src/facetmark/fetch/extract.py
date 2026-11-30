@@ -31,11 +31,11 @@ _BLANKS = re.compile(r"\n{3,}")
 _TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.I | re.S)
 _META_DESC_RE = re.compile(
     r"""<meta\s[^>]*?(?:name|property)\s*=\s*["'](?:description|og:description)["'][^>]*?"""
-    r"""content\s*=\s*["'](.*?)["']""",
+    r"""content\s*=\s*(["'])(.*?)\1""",
     re.I | re.S,
 )
 _META_DESC_REV_RE = re.compile(
-    r"""<meta\s[^>]*?content\s*=\s*["'](.*?)["'][^>]*?"""
+    r"""<meta\s[^>]*?content\s*=\s*(["'])(.*?)\1[^>]*?"""
     r"""(?:name|property)\s*=\s*["'](?:description|og:description)["']""",
     re.I | re.S,
 )
@@ -113,7 +113,7 @@ def html_title(html: str) -> str:
 
 def meta_description(html: str) -> str:
     m = _META_DESC_RE.search(html) or _META_DESC_REV_RE.search(html)
-    return _unescape(m.group(1)) if m else ""
+    return _unescape(m.group(2)) if m else ""
 
 
 def is_application_configuration(text: str) -> bool:

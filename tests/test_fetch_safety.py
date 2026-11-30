@@ -121,8 +121,11 @@ def proxy_dns_fixture(monkeypatch, answers):
 
 
 @pytest.mark.parametrize(("scheme", "port", "server_name"), [("https", 443, "example.com"), ("http", 80, None)])
-async def test_system_proxy_carries_the_page_request_and_pins_the_checked_address(monkeypatch, scheme, port, server_name):
+@pytest.mark.parametrize("local_dns_fails", [False, True])
+async def test_system_proxy_carries_the_page_request_and_pins_the_checked_address(monkeypatch, scheme, port, server_name, local_dns_fails):
     async def resolve(host, _port):
+        if host == "example.com" and local_dns_fails:
+            raise OSError("No local DNS response")
         return ["198.18.0.42"] if host == "example.com" else ["127.0.0.1"]
 
     monkeypatch.setattr(safety, "resolve_addresses", resolve)

@@ -22,6 +22,8 @@ from ..text import sync_fts, truncate_head_tail
 from .prompts import SYSTEM, build_user_prompt, resolve_summary_language, summary_prompt_hash
 from .schema import Enrichment, EnrichmentInvalid, coerce
 
+MISSING_SOURCE = "No source text available to summarize"
+
 
 @dataclass(slots=True)
 class Target:
@@ -236,7 +238,7 @@ async def enrich_all(
 
     async def one(t: Target) -> tuple[Target, Enrichment | None, str, bool]:
         if not t.body.strip():
-            return t, None, "No source text available to summarize", False
+            return t, None, MISSING_SOURCE, False
         async with gate:
             try:
                 return t, await attempt(t, s.body_truncate_chars), "", False

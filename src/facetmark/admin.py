@@ -40,13 +40,14 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi import Path as ApiPath
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from . import job_operations, service
+from . import job_operations, processing, service
 from .collection import CollectionScope
 from .config import Settings, split_list
 from .configfile import external_setting_keys, read_config, update_config
 from .db import open_db
 from .enrich import enrich_all
 from .enrich import targets as enrichment_targets
+from .enrich.pipeline import MISSING_SOURCE
 from .enrich.prompts import (
     DEFAULT_SUMMARY_PROMPTS,
     effective_summary_prompt,
@@ -584,13 +585,19 @@ class JobRunner:
         return result.as_dict()
 
     async def _summarize(self, conn, job: IndexJob, settings: Settings, provider, progress, renderer):
-        from . import processing
-
         processing.snapshot(conn, job, planned_ids=self.planned_ids if job.snapshot_ready else None)
         self.record_planned(conn, job)
         self.persist(conn)
+        connection = probe_fingerprint(settings, "chat") if self._durable else None
 
         def finished(target, enrichment, _error):
+            if _error == MISSING_SOURCE and connection:
+                conn.execute("INSERT OR REPLACE INTO summary_continuation(bookmark_id,job_id,url_hash,connection) "
+                             "SELECT id,?,url_hash,? FROM bookmark WHERE id=?",
+                             (job.id, connection, target.bookmark_id))
+            else:
+                conn.execute("DELETE FROM summary_continuation WHERE bookmark_id=? AND job_id=?",
+                             (target.bookmark_id, job.id))
             if enrichment is not None:
                 # New summary text changes the content-vector input. Candidate
                 # intent vectors were already retired by store_enrichment.
@@ -1067,6 +1074,43 @@ async def probe(settings: Settings, channel: str | None = None) -> dict:
     return out
 
 
+async def continue_captured_summaries(state):
+    """Consume durable source deliveries using only their originally approved connection and scope."""
+    state.source_available.set()
+    while True:
+        await state.source_available.wait()
+        state.source_available.clear()
+        async with state.lock:
+            if not state.conn.execute("SELECT 1 FROM summary_continuation WHERE ready=1 LIMIT 1").fetchone():
+                continue
+            if not (state.jobs.running or state.crawls.running or state.health_running or state.model_users
+                    or any(not task.done() for task in state.chat_runs.values())):
+                st = state.settings
+                if not st.admin_api or (not st.use_mock_provider and not matching_probe(st, "chat", state.probe_results)):
+                    continue
+                ready = processing.ready_summaries(state.conn, probe_fingerprint(st, "chat"))
+                if ready is None:
+                    continue
+                job_id, ids = ready
+                previous = job_operations.saved_run(state.conn, job_id=job_id)
+                params = previous["params"]
+
+                def claim(job, bookmark_ids=ids):
+                    with job_operations.atomic(state.conn):
+                        state.conn.executemany("UPDATE processing_item SET state='pending',error=NULL "
+                                               "WHERE job_id=? AND bookmark_id=?", [(job.id, bid) for bid in bookmark_ids])
+                        processing.update_counts(state.conn, job)
+                        job_operations.save_run(state.conn, job, create=True)
+
+                state.jobs.start(st, fetch=True, mode="summarize", force=params["force"],
+                                 scope=params.get("scope"), bookmark_ids=params.get("bookmark_ids"),
+                                 limit=params.get("limit"), resume_id=job_id, snapshot_ready=True,
+                                 summary_prompt=params["summary_prompt"], summary_language=params["summary_language"],
+                                 before_schedule=claim)
+        await asyncio.sleep(1)
+        state.source_available.set()
+
+
 def admin_gate(request: Request) -> None:
     """403 unless the caller is on this machine and the group is enabled."""
     state = request.app.state.fm
@@ -1215,6 +1259,9 @@ def register(app: FastAPI, auth: list) -> None:
                                            "WHERE job_id=? AND state='failed'", (body.resume_id,))
                     if job.mode != "index":
                         snapshot(state.conn, job, commit=False)
+                    if job.mode == "summarize":
+                        state.conn.execute("DELETE FROM summary_continuation WHERE bookmark_id IN "
+                                           "(SELECT bookmark_id FROM processing_item WHERE job_id=?)", (job.id,))
                     job_operations.save_run(state.conn, job, create=True)
                     accepted = job.as_dict()
                     job_operations.accept(state.conn, request_id, action=action, digest=digest, job=job, result=accepted)

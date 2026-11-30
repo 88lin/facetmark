@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from . import admin, service
+from . import admin, processing, service
 from .collection import CollectionScope, predicate
 from .config import Settings
 from .db import in_chunks, jload, next_bookmark_id
@@ -695,6 +695,7 @@ def register(app: FastAPI, auth: list) -> None:
                 writable(state)
                 store_provided_source(state.conn, bookmark_id, body.body, url=body.url,
                                       extractor="manual", channel="reader")
+                processing.source_received(state, bookmark_id)
         return {"bookmark_id": bookmark_id}
 
     @app.patch("/admin/library/bookmarks/{bookmark_id}/note", dependencies=deps)

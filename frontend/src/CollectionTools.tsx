@@ -54,6 +54,8 @@ export function CollectionTools({ scope, page, display, onDisplay, sort, onSort,
   const jobAction = job.pause_requested ? t("正在暂停…", "Pausing…") : jobRunning ? t("暂停", "Pause") : t("继续任务", "Resume task");
   const jobProgress = job.items && `${job.items.done.toLocaleString()}/${job.items.total.toLocaleString()}`;
   const jobFailures = job.items?.failed || 0;
+  const largeTask = compact && job.items && job.items.total >= 10000;
+  const visibleProgress = largeTask && job.items ? `${Math.floor(100 * job.items.done / job.items.total)}%` : jobProgress;
   const jobStatus = [jobRunning ? t("正在处理", "Processing") : t("任务已保存", "Task saved"), jobProgress,
     jobFailures ? t(`${jobFailures.toLocaleString()} 条失败`, `${jobFailures.toLocaleString()} failed`) : null].filter(Boolean).join(" · ");
   async function taskAction() {
@@ -84,8 +86,9 @@ export function CollectionTools({ scope, page, display, onDisplay, sort, onSort,
           disabled={busy || taskBusy || job.pause_requested || job.cancel_requested || !job.id || (jobRunning && !job.run_id)} onClick={taskAction}>
           {jobRunning ? <Pause size={15} aria-hidden="true"/> : <Play size={15} aria-hidden="true"/>}
           <span className="collection-job-label">{jobAction}</span>
-          {jobProgress && <span className="collection-job-progress">{jobProgress}</span>}
-          {!!jobFailures && <span className="collection-job-failures"><TriangleAlert size={12} aria-hidden="true"/>{jobFailures.toLocaleString()}</span>}
+          {visibleProgress && <span className="collection-job-progress">{visibleProgress}</span>}
+          {!!jobFailures && <span className="collection-job-failures"><TriangleAlert size={12} aria-hidden="true"/>{largeTask
+            ? jobFailures.toLocaleString(t("zh-CN", "en"), { notation: "compact", maximumFractionDigits: 1 }) : jobFailures.toLocaleString()}</span>}
         </CapsuleButton>
         <span id={jobStatusId} className="sr-only">{jobStatus}</span>
       </div>}

@@ -162,6 +162,9 @@ class TestTitleAndMeta:
     def test_description_is_found_regardless_of_attribute_order(self, html):
         assert meta_description(html) == "Hello there"
 
+    def test_description_keeps_apostrophes(self):
+        assert meta_description("""<meta content="Today's opening hours" name="description">""") == "Today's opening hours"
+
 
 class TestWallDetection:
     @pytest.mark.parametrize(
