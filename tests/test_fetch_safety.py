@@ -96,10 +96,67 @@ async def test_fake_ip_dns_has_a_distinct_error_and_is_not_queued(monkeypatch):
     backend = RecordingBackend()
     transport = safety.PublicFetchTransport(backend=backend)
     async with httpx.AsyncClient(transport=transport, trust_env=False) as client:
-        batch = await fetch_many(["https://public.test/page"], client=client)
+        batch = await fetch_many(["https://example.com/page"], client=client)
     result = batch.results[0]
     assert result.verdict is Verdict.DNS_FAIL and "Fake-IP" in result.error
     assert not result.should_defer_to_browser and not backend.connected
+
+
+def proxy_dns_fixture(monkeypatch, answers):
+    queries = []
+
+    def lookup(request):
+        queries.append(request.url)
+        kind = request.url.params["type"]
+        return httpx.Response(200, json={"Status": 0, "Answer": [
+            {"data": address, "type": 1 if kind == "A" else 28}
+            for address in answers.get(kind, [])
+        ]})
+
+    monkeypatch.setattr(safety, "system_proxy_dns_client", lambda: httpx.AsyncClient(
+        transport=httpx.MockTransport(lookup), trust_env=False,
+    ))
+    return queries
+
+
+async def test_opt_in_fake_ip_lookup_pins_a_real_address_and_keeps_the_original_origin(monkeypatch):
+    async def resolve(host, port):
+        return ["198.18.0.42"]
+
+    monkeypatch.setattr(safety, "resolve_addresses", resolve)
+    queries = proxy_dns_fixture(monkeypatch, {"A": ["93.184.216.34"], "AAAA": ["2606:4700:4700::1111"]})
+    backend = RecordingBackend(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+    transport = safety.PublicFetchTransport(fake_ip_dns=True, backend=backend)
+    async with httpx.AsyncClient(transport=transport, trust_env=False) as client:
+        assert (await client.get("https://example.com/private-path?draft=not-for-dns")).text == "ok"
+    assert len(queries) == 2 and {url.params["type"] for url in queries} == {"A", "AAAA"}
+    assert all(url.host == "cloudflare-dns.com" and set(url.params) == {"name", "type"}
+               and url.params["name"] == "example.com" for url in queries)
+    assert backend.connected == [("93.184.216.34", 443)]
+    assert backend.streams[0].server_hostname == "example.com"
+    assert b"Host: example.com" in b"".join(backend.streams[0].writes)
+
+
+@pytest.mark.parametrize("host,answers,expected_queries", [
+    ("example.com", ["198.18.0.42"], 2),
+    ("private.example.com", ["10.1.2.3"], 0),
+    ("mixed.example.com", ["198.18.0.42", "127.0.0.1"], 0),
+    ("198.18.0.42", ["198.18.0.42"], 0),
+    ("router.local", ["198.18.0.42"], 0),
+    ("local-site.test", ["198.18.0.42"], 0),
+])
+async def test_fake_ip_opt_in_never_dials_private_or_synthetic_addresses(monkeypatch, host, answers, expected_queries):
+    async def resolve(_host, _port):
+        return answers
+
+    monkeypatch.setattr(safety, "resolve_addresses", resolve)
+    queries = proxy_dns_fixture(monkeypatch, {"A": ["93.184.216.34", "10.20.30.40"]})
+    backend = RecordingBackend()
+    transport = safety.PublicFetchTransport(fake_ip_dns=True, backend=backend)
+    async with httpx.AsyncClient(transport=transport, trust_env=False) as client:
+        with pytest.raises(httpx.ConnectError):
+            await client.get(f"https://{host}/article")
+    assert len(queries) == expected_queries and backend.connected == []
 
 
 @pytest.mark.parametrize("destination", ["http://127.0.0.1/admin", "http://metadata.test/latest"])
@@ -117,7 +174,8 @@ async def test_each_redirect_destination_is_checked(monkeypatch, destination):
     assert backend.connected == [("93.184.216.34", 80)]
 
 
-async def test_privacy_excluded_redirect_is_rejected_before_dns(monkeypatch):
+@pytest.mark.parametrize("redirect_host", ["secret.test", "secret.test."])
+async def test_privacy_excluded_redirect_is_rejected_before_dns(monkeypatch, redirect_host):
     lookups = []
 
     async def resolve(host, port):
@@ -125,14 +183,16 @@ async def test_privacy_excluded_redirect_is_rejected_before_dns(monkeypatch):
         return ["93.184.216.34"]
 
     monkeypatch.setattr(safety, "resolve_addresses", resolve)
+    queries = proxy_dns_fixture(monkeypatch, {"A": ["93.184.216.34"]})
     backend = RecordingBackend(
-        b"HTTP/1.1 302 Found\r\nLocation: https://secret.test/page\r\nContent-Length: 0\r\n\r\n",
+        f"HTTP/1.1 302 Found\r\nLocation: https://{redirect_host}/page\r\nContent-Length: 0\r\n\r\n".encode(),
     )
-    transport = safety.PublicFetchTransport(backend=backend, excluded_domains=("secret.test",))
+    transport = safety.PublicFetchTransport(backend=backend, excluded_domains=("secret.test",), fake_ip_dns=True)
     async with httpx.AsyncClient(transport=transport, trust_env=False, follow_redirects=True) as client:
         with pytest.raises(httpx.ConnectError, match="privacy-excluded"):
             await client.get("https://public.test/article")
     assert lookups == ["public.test"]
+    assert queries == []
     assert len(backend.connected) == 1
 
 

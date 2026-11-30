@@ -6,6 +6,7 @@ import asyncio
 import json
 import time
 
+import httpcore
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -16,6 +17,7 @@ from facetmark.config import Settings
 from facetmark.db import ensure_vec_tables, upsert_content_vector, upsert_intent_vector
 from facetmark.enrich import Enrichment, store_enrichment, targets
 from facetmark.enrich.prompts import resolve_summary_language, summary_prompt_hash
+from facetmark.fetch import safety
 from facetmark.fetch import store as fetchstore
 from facetmark.fetch.client import BatchResult, FetchResult, Verdict, fetch_many
 from facetmark.providers import Provider, ProviderError
@@ -344,6 +346,51 @@ def test_source_from_the_open_browser_can_replace_an_empty_fetch_in_a_reading_ta
     assert response.status_code == 200, response.text
     assert wait_job(client)["state"] == "done" and contacted == []
     assert len(instances[0].prompts) == 1 and source in instances[0].prompts[0]
+
+
+def test_summary_job_uses_the_saved_opt_in_for_fake_ip(client, monkeypatch):
+    async def resolve(_host, _port):
+        return ["198.18.0.42"]
+
+    queries = []
+
+    def lookup(request):
+        queries.append((request.url.params["name"], request.url.params["type"]))
+        answer = [{"type": 1, "data": "93.184.216.34"}] if request.url.params["type"] == "A" else []
+        return httpx.Response(200, json={"Status": 0, "Answer": answer})
+
+    network = []
+    source = b"The saved setting let the summary job fetch the original text."
+
+    async def connect(_backend, host, port, **_kwargs):
+        network.append((host, port))
+        return httpcore.AsyncMockStream([
+            b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nConnection: close\r\nContent-Length: "
+            + str(len(source)).encode() + b"\r\n\r\n" + source,
+        ])
+
+    monkeypatch.setattr(fetchstore, "fetch_many", fetch_many)
+    monkeypatch.setattr(safety, "resolve_addresses", resolve)
+    monkeypatch.setattr(safety, "system_proxy_dns_client", lambda: httpx.AsyncClient(
+        transport=httpx.MockTransport(lookup), trust_env=False,
+    ))
+    monkeypatch.setattr(httpcore.AnyIOBackend, "connect_tcp", connect)
+    bid = save(client, "fake-ip", url="https://example.com/fake-ip-fixture")
+    instances = configure_chat(client, monkeypatch)
+    task = {"mode": "summarize", "bookmark_ids": [bid], "confirmed": True}
+    assert client.post("/admin/jobs/start", json=task).status_code == 200
+    assert wait_job(client)["state"] == "partial"
+    assert not queries and not network and not instances[0].prompts
+
+    assert client.put("/admin/settings", json={"values": {"fetch_fake_ip_dns": True}}).status_code == 200
+    assert client.post("/admin/jobs/start", json=task).status_code == 200
+    assert wait_job(client)["state"] == "done"
+    assert queries and set(queries) == {("example.com", "A"), ("example.com", "AAAA")}
+    assert network and set(network) == {("93.184.216.34", 443)}
+    detail = client.get(f"/bookmark/{bid}?body=true").json()
+    assert detail["body_text"] == source.decode()
+    assert detail["indexed"]["summary_basis"] == "body"
+    assert len(instances[1].prompts) == 1 and source.decode() in instances[1].prompts[0]
 
 
 def test_chat_probe_does_not_construct_an_embedding_provider(client, monkeypatch):

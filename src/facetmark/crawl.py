@@ -176,7 +176,7 @@ async def crawl_site(
         follow_redirects=False,
         max_redirects=policy.max_redirects,
         transport=PublicFetchTransport(excluded_domains=policy.excluded_domains,
-                                       max_connections=policy.concurrency),
+                                       max_connections=policy.concurrency, fake_ip_dns=policy.fake_ip_dns),
         trust_env=False,
     ) as client:
         while frontier and report.pages_attempted < max_pages:

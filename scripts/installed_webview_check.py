@@ -9,7 +9,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from playwright.sync_api import Error, sync_playwright
+from playwright.sync_api import Error, expect, sync_playwright
 
 if os.environ.get('GITHUB_ACTIONS') != 'true' or os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted':
     raise SystemExit('Installed WebView inspection is restricted to GitHub-hosted runners')
@@ -514,4 +514,25 @@ with sync_playwright() as playwright:
             'viewport': page.evaluate('({ width: innerWidth, height: innerHeight })'),
             'page_errors': link_errors, 'writes': interaction_writes, 'evidence': interaction_evidence,
         }, ensure_ascii=False, indent=2), encoding='utf-8')
+    page.evaluate("location.hash = '#settings/models'")
+    compatibility = page.get_by_role('checkbox', name='兼容 FlClash Fake-IP', exact=True)
+    save_processing = page.get_by_role('button', name='保存处理设置', exact=True)
+    expect(compatibility).to_be_enabled(timeout=15000)
+    expect(compatibility).not_to_be_checked()
+    for enabled in (True, False):
+        compatibility.set_checked(enabled)
+        with page.expect_response(lambda response: response.url.endswith('/admin/settings')
+                                  and response.request.method == 'PUT') as saved:
+            save_processing.click()
+        assert saved.value.ok
+        expect(save_processing).to_be_disabled()
+        page.reload()
+        expect(compatibility).to_be_enabled(timeout=15000)
+        expect(compatibility).to_be_checked(checked=enabled)
+    (output / 'installed-fake-ip-setting.json').write_text(json.dumps({
+        'commit': os.environ.get('GITHUB_SHA'), 'default_off': True,
+        'enable_and_disable_survive_reload': True, 'network_scope': 'local service settings only',
+    }, indent=2), encoding='utf-8')
+    page.evaluate("location.hash = ''")
+    page.get_by_role('textbox', name='搜索书签').wait_for(timeout=15000)
     # Stop the CDP connection with Playwright; do not close the user's app.

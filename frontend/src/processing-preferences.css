@@ -22,6 +22,10 @@
 .processing-field input:disabled { opacity: .6; cursor: not-allowed; }
 .processing-field input[aria-invalid="true"] { border-color: var(--danger); }
 .processing-field p { margin: 0; color: var(--secondary-ink); font-size: var(--type-meta); line-height: 1.7; }
+.processing-fake-ip { margin-top: 16px; color: var(--secondary-ink); font-size: var(--type-meta); line-height: 1.7; }
+.processing-fake-ip label { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; color: var(--ink); font-size: var(--type-ui); cursor: pointer; }
+.processing-fake-ip input { width: 16px; height: 16px; accent-color: var(--accent); }
+.processing-fake-ip p { margin: 0; }
 .processing-lock, .processing-range { color: var(--muted); font-size: var(--type-meta); font-weight: 400; line-height: 1.7; }
 .processing-field-error, .processing-save-error { color: var(--danger); font-size: var(--type-meta); line-height: 1.7; overflow-wrap: anywhere; }
 .processing-reliability { min-width: 0; margin-top: 22px; padding-top: 12px; border-top: 1px solid var(--rule); }

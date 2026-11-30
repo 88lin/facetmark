@@ -103,7 +103,7 @@ WRITABLE = (
     "request_timeout",
     "max_retries", "model_requests_per_minute",
     "fetch_concurrency",
-    "fetch_per_host_concurrency", "fetch_per_host_min_interval",
+    "fetch_per_host_concurrency", "fetch_per_host_min_interval", "fetch_fake_ip_dns",
     "enrich_concurrency",
     "agent_concurrency", "chat_concurrency",
     "summary_language", "summary_prompt",
