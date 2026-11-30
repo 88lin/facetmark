@@ -237,7 +237,8 @@ async def enrich_all(
             reading = checked_translation(t.body, payload.get("title"), payload)
             payload = {**payload, "title": reading.ai_title, "summary": reading.summary, "key_points": []}
         result = coerce(payload, max_queries=s.intent_generate_n, max_key_points=2 if t.description_only else 5)
-        if not result.ai_title or not result.summary:
+        can_translate_points = len(t.body) <= SHORT_SOURCE_CHARS and bool(result.key_points)
+        if not result.ai_title or (not result.summary and not can_translate_points):
             raise EnrichmentInvalid("reply must include a generated title and summary")
         return result
 
@@ -265,7 +266,7 @@ async def enrich_all(
                     shortened = True
                 except (ProviderError, EnrichmentInvalid) as second:
                     return t, None, f"{t.url}: {first} | retry@{shorter}: {second}", False
-            if needs_fact_review(t.body, result.ai_title, result.summary, *result.key_points):
+            if not result.summary or needs_fact_review(t.body, result.ai_title, result.summary, *result.key_points):
                 try:
                     revised = await prov.chat_json(
                         'Translate the supplied source into the requested language, sentence by sentence. '
