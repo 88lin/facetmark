@@ -354,6 +354,23 @@ def test_review_rejects_repeated_price_claim_and_unmatched_quote(client, monkeyp
     assert not record["key_points"] and len(instances[0].prompts) == 2
 
 
+def test_review_preserves_daily_schedules_only_when_the_timed_source_supports_them(client, monkeypatch):
+    weekly = save(client, "clinic", body="The clinic opens on Wednesdays.")
+    daily = save(client, "desk", body="The desk opens every day. On Saturday it opens at noon.")
+    def answer(system, user):
+        if "verbatim" in system:
+            return {"sentences": [{"source": "The clinic opens on Wednesdays.", "translation": "诊所周三开放。"}]}
+        if "clinic opens" in user:
+            return {"title": "诊所开放", "summary": "诊所每天开放四次，周三也开放。"}
+        return {"title": "服务台", "summary": "服务台每天开放，周六中午开门。"}
+    models = configure_chat(client, monkeypatch, payload=answer)
+    assert client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True}).is_success
+    assert wait_job(client)["items"] == {"done": 2, "failed": 0, "total": 2}
+    assert client.get(f"/bookmark/{weekly}").json()["summary"] == "诊所周三开放。"
+    assert client.get(f"/bookmark/{daily}").json()["summary"] == "服务台每天开放，周六中午开门。"
+    assert len(models[0].prompts) == 3
+
+
 def test_review_without_supported_text_keeps_previous_summary(client, monkeypatch):
     bid = save(client, "library", body="The library lends telescopes on Friday.", enriched=True)
     configure_chat(client, monkeypatch, payload=lambda system, user: (

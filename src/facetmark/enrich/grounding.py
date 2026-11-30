@@ -12,6 +12,7 @@ _WEEKDAYS = tuple(
 _NO_CHARGE = r"免[费費]|[无無][偿償]|不收[费費]|[无無][需須]付[费費]|\b(?:complimentary|gratis|no (?:charge|cost))\b"
 _PRICE_CLAIM = re.compile(_NO_CHARGE + r"|\b(?:for free|free (?:of charge|admission|access|entry|service|repairs?)|is free)\b", re.I)
 _PRICE_SOURCE = re.compile(_NO_CHARGE + r"|\bfree\b|免收|不收费|without (?:charge|payment)", re.I)
+_DAILY = re.compile(r"\b(?:daily|every day|each day|per day|times? a day|seven days a week)\b|每[天日]|天天", re.I)
 
 
 def needs_fact_review(source: str, *claims: str) -> bool:
@@ -20,9 +21,11 @@ def needs_fact_review(source: str, *claims: str) -> bool:
     text = "\n".join(claims)
     if _PRICE_CLAIM.search(text) and not _PRICE_SOURCE.search(source):
         return True
-    return any(day.search(source) for day in _WEEKDAYS) and any(
-        day.search(text) and not day.search(source) for day in _WEEKDAYS
-    )
+    if any(day.search(source) for day in _WEEKDAYS):
+        if _DAILY.search(text) and not _DAILY.search(source):
+            return True
+        return any(day.search(text) and not day.search(source) for day in _WEEKDAYS)
+    return False
 
 
 def checked_translation(source: str, title: str, response: dict) -> Enrichment:
