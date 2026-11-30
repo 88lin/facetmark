@@ -501,10 +501,12 @@ def test_upgrade_clears_saved_bootstrap_data_and_keeps_bookmarks_and_summaries(c
     conn.execute("UPDATE content SET body_text=?,body_seg=? WHERE bookmark_id=?", (raw, raw, bid))
     service.sync_fts_tag_refresh(conn, bid)
     assert client.get("/quick?q=hiddenFlag").json()["hits"]
+    conn.execute("ALTER TABLE content DROP COLUMN source_title")
     db.set_meta(conn, "schema_version", "17")
     conn.commit()
     applied, _ = db.apply_pending(conn, backup=False)
-    assert [migration.version for migration in applied] == [18, 19]
+    assert [migration.version for migration in applied] == list(range(18, db.SCHEMA_VERSION + 1))
+    assert conn.execute("SELECT source_title FROM content WHERE bookmark_id=?", (bid,)).fetchone()[0] == ""
     record = client.get(f"/bookmark/{bid}?body=true").json()
     assert record["indexed"]["error"] == CONFIGURATION_ERROR and not record["body_text"]
     assert record["summary"] == "oldsummary previous" and record["summary_stale"]
