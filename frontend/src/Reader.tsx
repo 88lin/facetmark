@@ -223,8 +223,8 @@ export default function Reader({
       : verification ? t("网站要求在浏览器中完成验证。", "The site requires verification in your browser.")
         : t("未取得网页正文。", "Source text could not be fetched.")}</p>
       {!verification && <p className="reader-fetch-reason">{fakeIp ? t(
-        "本机 DNS 返回了代理的 Fake-IP。批量提取需要 DNS 返回真实公网地址。",
-        "Local DNS returned a proxy Fake-IP. Batch fetching requires real public addresses.",
+        "本机 DNS 返回了代理的 Fake-IP。请检查 FlClash 的虚拟网卡和系统代理，再到设置的「正文抓取」打开兼容选项后重试。",
+        "Local DNS returned a proxy Fake-IP. Check the FlClash tunnel and system proxy, then enable compatibility under Page fetching in Settings and retry.",
       ) : fetchError === "empty" ? t("网页响应里没有可提取的正文。", "The response contains no readable text.") : fetchError}</p>}
       {!record?.body_text && canProcess && <p>{t(
         "在浏览器打开原网页，看到正文后，在 Facetmark 扩展中点「保存当前页正文」。",

@@ -59,6 +59,27 @@ test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "wait" });
 });
 
+test("Fake-IP compatibility is an explicit opt-in and can be switched off again", async ({ page }) => {
+  const { writes } = await processingFixture(page, { fetch_fake_ip_dns: false });
+  await page.goto("/app#settings");
+  const optIn = page.getByRole("checkbox", { name: "兼容 FlClash Fake-IP", exact: true });
+  const save = page.getByRole("button", { name: "保存处理设置", exact: true });
+  await expect(optIn).not.toBeChecked();
+  await expect(save).toBeDisabled();
+  await optIn.focus();
+  await optIn.press("Space");
+  await expect(optIn).toBeChecked();
+  expect(writes).toEqual([]);
+  await save.click();
+  await expect.poll(() => writes).toEqual([{ values: { fetch_fake_ip_dns: true } }]);
+  await expect(save).toBeDisabled();
+  await page.reload();
+  await expect(optIn).toBeChecked();
+  await optIn.uncheck();
+  await save.click();
+  await expect.poll(() => writes.at(-1)).toEqual({ values: { fetch_fake_ip_dns: false } });
+});
+
 test("processing limits save independently and preserve connection drafts and successful tests", async ({ page }) => {
   const { writes } = await processingFixture(page);
   const probes: Record<string, unknown>[] = [];

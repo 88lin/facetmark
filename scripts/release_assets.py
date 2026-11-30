@@ -127,6 +127,10 @@ def stage(args: argparse.Namespace) -> None:
     icon = read_json(args.evidence / "installed-app-icon.json")
     require(tray.get("commit") == commit and icon.get("commit") == commit, "Installed UI evidence is from another commit")
     require(tray.get("whole_frame_visible") is True, "Tray frame was not fully visible")
+    fake_ip = read_json(args.evidence / "installed-fake-ip-setting.json")
+    require(fake_ip.get("commit") == commit, "Installed Fake-IP setting evidence is from another commit")
+    require(fake_ip.get("default_off") is True and fake_ip.get("enable_and_disable_survive_reload") is True,
+            "Installed Fake-IP setting did not round-trip")
     lifecycle = read_json(args.evidence / "lifecycle.json")
     for name in ("same_version_reinstall", "uninstall_kept_data", "backend_stopped_with_parent"):
         require(lifecycle.get(name) is True, f"Lifecycle check missing: {name}")
@@ -173,6 +177,7 @@ def stage(args: argparse.Namespace) -> None:
             "source_and_package_versions": True, "frozen_backend_without_python": True,
             "mcp_real_http_socket_and_token_lifecycle": True, "offline_windows_install": True,
             "installed_tray_and_icon_commit": True, "tray_whole_frame_visible": True,
+            "installed_fake_ip_setting_round_trip": True,
             "same_version_reinstall": True, "uninstall_kept_data": True,
             "backend_stopped_with_parent": True,
         },

@@ -8,7 +8,7 @@ import "./processing-preferences.css";
 type ProcessingKey = "enrich_concurrency" | "agent_concurrency" | "chat_concurrency"
   | "fetch_concurrency" | "fetch_per_host_concurrency" | "fetch_per_host_min_interval"
   | "max_retries" | "model_requests_per_minute";
-export type ProcessingValues = Partial<Record<ProcessingKey, number>>;
+export type ProcessingValues = Partial<Record<ProcessingKey, number>> & { fetch_fake_ip_dns?: boolean };
 type ProcessingField = {
   key: ProcessingKey;
   group: "models" | "fetch" | "reliability";
@@ -67,6 +67,7 @@ export function ProcessingPreferences({ settings, disabled = false, onSave }: {
 }) {
   const t = useText(), id = useId();
   const [draft, setDraft] = useState<Partial<Record<ProcessingKey, string>>>({});
+  const [fakeIpDraft, setFakeIpDraft] = useState<boolean>();
   const [saving, setSaving] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const savingGate = useRef(false);
   const row = (key: string) => settings.find(setting => setting.key === key);
@@ -74,7 +75,12 @@ export function ProcessingPreferences({ settings, disabled = false, onSave }: {
   const value = (field: ProcessingField) => draft[field.key] ?? String(row(field.key)?.value ?? "");
   const dirty = fields.filter(field => field.key in draft
     && (bounded(draft[field.key], field) === null || numeric(draft[field.key]) !== saved(field.key)));
-  const invalid = dirty.some(field => bounded(draft[field.key], field) === null || !row(field.key) || row(field.key)?.locked);
+  const fakeIpSetting = row("fetch_fake_ip_dns");
+  const fakeIpSaved = fakeIpSetting?.value === true;
+  const fakeIpChanged = fakeIpDraft !== undefined && fakeIpDraft !== fakeIpSaved;
+  const hasChanges = dirty.length > 0 || fakeIpChanged;
+  const invalid = dirty.some(field => bounded(draft[field.key], field) === null || !row(field.key) || row(field.key)?.locked)
+    || (fakeIpChanged && (!fakeIpSetting || fakeIpSetting.locked));
   const backend = row("chat_backend")?.value;
   const agent = saved("agent_concurrency"), summaries = saved("enrich_concurrency"), chats = saved("chat_concurrency");
   const fetches = saved("fetch_concurrency"), host = saved("fetch_per_host_concurrency"), interval = saved("fetch_per_host_min_interval");
@@ -86,18 +92,20 @@ export function ProcessingPreferences({ settings, disabled = false, onSave }: {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (savingGate.current || saving || disabled || !dirty.length || invalid) return;
+    if (savingGate.current || saving || disabled || !hasChanges || invalid) return;
     const values: ProcessingValues = {};
     for (const field of dirty) {
       const number = bounded(draft[field.key], field);
       if (number === null) return;
       values[field.key] = number;
     }
+    if (fakeIpChanged) values.fetch_fake_ip_dns = fakeIpDraft;
     savingGate.current = true;
     setSaving(true); setError(""); setNotice("");
     try {
       await onSave(values);
       setDraft({});
+      setFakeIpDraft(undefined);
       setNotice(t("处理设置已保存，用于之后启动的任务。", "Processing limits saved for tasks started from now on."));
     } catch (e) {
       setError(t("处理设置未保存，请重试。", "Processing limits were not saved. Please retry.") + " " + String(e));
@@ -165,6 +173,20 @@ export function ProcessingPreferences({ settings, disabled = false, onSave }: {
       {(["models", "fetch"] as const).map(group => <fieldset className="processing-group" key={group}>
         <legend>{group === "models" ? t("生成与对话", "Generation and conversations") : t("正文抓取", "Page fetching")}</legend>
         {renderFields(group)}
+        {group === "fetch" && fakeIpSetting && <div className="processing-fake-ip">
+          <label>
+            <input type="checkbox" name="fetch_fake_ip_dns" checked={fakeIpDraft ?? fakeIpSaved}
+              disabled={disabled || saving || fakeIpSetting.locked}
+              aria-describedby={`${id}-fake-ip-hint`} onChange={event => {
+                setFakeIpDraft(event.currentTarget.checked); setNotice(""); setError("");
+              }}/>
+            <span>{t("兼容 FlClash Fake-IP", "Support FlClash Fake-IP")}</span>
+          </label>
+          <p id={`${id}-fake-ip-hint`}>{t(
+            "需要启用 FlClash 虚拟网卡和系统代理。遇到 Fake-IP 时，只将域名发给 Cloudflare DNS 查询实际地址。",
+            "Requires the FlClash tunnel and system proxy. If DNS returns a Fake-IP, only the hostname is sent to Cloudflare DNS.",
+          )}</p>
+        </div>}
       </fieldset>)}
       <details className="processing-reliability">
         <summary>{t("限流与重试", "Rate limits and retries")}<span>{rate === null || attempts === null
@@ -181,12 +203,12 @@ export function ProcessingPreferences({ settings, disabled = false, onSave }: {
         "Your model provider's request and token rate limits still apply.")}</p>
       {error && <p className="processing-save-error" role="alert">{error}</p>}
       <div className="processing-footer">
-        <p role="status">{notice || (dirty.length ? t("尚未保存", "Unsaved changes")
+        <p role="status">{notice || (hasChanges ? t("尚未保存", "Unsaved changes")
           : t("保存这些参数无需测试模型连接。", "These limits can be saved without testing model connections."))}</p>
         <div className="processing-actions">
-          {dirty.length > 0 && <CapsuleButton type="button" className="text-button" disabled={disabled || saving}
-            onClick={() => { setDraft({}); setError(""); setNotice(""); }}><RotateCcw size={14}/>{t("放弃处理修改", "Discard limit changes")}</CapsuleButton>}
-          <CapsuleButton type="submit" className="secondary" disabled={disabled || saving || !dirty.length || invalid}>
+          {hasChanges && <CapsuleButton type="button" className="text-button" disabled={disabled || saving}
+            onClick={() => { setDraft({}); setFakeIpDraft(undefined); setError(""); setNotice(""); }}><RotateCcw size={14}/>{t("放弃处理修改", "Discard limit changes")}</CapsuleButton>}
+          <CapsuleButton type="submit" className="secondary" disabled={disabled || saving || !hasChanges || invalid}>
             {saving ? <LoaderCircle size={15} className="spin"/> : <Save size={15}/>} {t("保存处理设置", "Save processing limits")}
           </CapsuleButton>
         </div>

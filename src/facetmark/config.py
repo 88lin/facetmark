@@ -297,6 +297,8 @@ class Settings(BaseSettings):
     fetch_per_host_concurrency: int = Field(default=2, ge=1, le=16)
     fetch_per_host_min_interval: float = Field(default=0.5, ge=0, le=60)
     fetch_timeout: float = 15.0
+    #: Resolve Fake-IP hostnames through a local HTTP proxy using Cloudflare DNS.
+    fetch_fake_ip_dns: bool = False
     user_agent: str = (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
         "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 facetmark/0.1"

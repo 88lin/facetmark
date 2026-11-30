@@ -270,6 +270,6 @@ def host_excluded(host: str, excluded: Sequence[str]) -> bool:
     """
     if not host or not excluded:
         return False
-    h = host.lower()
-    return any(h == d.lower().lstrip(".") or h.endswith("." + d.lower().lstrip("."))
-               for d in excluded)
+    h = host.lower().rstrip(".")
+    domains = (domain.lower().strip(".") for domain in excluded)
+    return any(h == domain or h.endswith("." + domain) for domain in domains if domain)

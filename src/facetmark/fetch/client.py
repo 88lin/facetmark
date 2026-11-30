@@ -120,6 +120,7 @@ class FetchPolicy:
     #: a handful per host and would otherwise stall the whole sweep on one site.
     max_crawl_delay_s: float = 5.0
     excluded_domains: tuple[str, ...] = ()
+    fake_ip_dns: bool = False
 
 
 class _HostLimiter:
@@ -344,7 +345,7 @@ async def fetch_many(
         limits=httpx.Limits(max_connections=pol.concurrency,
                             max_keepalive_connections=pol.concurrency),
         transport=PublicFetchTransport(excluded_domains=pol.excluded_domains,
-                                       max_connections=pol.concurrency),
+                                       max_connections=pol.concurrency, fake_ip_dns=pol.fake_ip_dns),
         trust_env=False,
     )
 

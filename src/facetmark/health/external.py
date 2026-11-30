@@ -41,39 +41,14 @@ from datetime import datetime, timezone
 import httpx
 
 from ..config import Settings, get_settings
+from ..dns import DohAnswer, doh_query
 from ..normalize import host_excluded
 from .verdicts import Evidence
 
 #: Reader proxies return whole articles; this bounds one page's cost.
 READER_MAX_CHARS = 40_000
 
-DNS_RCODE_NXDOMAIN = 3
 DNS_RCODE_SERVFAIL = 2
-
-
-@dataclass(slots=True)
-class DohAnswer:
-    endpoint: str
-    rcode: int | None = None
-    addresses: tuple[str, ...] = ()
-    error: str = ""
-
-    @property
-    def resolved(self) -> bool:
-        return bool(self.addresses)
-
-    @property
-    def nxdomain(self) -> bool:
-        return self.rcode == DNS_RCODE_NXDOMAIN
-
-    @property
-    def usable(self) -> bool:
-        """Did this resolver actually answer? A timeout is not a 'no'."""
-        return not self.error and self.rcode is not None
-
-    def as_dict(self) -> dict:
-        return {"endpoint": self.endpoint, "rcode": self.rcode,
-                "addresses": list(self.addresses), "error": self.error}
 
 
 @dataclass(slots=True)
@@ -117,33 +92,6 @@ class ExternalReport:
             "evidence": [e.as_dict() for e in self.evidence],
             "errors": self.errors,
         }
-
-
-def _doh_url(endpoint: str, host: str) -> tuple[str, dict[str, str]]:
-    """Both Cloudflare and Google speak the same JSON dialect; they disagree
-    only on the path and on whether the JSON content type must be requested."""
-    sep = "&" if "?" in endpoint else "?"
-    return f"{endpoint}{sep}name={host}&type=A", {"accept": "application/dns-json"}
-
-
-async def doh_query(client: httpx.AsyncClient, host: str, endpoint: str,
-                    *, timeout: float = 8.0) -> DohAnswer:
-    url, headers = _doh_url(endpoint, host)
-    try:
-        r = await client.get(url, headers=headers, timeout=timeout)
-        if r.status_code != 200:
-            return DohAnswer(endpoint, error=f"HTTP {r.status_code}")
-        data = r.json()
-    except Exception as exc:  # noqa: BLE001 - a broken resolver is just no answer
-        return DohAnswer(endpoint, error=f"{type(exc).__name__}: {exc}"[:160])
-    rcode = data.get("Status")
-    addrs = tuple(
-        str(a.get("data", ""))
-        for a in (data.get("Answer") or [])
-        if a.get("type") == 1 and a.get("data")
-    )
-    return DohAnswer(endpoint, rcode=rcode if isinstance(rcode, int) else None,
-                     addresses=addrs)
 
 
 def _parse_wayback_ts(ts: str) -> int | None:
