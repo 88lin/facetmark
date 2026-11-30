@@ -23,7 +23,15 @@ def _clock_times(text: str) -> set[str]:
     return {"".join(value.lower().replace("：", ":").split()) for value in _CLOCK.findall(text)}
 
 
-def needs_fact_review(source: str, *claims: str) -> bool:
+def _added_weekday(source: str, claims: tuple[str, ...]) -> bool:
+    for day in _WEEKDAYS:
+        mentions = len(day.findall(source))
+        if any(len(day.findall(claim)) > mentions for claim in claims):
+            return True
+    return False
+
+
+def needs_fact_review(source: str, *claims: str, has_weekdays: bool = False) -> bool:
     if len(source) > SHORT_SOURCE_CHARS:
         return False
     text = "\n".join(claims)
@@ -33,19 +41,21 @@ def needs_fact_review(source: str, *claims: str) -> bool:
         clocks = _clock_times(source)
         if clocks and not _clock_times(text).issubset(clocks):
             return True
-    if any(day.search(source) for day in _WEEKDAYS):
+    if has_weekdays or any(day.search(source) for day in _WEEKDAYS):
         if _DAILY.search(text) and not _DAILY.search(source):
             return True
-        return any(day.search(text) and not day.search(source) for day in _WEEKDAYS)
+        return _added_weekday(source, claims)
     return False
 
 
-def checked_translation(source: str, title: str, response: dict) -> Enrichment:
+def checked_translation(source: str, title: str | None, response: dict) -> Enrichment:
     sentences = response.get("sentences") if isinstance(response, dict) else None
     if not isinstance(sentences, list):
         raise EnrichmentInvalid("translation review did not return source sentences")
     source = " ".join(source.split())
+    has_weekdays = any(day.search(source) for day in _WEEKDAYS)
     accepted = []
+    offset = 0
     for item in sentences:
         if not isinstance(item, dict):
             continue
@@ -54,9 +64,14 @@ def checked_translation(source: str, title: str, response: dict) -> Enrichment:
             continue
         quote = " ".join(quote.split())
         translation = translation.strip()
-        if (quote and quote in source and translation and not needs_fact_review(quote, translation)
+        position = source.find(quote, offset)
+        if (quote and position >= 0 and translation
+                and not needs_fact_review(quote, translation, has_weekdays=has_weekdays)
                 and not needs_fact_review(source, translation)):
             accepted.append(translation)
+            offset = position + len(quote)
     if not accepted:
         raise EnrichmentInvalid("translation review returned no usable source-backed sentences")
-    return coerce({"title": accepted[0] if needs_fact_review(source, title) else title, "summary": accepted})
+    if not isinstance(title, str) or not title.strip() or needs_fact_review(source, title):
+        title = accepted[0]
+    return coerce({"title": title, "summary": accepted})

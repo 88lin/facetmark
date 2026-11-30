@@ -399,6 +399,23 @@ def test_short_source_rejects_changed_clock_times_in_summary_and_translation(cli
     assert len(models[0].prompts) == 2
 
 
+def test_short_source_pairs_dates_with_the_action_that_has_the_date(client, monkeypatch):
+    source = "Collect your instrument on Monday and return it to the counter."
+    bid = save(client, "rental", body=source)
+    def answer(system, user):
+        return {"title": "乐器借用", "sentences": [
+            {"source": "Collect your instrument on Monday", "translation": "周一领取乐器。"},
+            {"source": "return it to the counter", "translation": "周一晚上归还到柜台。"},
+            {"source": "return it to the counter", "translation": "归还至柜台。"},
+        ], "intent_queries": ["怎样领取乐器"], "topics": ["乐器"]}
+    models = configure_chat(client, monkeypatch, payload=answer)
+    assert client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True}).is_success
+    assert wait_job(client)["items"]["failed"] == 0
+    record = client.get(f"/bookmark/{bid}").json()
+    assert record["summary"] == "周一领取乐器。 归还至柜台。"
+    assert record["topics"] == ["乐器"] and len(models[0].prompts) == 1
+
+
 @pytest.mark.skipif(os.environ.get("FACETMARK_RENDER_TEST") != "1", reason="requires isolated Chromium")
 def test_one_summary_batch_renders_public_pages_and_preserves_specific_failures(client, monkeypatch):
     paths = ("article", "app", "description", "challenge", "gone")
