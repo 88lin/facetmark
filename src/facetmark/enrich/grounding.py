@@ -1,7 +1,7 @@
 """Spot checkable details that small models sometimes add to short sources."""
 import re
 
-from .schema import Enrichment
+from .schema import Enrichment, EnrichmentInvalid, coerce
 
 SHORT_SOURCE_CHARS = 400
 _WEEKDAYS = tuple(
@@ -14,15 +14,34 @@ _PRICE_CLAIM = re.compile(_NO_CHARGE + r"|\b(?:for free|free (?:of charge|admiss
 _PRICE_SOURCE = re.compile(_NO_CHARGE + r"|\bfree\b|免收|不收费|without (?:charge|payment)", re.I)
 
 
-def review_hint(source: str, draft: Enrichment) -> str:
+def needs_fact_review(source: str, *claims: str) -> bool:
     if len(source) > SHORT_SOURCE_CHARS:
-        return ""
-    text = "\n".join([draft.ai_title, draft.summary, *draft.key_points])
-    checks = []
+        return False
+    text = "\n".join(claims)
     if _PRICE_CLAIM.search(text) and not _PRICE_SOURCE.search(source):
-        checks.append("Check the claim about the service being free. Remove it unless the source explicitly states the price.")
-    if any(day.search(source) for day in _WEEKDAYS) and any(
+        return True
+    return any(day.search(source) for day in _WEEKDAYS) and any(
         day.search(text) and not day.search(source) for day in _WEEKDAYS
-    ):
-        checks.append("Remove weekdays absent from the source. Keep the original durations and each action's own date.")
-    return " ".join(checks)
+    )
+
+
+def checked_translation(source: str, title: str, response: dict) -> Enrichment:
+    sentences = response.get("sentences") if isinstance(response, dict) else None
+    if not isinstance(sentences, list):
+        raise EnrichmentInvalid("translation review did not return source sentences")
+    source = " ".join(source.split())
+    accepted = []
+    for item in sentences:
+        if not isinstance(item, dict):
+            continue
+        quote, translation = item.get("source"), item.get("translation")
+        if not isinstance(quote, str) or not isinstance(translation, str):
+            continue
+        quote = " ".join(quote.split())
+        translation = translation.strip()
+        if (quote and quote in source and translation and not needs_fact_review(quote, translation)
+                and not needs_fact_review(source, translation)):
+            accepted.append(translation)
+    if not accepted:
+        raise EnrichmentInvalid("translation review returned no usable source-backed sentences")
+    return coerce({"title": accepted[0] if needs_fact_review(source, title) else title, "summary": accepted})

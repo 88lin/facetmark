@@ -298,11 +298,14 @@ def test_short_source_reviews_new_price_and_weekday_claims_once(client, monkeypa
     free = save(client, "entry", body="Admission at the gallery is free on Sundays.")
 
     def answer(system, user):
-        if "Proofread a translation" in system:
+        if "verbatim" in system:
             request = json.loads(user)
             assert request["language"] == "zh" and "box office" in request["source"]
-            assert "price" in request["check"] and "weekdays" in request["check"]
-            return {"title": "剧院售票", "summary": ["周一售票。", "在票房领取。"], "key_points": []}
+            assert "免费" not in user and "周六" not in user
+            return {"sentences": [
+                {"source": "The theater sells tickets on Mondays.", "translation": "周一售票。"},
+                {"source": "Collect them at the box office.", "translation": "在票房领取。"},
+            ]}
         if "theater sells" in user:
             return {"title": "剧院售票", "summary": "周一免费领票，周六截止。", "topics": ["戏剧"],
                     "intent_queries": ["剧院在哪领票"]}
@@ -315,6 +318,37 @@ def test_short_source_reviews_new_price_and_weekday_claims_once(client, monkeypa
     ready = {row["bookmark_id"]: row for row in client.get("/bookmarks?status=done").json()["items"]}
     assert ready[ticket]["summary"] == "周一售票。 在票房领取。"
     assert ready[free]["summary"] == "画廊周日免费入场。"
+
+
+def test_review_rejects_repeated_price_claim_and_unmatched_quote(client, monkeypatch):
+    source = "Volunteers meet every Thursday at 19:00. Visitors may bring a damaged umbrella without an appointment."
+    bid = save(client, "repair", body=source)
+    def answer(system, user):
+        if "verbatim" not in system:
+            return {"title": "免费修伞", "summary": "志愿者周四晚免费修伞。", "key_points": ["免费维修服务"]}
+        return {"sentences": [
+            {"source": "Volunteers meet every Thursday at 19:00.", "translation": "志愿者每周四19:00见面。"},
+            {"source": "Visitors may bring a damaged umbrella without an appointment.", "translation": "提供免费修伞服务。"},
+            {"source": "Visitors must book online.", "translation": "访客要提前在网上预约。"},
+        ]}
+    instances = configure_chat(client, monkeypatch, payload=answer)
+    assert client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True}).is_success
+    assert wait_job(client)["items"] == {"done": 1, "failed": 0, "total": 1}
+    record = client.get(f"/bookmark/{bid}").json()
+    assert record["ai_title"] == record["summary"] == "志愿者每周四19:00见面。"
+    assert not record["key_points"] and len(instances[0].prompts) == 2
+
+
+def test_review_without_supported_text_keeps_previous_summary(client, monkeypatch):
+    bid = save(client, "library", body="The library lends telescopes on Friday.", enriched=True)
+    configure_chat(client, monkeypatch, payload=lambda system, user: (
+        {"sentences": [{"source": "The library lends telescopes on Friday.", "translation": "周六归还。"}]}
+        if "verbatim" in system else {"title": "望远镜", "summary": "周六归还望远镜。"}))
+    assert client.post("/admin/jobs/start", json={"mode": "summarize", "bookmark_ids": [bid],
+                       "force": True, "confirmed": True}).is_success
+    assert wait_job(client)["items"]["failed"] == 1
+    record = client.get(f"/bookmark/{bid}").json()
+    assert record["summary"] == "oldsummary library" and record["summary_error"]
 
 
 @pytest.mark.skipif(os.environ.get("FACETMARK_RENDER_TEST") != "1", reason="requires isolated Chromium")
