@@ -120,6 +120,9 @@ def stage(args: argparse.Namespace) -> None:
     )
     require(self_test.get("version") == version, "Frozen backend version does not match release")
     require(self_test.get("ok") is True and self_test.get("frozen") is True, "Frozen backend self-test failed")
+    reader = read_json(args.evidence / "installed-reader.json")
+    require(reader.get("renderer") is True and reader.get("version") == version and reader.get("commit") == commit,
+            "Installed background reader did not render a page from the release commit")
     require(frozen.get("no_python_on_child_path") is True, "Frozen backend was not tested without Python")
     for name in ("real_http_socket", "synthetic_write_read", "independent_token", "rotation_revokes_old_token", "disable_revokes_access"):
         require(frozen.get("mcp", {}).get(name) is True, f"MCP check missing: {name}")
@@ -179,6 +182,7 @@ def stage(args: argparse.Namespace) -> None:
             "installed_tray_and_icon_commit": True, "tray_whole_frame_visible": True,
             "installed_fake_ip_setting_round_trip": True,
             "same_version_reinstall": True, "uninstall_kept_data": True,
+            "installed_offline_page_renderer": True,
             "backend_stopped_with_parent": True,
         },
         "windows_installer_signed": installed["signed"], "assets": assets,

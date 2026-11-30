@@ -45,10 +45,7 @@ _CHALLENGE_CONTROL = re.compile(r"""\bid\s*=\s*["'](?:challenge-form|cf-challeng
 
 #: Phrases that mean "this is not the page, this is a wall". A 200 response
 #: containing one of these is not a successful fetch.
-WALL_MARKERS: tuple[str, ...] = (
-    "enable javascript",
-    "请开启 javascript",
-    "javascript is required",
+ACCESS_GATES: tuple[str, ...] = (
     "verify you are human",
     "checking your browser",
     "just a moment",
@@ -64,6 +61,7 @@ WALL_MARKERS: tuple[str, ...] = (
     "登录后查看",
     "sign in to continue",
 )
+WALL_MARKERS = ("enable javascript", "请开启 javascript", "javascript is required", *ACCESS_GATES)
 
 
 @dataclass(slots=True)
@@ -122,6 +120,13 @@ def is_application_configuration(text: str) -> bool:
     start = text.lstrip("\ufeff \r\n\t")[:2000]
     return (start.startswith("{") and '"pageType"' in start and '"featureFlags"' in start
             and any(key in start for key in ('"sessionToken"', '"accessToken"', '"csrf"')))
+
+
+def has_access_gate(html: str, body: str) -> bool:
+    head = html[:20_000]
+    title = html_title(head).partition("|")[0].lower().strip(" .…!:\t")
+    return (title in ACCESS_GATES or bool(_CHALLENGE_CONTROL.search(head))
+            or (len(body) < MIN_USEFUL_CHARS and any(marker in body.lower() for marker in ACCESS_GATES)))
 
 
 def looks_like_wall(html: str, body: str) -> bool:

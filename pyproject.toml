@@ -31,6 +31,7 @@ dependencies = [
   # plain or unusual markup where trafilatura declines to guess -- measurably
   # so on the calibration set, which is why it is required and not an extra.
   "readability-lxml>=0.8",
+  "playwright>=1.49,<2",
   "fastapi>=0.115",
   "uvicorn[standard]>=0.30",
   "fastmcp>=2.12",

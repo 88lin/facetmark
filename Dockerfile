@@ -45,6 +45,8 @@ WORKDIR /app
 # and shell word-splitting would turn its comparator into a redirection.
 COPY pyproject.toml README.md ./
 RUN python -c "import subprocess, sys, tomllib; deps = tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']; subprocess.check_call([sys.executable, '-m', 'pip', 'install', '--no-cache-dir', *deps])"
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/facetmark-browsers
+RUN python -m playwright install --with-deps --only-shell chromium && rm -rf /var/lib/apt/lists/*
 
 COPY LICENSE ./
 COPY src ./src

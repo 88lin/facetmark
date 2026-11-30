@@ -18,6 +18,7 @@ from __future__ import annotations
 import sqlite3
 from collections import defaultdict, deque
 from collections.abc import Iterable, Sequence
+from contextlib import AsyncExitStack, aclosing
 from dataclasses import dataclass
 from uuid import uuid4
 
@@ -29,6 +30,7 @@ from ..normalize import body_hash
 from ..text import detect_lang, segment, sync_stored_fts
 from .client import DEFER_TO_BROWSER, BatchResult, FetchPolicy, FetchResult, Verdict, fetch_many
 from .extract import CONFIGURATION_ERROR, DESCRIPTION_EXTRACTOR, is_application_configuration
+from .render import PublicPageRenderer
 
 #: A leased queue item is reclaimed after this long. Long enough for a slow page
 #: plus the extension's own settle delay, short enough that a crashed tab does
@@ -412,9 +414,17 @@ async def crawl(
     client: httpx.AsyncClient | None = None,
     progress=None,
     on_stored=None,
+    renderer: PublicPageRenderer | None = None,
 ) -> CrawlReport:
-    """Run channel A over the pending set and persist everything it learns."""
-    if ids is None:
+    """Persist each page before moving on and share one lazy browser per operation."""
+    async with AsyncExitStack() as resources:
+        if renderer is None:
+            renderer = await resources.enter_async_context(aclosing(PublicPageRenderer()))
+        policy = policy or policy_from_settings(settings)
+        async def batch_result(targets):
+            return await _crawl_batch(conn, targets, policy, client, renderer, progress, on_stored)
+        if ids is not None:
+            return await batch_result(pending_targets(conn, limit=limit, refetch=refetch, ids=ids))
         report = CrawlReport(by_verdict={})
         after = 0
         while limit is None or report.attempted < limit:
@@ -423,19 +433,18 @@ async def crawl(
             if not batch:
                 break
             after = batch[-1][0]
-            result = await crawl(conn, ids=[row[0] for row in batch], refetch=refetch,
-                                 settings=settings, policy=policy, client=client,
-                                 progress=progress, on_stored=on_stored)
+            result = await batch_result(batch)
             for key in ("attempted", "stored", "changed", "queued"):
                 setattr(report, key, getattr(report, key) + getattr(result, key))
             for key, count in (result.by_verdict or {}).items():
                 report.by_verdict[key] = report.by_verdict.get(key, 0) + count
         return report
-    targets = pending_targets(conn, limit=limit, refetch=refetch, ids=ids)
+
+
+async def _crawl_batch(conn, targets, policy, client, renderer, progress, on_stored):
     if not targets:
         return CrawlReport(by_verdict={})
 
-    pol = policy or policy_from_settings(settings)
     rep = CrawlReport(attempted=len(targets), by_verdict={})
 
     # Rows are written as their pages land, not after the last one does. A real
@@ -476,7 +485,7 @@ async def crawl(
             progress(res)
 
     batch: BatchResult = await fetch_many(
-        [t[1] for t in targets], policy=pol, client=client, on_result=persist
+        [t[1] for t in targets], policy=policy, client=client, on_result=persist, renderer=renderer,
     )
     rep.by_verdict = batch.by_verdict()
     conn.commit()

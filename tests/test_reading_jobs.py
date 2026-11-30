@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import time
 
 import httpcore
@@ -92,8 +93,8 @@ def fake_fetch(monkeypatch, *, bodies=None, failures=()):
     return contacted
 
 
-def wait_job(client):
-    deadline = time.monotonic() + 5
+def wait_job(client, timeout=5):
+    deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         job = client.get("/admin/job").json()
         if job["state"] != "running":
@@ -235,9 +236,9 @@ def test_summary_requires_only_chat_test_and_consent(client, monkeypatch):
         return httpx.Response(200, headers={"content-type": "text/html"},
                               text=f"<html><body><article><p>{source}</p></article></body></html>")
 
-    async def fetch_fixture(urls, *, policy, on_result, client=None):
+    async def fetch_fixture(urls, *, client=None, **kwargs):
         async with httpx.AsyncClient(transport=httpx.MockTransport(website)) as transport:
-            return await fetch_many(urls, client=transport, policy=policy, on_result=on_result)
+            return await fetch_many(urls, client=transport, **kwargs)
 
     monkeypatch.setattr(fetchstore, "fetch_many", fetch_fixture)
     body = {"mode": "summarize", "bookmark_ids": [bid]}
@@ -268,9 +269,9 @@ def test_batch_summary_filters_configuration_and_uses_an_official_description(cl
         "/catalog": httpx.Response(200, html=f'<title>Catalog</title><meta name="description" content="{description}">'),
     }
 
-    async def fetch_fixture(urls, *, policy, on_result, client=None):
+    async def fetch_fixture(urls, *, client=None, **kwargs):
         async with httpx.AsyncClient(transport=httpx.MockTransport(lambda req: payloads[req.url.path])) as transport:
-            return await fetch_many(urls, client=transport, policy=policy, on_result=on_result)
+            return await fetch_many(urls, client=transport, **kwargs)
 
     monkeypatch.setattr(fetchstore, "fetch_many", fetch_fixture)
     instances = configure_chat(client, monkeypatch)
@@ -284,6 +285,65 @@ def test_batch_summary_filters_configuration_and_uses_an_official_description(cl
     assert good["source_description"] == description and good["body_text"] == ""
     bad = client.get(f"/bookmark/{invalid}?body=true").json()
     assert bad["indexed"]["error"] == CONFIGURATION_ERROR and not bad["body_text"] and not bad["summary"]
+
+
+@pytest.mark.skipif(os.environ.get("FACETMARK_RENDER_TEST") != "1", reason="requires isolated Chromium")
+def test_one_summary_batch_renders_public_pages_and_preserves_specific_failures(client, monkeypatch):
+    paths = ("article", "app", "description", "challenge", "gone")
+    ids = {path: save(client, path) for path in paths}
+    private = save(client, "excluded", url="https://private.test/excluded")
+    article = "A static article explains how to restore a library from its last backup."
+    dynamic = "The interactive course catalog lists lessons, instructors and workshops."
+    description = "The publisher lists library opening hours, events, and reading groups in this directory."
+    visits = []
+
+    def website(request):
+        assert request.url.host == "reading.test"
+        path = request.url.path
+        visits.append(path)
+        if path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /restricted")
+        if path == "/article":
+            return httpx.Response(200, html=f"<article><p>{article}</p></article>")
+        if path == "/app":
+            return httpx.Response(200, html='<title>Course catalog</title><main></main>'
+                                  '<noscript>Enable JavaScript</noscript><script src="/catalog.js"></script>')
+        if path == "/catalog.js":
+            return httpx.Response(200, headers={"content-type": "text/javascript"}, text=
+                "fetch('/restricted'); fetch('/catalog-data').then(r=>r.text()).then(t=>"
+                "setTimeout(()=>document.querySelector('main').textContent=t,300));")
+        if path == "/catalog-data":
+            return httpx.Response(200, text=dynamic)
+        if path == "/description":
+            return httpx.Response(200, html=f'<meta name="description" content="{description}">')
+        if path == "/challenge":
+            return httpx.Response(202, headers={"x-amzn-waf-action": "challenge"},
+                                  html='<script src="/verification.js"></script>')
+        assert path == "/gone"
+        return httpx.Response(404)
+
+    async def fetch_fixture(urls, *, client=None, **kwargs):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(website)) as transport:
+            return await fetch_many(urls, client=transport, **kwargs)
+
+    monkeypatch.setattr(fetchstore, "fetch_many", fetch_fixture)
+    instances = configure_chat(client, monkeypatch)
+    response = client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True,
+                           "request_id": "one-click-public-capture"})
+    assert response.status_code == 200, response.text
+    job = wait_job(client, timeout=45)
+    records = {name: client.get(f"/bookmark/{bid}?body=true").json() for name, bid in ids.items()}
+    assert job["items"] == {"done": 5, "total": 5, "failed": 2}, {k: v["indexed"] for k, v in records.items()}
+    prompts = instances[0].prompts
+    assert len(prompts) == 3 and all(any(text in p for p in prompts) for text in (article, dynamic, description))
+    assert dynamic in records["app"]["body_text"] and visits.count("/app") == 1
+    assert records["description"]["source_description"] == description and not records["description"]["body_text"]
+    assert records["challenge"]["indexed"]["error"] == "Website verification required"
+    assert records["gone"]["indexed"]["error"] == "HTTP 404"
+    assert not (set(visits) & {"/excluded", "/restricted", "/verification.js"})
+    assert not client.get(f"/bookmark/{private}").json()["summary"]
+    with db.open_db(client.app.state.fm.settings.db_path) as reopened:
+        assert reopened.execute("SELECT count(*) FROM enrichment").fetchone()[0] == 3
 
 
 def test_upgrade_clears_saved_bootstrap_data_and_keeps_bookmarks_and_summaries(client):

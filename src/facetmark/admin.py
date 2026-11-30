@@ -54,6 +54,7 @@ from .enrich.prompts import (
     summary_prompt_hash,
 )
 from .fetch import store as fetchstore
+from .fetch.render import PublicPageRenderer
 from .privacy import refresh_privacy
 from .providers import (
     MockProvider,
@@ -464,10 +465,12 @@ class JobRunner:
         try:
             conn = open_db(settings.db_path, same_thread=False)
             if job.mode == "fetch":
-                report = await self._fetch(conn, job, settings, progress)
+                async with contextlib.aclosing(PublicPageRenderer()) as renderer:
+                    report = await self._fetch(conn, job, settings, progress, renderer)
             elif job.mode == "summarize":
                 provider = get_chat_provider(settings)
-                report = await self._summarize(conn, job, settings, provider, progress)
+                async with contextlib.aclosing(PublicPageRenderer()) as renderer:
+                    report = await self._summarize(conn, job, settings, provider, progress, renderer)
             else:
                 provider = get_provider(settings)
                 report = await service.index_all(
@@ -521,7 +524,7 @@ class JobRunner:
                 with contextlib.suppress(Exception):
                     conn.close()
 
-    async def _fetch(self, conn, job: IndexJob, settings: Settings, progress):
+    async def _fetch(self, conn, job: IndexJob, settings: Settings, progress, renderer):
         from . import processing
 
         processing.snapshot(conn, job, planned_ids=self.planned_ids if job.snapshot_ready else None)
@@ -533,14 +536,14 @@ class JobRunner:
                 raise _Cancelled
             if job.pause_requested:
                 raise _Paused
-            value = await self._fetch_batch(conn, job, settings, batch)
+            value = await self._fetch_batch(conn, job, settings, batch, renderer)
             for key in totals:
                 totals[key] += value.get(key, 0)
         value = {**totals, "failed": job.items_failed}
         progress("fetch", value)
         return service.IndexReport(steps={"fetch": value})
 
-    async def _fetch_batch(self, conn, job, settings, batch):
+    async def _fetch_batch(self, conn, job, settings, batch, renderer):
         from . import processing
 
         # Reuse the production selector and fetcher, including privacy flags,
@@ -576,11 +579,11 @@ class JobRunner:
             processing.finished(conn, job, bid, error)
 
         result = await fetchstore.crawl(
-            conn, ids=selected, refetch=job.force, settings=settings, on_stored=finished,
+            conn, ids=selected, refetch=job.force, settings=settings, on_stored=finished, renderer=renderer,
         )
         return result.as_dict()
 
-    async def _summarize(self, conn, job: IndexJob, settings: Settings, provider, progress):
+    async def _summarize(self, conn, job: IndexJob, settings: Settings, provider, progress, renderer):
         from . import processing
 
         processing.snapshot(conn, job, planned_ids=self.planned_ids if job.snapshot_ready else None)
@@ -621,7 +624,7 @@ class JobRunner:
                 if bid not in eligible:
                     processing.finished(conn, job, bid)
             if eligible:
-                await fetchstore.crawl(conn, ids=list(eligible), settings=settings)
+                await fetchstore.crawl(conn, ids=list(eligible), settings=settings, renderer=renderer)
                 if job.cancel_requested:
                     raise _Cancelled
                 if job.pause_requested:
