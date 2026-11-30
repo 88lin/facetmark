@@ -219,6 +219,8 @@ export default function Reader({
   const noSource = summaryError.endsWith("No source text available to summarize");
   const summaryFeedback = noSource
     ? !record?.body_text && !fetchError ? t("取得正文后才能生成摘要。", "Source text is required to generate a summary.") : ""
+    : summaryError.includes("translation review ") ? t("模型返回的译句无法与保存的原文对应。", "The model’s translation could not be matched to the saved source.")
+    : summaryError.includes("reply must include a generated title and summary") ? t("聊天模型没有返回完整的标题和摘要。", "The chat model returned an incomplete title or summary.")
     : summaryError;
   const fakeIp = fetchError.startsWith("DNS lookup returned a Fake-IP");
   const verification = ["Website verification required", "Website sign-in or verification required"].includes(fetchError);
@@ -247,7 +249,8 @@ export default function Reader({
       {!verification && <p className="reader-fetch-reason">{fakeIp ? t(
         "本机 DNS 返回了代理分配的虚拟地址。请开启系统 HTTP 代理，再到「设置 → 正文抓取」启用系统代理并重试。",
         "Local DNS returned a synthetic address. Enable your system HTTP proxy and turn on system proxy fetching in Settings before retrying.",
-      ) : fetchReasons[fetchError] || fetchError}</p>}
+      ) : fetchError.includes("CERTIFICATE_VERIFY_FAILED") ? t("当前网络连接的 HTTPS 证书未通过验证。", "The HTTPS certificate for this connection could not be verified.")
+        : fetchReasons[fetchError] || fetchError}</p>}
       {!record?.body_text && canProcess && verification && <p>{t(
         "在浏览器打开原网页，看到正文后，在 Facetmark 扩展中点「保存当前页正文」。",
         "Open the original page in your browser. Once its content is visible, select Save page text in the Facetmark extension.",

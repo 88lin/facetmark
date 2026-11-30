@@ -300,12 +300,10 @@ def test_short_source_reviews_new_price_and_weekday_claims_once(client, monkeypa
     def answer(system, user):
         if "verbatim" in system:
             request = json.loads(user)
-            assert request["language"] == "zh" and "box office" in request["source"]
+            assert "Simplified Chinese" in system
+            assert request == {"1": "The theater sells tickets on Mondays.", "2": "Collect them at the box office."}
             assert "免费" not in user and "周六" not in user
-            return {"sentences": [
-                {"source": "The theater sells tickets on Mondays.", "translation": "周一售票。"},
-                {"source": "Collect them at the box office.", "translation": "在票房领取。"},
-            ]}
+            return {"1": "周一售票。", "2": "在票房领取。"}
         if "theater sells" in user:
             return {"title": "剧院售票", "summary": "周一免费领票，周六截止。", "topics": ["戏剧"],
                     "intent_queries": ["剧院在哪领票"]}
@@ -383,19 +381,16 @@ def test_review_without_supported_text_keeps_previous_summary(client, monkeypatc
     assert record["summary"] == "oldsummary library" and record["summary_error"]
 
 
-def test_short_source_rejects_changed_clock_times_in_summary_and_translation(client, monkeypatch):
-    bid = save(client, "workshop", body="The workshop opens at 19:00. Doors close at 21:30.")
+def test_review_restores_unambiguous_source_clock_and_omits_ambiguous_changes(client, monkeypatch):
+    bid = save(client, "workshop", body="The workshop opens at 19:00. Doors close at 21:30. Staff meet at 16:00 and 18:00.")
     def answer(system, user):
         if "verbatim" in system:
-            return {"sentences": [
-                {"source": "The workshop opens at 19:00.", "translation": "工作坊下午5点开放。"},
-                {"source": "Doors close at 21:30.", "translation": "21:30 关门。"},
-            ]}
+            return {"1": "工作坊下午5点开放。", "2": "21:30 关门。", "3": "员工在17:00或20:30碰面。"}
         return {"title": "工作坊营业时间", "summary": "工作坊下午 5 点开放，21:30 关门。"}
     models = configure_chat(client, monkeypatch, payload=answer)
     assert client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True}).is_success
     assert wait_job(client)["items"] == {"done": 1, "failed": 0, "total": 1}
-    assert client.get(f"/bookmark/{bid}").json()["summary"] == "21:30 关门。"
+    assert client.get(f"/bookmark/{bid}").json()["summary"] == "工作坊19:00开放。 21:30 关门。"
     assert len(models[0].prompts) == 2
 
 

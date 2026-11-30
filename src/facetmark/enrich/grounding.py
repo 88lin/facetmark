@@ -13,14 +13,23 @@ _NO_CHARGE = r"免[费費]|[无無][偿償]|不收[费費]|[无無][需須]付[�
 _PRICE_CLAIM = re.compile(_NO_CHARGE + r"|\b(?:for free|free (?:of charge|admission|access|entry|service|repairs?)|is free)\b", re.I)
 _PRICE_SOURCE = re.compile(_NO_CHARGE + r"|\bfree\b|免收|不收费|without (?:charge|payment)", re.I)
 _DAILY = re.compile(r"\b(?:daily|every day|each day|per day|times? a day|seven days a week)\b|每[天日]|天天", re.I)
+_HOUR = r"(?:\d{1,2}|[零〇一二两三四五六七八九十]+)"
 _CLOCK = re.compile(
-    r"(?<!\d)(?:\d{1,2}[:：][0-5]\d(?::[0-5]\d)?(?:\s*[ap]\.?m\.?)?"
-    r"|(?:\d{1,2}|[零〇一二两三四五六七八九十]+)\s*(?:点(?:钟)?|點(?:鐘)?|时|時)|\d{1,2}\s*[ap]\.?m\.?(?![a-z]))", re.I,
+    r"(?<!\d)(?:(?:凌晨|清晨|早上|上午|中午|下午|傍晚|晚上)\s*)?"
+    r"(?:\d{1,2}[:：][0-5]\d(?::[0-5]\d)?(?:\s*[ap]\.?m\.?)?"
+    rf"|{_HOUR}\s*(?:点钟?|點鐘?|时|時)(?:\s*(?:半|一刻|三刻|{_HOUR}\s*分))?"
+    r"|\d{1,2}\s*[ap]\.?m\.?(?![a-z]))", re.I,
 )
+_SENTENCE_BREAK = re.compile(r"(?<=[。！？；])|(?<=[.!?;])\s+|\n+")
 
 
 def _clock_times(text: str) -> set[str]:
     return {"".join(value.lower().replace("：", ":").split()) for value in _CLOCK.findall(text)}
+
+
+def numbered_source(source: str) -> dict[str, str]:
+    parts = (part.strip() for part in _SENTENCE_BREAK.split(source))
+    return {str(i): part for i, part in enumerate(filter(None, parts), 1)}
 
 
 def _added_weekday(source: str, claims: tuple[str, ...]) -> bool:
@@ -48,8 +57,11 @@ def needs_fact_review(source: str, *claims: str, has_weekdays: bool = False) -> 
     return False
 
 
-def checked_translation(source: str, title: str | None, response: dict) -> Enrichment:
+def checked_translation(source: str, title: str | None, response: dict,
+                        passages: dict[str, str] | None = None) -> Enrichment:
     sentences = response.get("sentences") if isinstance(response, dict) else None
+    if passages and isinstance(response, dict) and not isinstance(sentences, list):
+        sentences = [{"source": phrase, "translation": response.get(key)} for key, phrase in passages.items()]
     if not isinstance(sentences, list):
         raise EnrichmentInvalid("translation review did not return source sentences")
     source = " ".join(source.split())
@@ -65,6 +77,11 @@ def checked_translation(source: str, title: str | None, response: dict) -> Enric
         quote = " ".join(quote.split())
         translation = translation.strip()
         position = source.find(quote, offset)
+        # A single clock in this matched passage has only one source value.
+        if ":" in quote or "：" in quote:
+            times = _CLOCK.findall(quote)
+            if len(times) == 1 and len(_CLOCK.findall(translation)) == 1:
+                translation = _CLOCK.sub(times[0], translation, count=1)
         if (quote and position >= 0 and translation
                 and not needs_fact_review(quote, translation, has_weekdays=has_weekdays)
                 and not needs_fact_review(source, translation)):

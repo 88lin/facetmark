@@ -40,12 +40,14 @@ test("long original text stays folded and a body excerpt never appears as an AI 
   await page.route("**/bookmark/*?body=true", async route => {
     const response = await route.fetch(), record = await response.json();
     return route.fulfill({ response, json: { ...record, summary: "",
+      summary_error: "ProviderError: translation review returned no usable source-backed sentences",
       body_text: "Long original document. ".repeat(800), indexed: { ...record.indexed, summary_basis: "" },
     } });
   });
   await page.goto("/app");
   await page.locator(".bookmark-preview").first().click();
   await expect(page.locator(".reader-summary")).toHaveCount(0);
+  await expect(page.locator(".reader-summary-error")).toHaveText("摘要生成失败。 模型返回的译句无法与保存的原文对应。");
   const source = page.locator(".reader-source");
   await expect(source.locator(".body-text")).toBeHidden();
   await source.getByText("展开全文", { exact: true }).press("Enter");

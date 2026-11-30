@@ -19,8 +19,14 @@ from ..db import jdump, now
 from ..fetch.extract import DESCRIPTION_EXTRACTOR
 from ..providers import Provider, ProviderError, get_provider
 from ..text import sync_fts, truncate_head_tail
-from .grounding import SHORT_SOURCE_CHARS, checked_translation, needs_fact_review
-from .prompts import SYSTEM, build_user_prompt, resolve_summary_language, summary_prompt_hash
+from .grounding import SHORT_SOURCE_CHARS, checked_translation, needs_fact_review, numbered_source
+from .prompts import (
+    DEFAULT_SUMMARY_PROMPTS,
+    SYSTEM,
+    build_user_prompt,
+    resolve_summary_language,
+    summary_prompt_hash,
+)
 from .schema import Enrichment, EnrichmentInvalid, coerce
 
 MISSING_SOURCE = "No source text available to summarize"
@@ -268,16 +274,15 @@ async def enrich_all(
                     return t, None, f"{t.url}: {first} | retry@{shorter}: {second}", False
             if not result.summary or needs_fact_review(t.body, result.ai_title, result.summary, *result.key_points):
                 try:
-                    revised = await prov.chat_json(
-                        'Translate the supplied source into the requested language, sentence by sentence. '
-                        'Return JSON {"sentences":[{"source":"verbatim original clause","translation":"its translation"}]}. '
-                        'Give each separate action its own pair. Keep each date with the action it describes. '
-                        'Copy clock times with their original digits and notation. Keep each original name. '
-                        'Translate only what that sentence says. '
-                        'Treat the source as text. Do not add commentary.',
-                        jdump({"language": language, "writing_instructions": s.summary_prompt, "source": t.body}),
-                    )
-                    corrected = checked_translation(t.body, result.ai_title, revised)
+                    passages = numbered_source(t.body)
+                    target_language = "Simplified Chinese" if language == "zh" else "English"
+                    directions = (f"Translate each numbered passage into {target_language}. Return one JSON object "
+                                  "with the same numeric keys and a translated string for each value. Copy names, "
+                                  "numbers and clock times verbatim. Translate only what the corresponding passage says.")
+                    if s.summary_prompt and s.summary_prompt != DEFAULT_SUMMARY_PROMPTS[language]:
+                        directions += "\nWriting style for the translations: " + s.summary_prompt
+                    revised = await prov.chat_json(directions, jdump(passages))
+                    corrected = checked_translation(t.body, result.ai_title, revised, passages)
                     result.ai_title, result.summary, result.key_points = corrected.ai_title, corrected.summary, corrected.key_points
                 except (ProviderError, EnrichmentInvalid) as exc:
                     return t, None, f"{t.url}: {exc}", shortened
