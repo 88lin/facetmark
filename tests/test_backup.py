@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from facetmark import db, library, service
 from facetmark.api import create_app
+from facetmark.backup import prepare
 from facetmark.configfile import update_config
 from facetmark.fetch import store as fetchstore
 from facetmark.importers import import_bookmarks
@@ -18,6 +19,12 @@ PAGE = "https://portable.test/saved-page"
 BODY = "保存的正文。Portablebackup evidence survives a move to a new library."
 SUMMARY = "目标语言摘要 portablebackupsummary"
 INTENTS = ["如何恢复保存的收藏正文", "portable backup recovery"]
+
+
+def test_backup_accepts_source_text_within_the_page_fetch_limit():
+    text = "x" * 2_100_000
+    reading, _ = prepare([{"url": PAGE, "content": {"body_text": text}}], [])
+    assert reading[0].content.body_text == text
 
 
 @pytest.fixture
@@ -34,7 +41,7 @@ def seed_page(conn, settings, *, url=PAGE, body=BODY, summary=SUMMARY, basis=Non
     bid = service.save_bookmark(conn, url, title="原始收藏标题", folder="阅读",
         tags=["备份"], date_added=STAMP, settings=settings)["bookmark_id"]
     if body is not None:
-        saved = fetchstore.store_body(conn, bid, body=body, extractor="synthetic-extractor",
+        saved = fetchstore.store_body(conn, bid, body=body, title="Publisher's page", extractor="synthetic-extractor",
             channel="extension", http_status=200, final_url=url + "?canonical=1")
         source_hash = saved.body_hash
         conn.execute("UPDATE content SET fetched_at=? WHERE bookmark_id=?", (STAMP + 2, bid))
@@ -119,6 +126,7 @@ def test_full_round_trip_restores_reading_language_intents_and_remaps_chat_ids(l
     reading = service.export_reading_data(destination, [local_id])[local_id]
     original = payload["bookmarks"][0]
     assert reading["content"] == original["content"]
+    assert reading["content"]["source_title"] == "Publisher's page"
     for key in ("ai_title", "summary", "summary_language", "prompt_hash", "topics", "entities",
                 "key_points", "utility", "content_type", "basis", "model", "source_hash", "created_at"):
         assert reading["derived"][key] == original["derived"][key]
@@ -204,6 +212,30 @@ def test_title_only_summary_restores_against_current_title_hash(libraries, setti
     derived = service.export_reading_data(destination, [bookmark_id(destination)])[bookmark_id(destination)]["derived"]
     assert derived["basis"] == "title" and derived["summary_language"] == "zh"
     assert derived["intent_queries"] == INTENTS
+
+
+@pytest.mark.parametrize("original_body", [None, BODY])
+def test_retained_summary_survives_full_backup_after_a_body_change(libraries, settings, original_body):
+    source, destination = libraries
+    bid = seed_page(source, settings, body=original_body)
+    original_hash = source.execute("SELECT source_hash FROM enrichment").fetchone()[0]
+    updated = "The saved text has since been replaced with this updated source."
+    library.retire_derived(source, bid, keep_summary=True)
+    fetchstore.store_body(source, bid, body=updated)
+    payload = service.export_bookmarks(source, full=True)
+
+    stats = service.import_content(destination, json.dumps(payload), settings=settings)
+    assert stats["restored_bodies"] == 1 and stats["restored_summaries"] == 1
+    restored = service.bookmark_record(destination, bookmark_id(destination))
+    assert restored["summary"] == SUMMARY
+    assert restored["summary_stale"] is bool(original_body)
+    assert destination.execute("SELECT source_hash FROM enrichment").fetchone()[0] == original_hash
+    assert destination.execute("SELECT count(*) FROM intent_query").fetchone()[0] == 0
+
+    seed_page(destination, settings, url=PAGE + "/other", body=updated, summary=None)
+    other = payload["bookmarks"][0]
+    other["url"] += "/other"
+    assert service.import_content(destination, json.dumps(payload), settings=settings)["restored_summaries"] == 0
 
 
 @pytest.mark.parametrize("source_hash", ["different-page-fingerprint", ""])

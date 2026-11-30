@@ -77,6 +77,29 @@ async def _probe(url: str, **kw) -> LocalProbe:
 
 class TestLocalProbe:
     @respx.mock
+    @pytest.mark.parametrize("head_status,method", [(202, "HEAD"), (405, "GET(range)"), (200, "GET")])
+    async def test_a_verification_gate_never_becomes_alive_or_drifted(self, head_status, method):
+        url = "https://example.com/check"
+        gate = {"x-amzn-waf-action": "challenge"}
+        respx.head(url).mock(return_value=httpx.Response(head_status, headers=gate if head_status == 202 else {}))
+        respx.get(url).mock(return_value=httpx.Response(202, headers=gate))
+        plain = "A previously readable page with detailed information."
+        probe = await _probe(url, known_chars=len(plain), known_body=plain)
+        assert (probe.verdict, probe.http_status, probe.method) == (LocalVerdict.BLOCKED, 202, method)
+        assert probe.needs_external and probe.evidence[-1].signal == "verification_required"
+
+    @respx.mock
+    async def test_health_compares_plain_text_without_html_extraction(self):
+        url = "https://example.com/readme"
+        body = "Reading notes &lt;literal&gt;\n\nA plain Markdown document."
+        from facetmark.normalize import body_hash
+
+        respx.head(url).mock(return_value=httpx.Response(200))
+        respx.get(url).mock(return_value=httpx.Response(200, text=body, headers={"content-type": "text/markdown"}))
+        probe = await _probe(url, known_chars=len(body), known_body=body, known_hash=body_hash(body))
+        assert probe.similarity == 1.0
+
+    @respx.mock
     async def test_a_head_200_with_nothing_indexed_is_simply_alive(self):
         route = respx.head("https://example.com/a").mock(return_value=httpx.Response(200))
         p = await _probe("https://example.com/a")

@@ -237,6 +237,7 @@ def _write_v1(path) -> None:
     for name in ("ai_title", "language", "prompt_hash"):
         c.execute(f"ALTER TABLE enrichment DROP COLUMN {name}")
     c.execute("ALTER TABLE bookmark DROP COLUMN tags")
+    c.execute("ALTER TABLE content DROP COLUMN source_title")
     _add_bookmarks(c, 3)
     c.execute(
         "INSERT INTO fetch_queue(bookmark_id, reason, state, attempts, queued_at)"

@@ -40,7 +40,15 @@ jobs:
       - name: Isolated packaging environment
         run: |
           python -m venv .desktop-build/venv
-          .desktop-build/venv/Scripts/python -m pip install --disable-pip-version-check -e . pyinstaller pillow playwright
+          .desktop-build/venv/Scripts/python -m pip install --disable-pip-version-check -e ".[dev]" pyinstaller pillow
+      - name: Package the offline browser and verify a mixed summary batch
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: '0'
+          FACETMARK_RENDER_TEST: '1'
+        run: |
+          .desktop-build/venv/Scripts/python -m playwright install --only-shell chromium
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .desktop-build/venv/Scripts/python -m pytest -q tests/test_reading_jobs.py -k one_summary_batch_renders
       - name: Freeze Python backend
         run: .desktop-build/venv/Scripts/python -m PyInstaller --noconfirm desktop/facetmark.spec
       - name: Stage sidecar and icons

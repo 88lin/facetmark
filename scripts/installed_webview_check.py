@@ -10,6 +10,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from playwright.sync_api import Error, expect, sync_playwright
+from release_assets import check_installed_readers
+
+from facetmark import __version__
 
 if os.environ.get('GITHUB_ACTIONS') != 'true' or os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted':
     raise SystemExit('Installed WebView inspection is restricted to GitHub-hosted runners')
@@ -177,6 +180,7 @@ with sync_playwright() as playwright:
         'viewport': page.evaluate('({ width: innerWidth, height: innerHeight })'),
         'real_provider_used': False,
     }, indent=2), encoding='utf-8')
+    check_installed_readers(output, __version__, os.environ['GITHUB_SHA'])
 
     # Inspect actual running frames in the installed WebView, not just final
     # screenshots. These steps use only the synthetic library above and never
@@ -515,7 +519,7 @@ with sync_playwright() as playwright:
             'page_errors': link_errors, 'writes': interaction_writes, 'evidence': interaction_evidence,
         }, ensure_ascii=False, indent=2), encoding='utf-8')
     page.evaluate("location.hash = '#settings/models'")
-    compatibility = page.get_by_role('checkbox', name='兼容 FlClash Fake-IP', exact=True)
+    compatibility = page.get_by_role('checkbox', name='通过系统代理抓取网页', exact=True)
     save_processing = page.get_by_role('button', name='保存处理设置', exact=True)
     expect(compatibility).to_be_enabled(timeout=15000)
     expect(compatibility).not_to_be_checked()

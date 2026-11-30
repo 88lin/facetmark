@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -162,6 +163,9 @@ class TestTitleAndMeta:
     def test_description_is_found_regardless_of_attribute_order(self, html):
         assert meta_description(html) == "Hello there"
 
+    def test_description_keeps_apostrophes(self):
+        assert meta_description("""<meta content="Today's opening hours" name="description">""") == "Today's opening hours"
+
 
 class TestWallDetection:
     @pytest.mark.parametrize(
@@ -186,11 +190,16 @@ class TestWallDetection:
     def test_a_wall_marker_only_in_noscript_still_counts(self):
         # Extraction throws <noscript> away, so checking the body alone would
         # miss exactly the pages this is meant to catch.
-        html = "<html><body><noscript>Please enable JavaScript</noscript>" + \
-               f"<article><p>{PROSE}</p></article></body></html>"
-        ex = extract(html, url="https://example.com/n")
-        assert "enable javascript" not in ex.text.lower()
-        assert looks_like_wall(html, ex.text)
+        html = "<html><body><noscript>Please enable JavaScript</noscript><div id='root'></div></body></html>"
+        assert looks_like_wall(html, "")
+
+        article = html.replace("<div id='root'></div>", f"<article><p>{PROSE}</p></article>")
+        assert not looks_like_wall(article, PROSE)
+
+    def test_a_reference_can_discuss_captcha_and_access_denied(self):
+        body = "A troubleshooting guide for access denied responses and verification codes. " + PROSE
+        html = f"<title>Authorization guide</title><article><p>{body}</p></article>"
+        assert not looks_like_wall(html, body)
 
 
 # ---------------------------------------------------------------------------
@@ -287,13 +296,37 @@ class TestFetchOne:
         assert not r.should_defer_to_browser
 
     @respx.mock
-    async def test_a_bot_check_is_a_wall_and_defers(self):
+    async def test_a_bot_check_requires_verification_even_without_a_renderer(self):
         respx.get("https://example.com/cf").mock(
             return_value=httpx.Response(200, html="<html><body>Just a moment...</body></html>")
         )
         r = await _one("https://example.com/cf")
-        assert r.verdict is Verdict.WALL
-        assert r.should_defer_to_browser
+        assert r.verdict is Verdict.VERIFICATION_REQUIRED
+        assert not r.body and not r.should_defer_to_browser
+
+    @respx.mock
+    @pytest.mark.parametrize("rendered", [
+        "<main>Visitors can borrow a telescope for seven nights.</main>",
+        "", asyncio.TimeoutError(), "<title>Verify you are human</title>",
+    ], ids=["body", "empty", "timeout", "verification"])
+    async def test_scripted_page_uses_its_description_only_as_a_fallback(self, rendered):
+        description = "The library publishes information for visiting readers."
+        respx.get("https://example.com/catalog").mock(return_value=httpx.Response(200, html=
+            f'<title>Catalog</title><meta name="description" content="{description}">'
+            '<main></main><script src="/catalog.js"></script>'))
+        renderer = AsyncMock()
+        renderer.read.side_effect = [rendered]
+
+        result = await _one("https://example.com/catalog", renderer=renderer)
+        renderer.read.assert_awaited_once()
+        if isinstance(rendered, str) and "telescope" in rendered:
+            assert result.verdict is Verdict.OK and "seven nights" in result.body
+            assert result.extractor.startswith("rendered-")
+        elif isinstance(rendered, str) and "Verify" in rendered:
+            assert result.verdict is Verdict.VERIFICATION_REQUIRED and not result.body
+        else:
+            assert result.verdict is Verdict.OK and result.body == description
+            assert result.extractor == "page-description"
 
     @respx.mock
     async def test_403_defers_and_is_never_retried_into_submission(self):
@@ -408,6 +441,38 @@ class TestFetchOne:
 
 
 class TestFetchMany:
+    async def test_oversize_and_redirect_bodies_do_not_hold_up_a_batch(self):
+        class Body(httpx.AsyncByteStream):
+            def __init__(self):
+                self.reads = 0
+                self.closed = False
+
+            async def __aiter__(self):
+                for _ in range(4):
+                    self.reads += 1
+                    yield b"x" * 600
+
+            async def aclose(self):
+                self.closed = True
+
+        redirect, oversized = Body(), Body()
+
+        def response(request):
+            if request.url.path == "/redirect":
+                return httpx.Response(302, headers={"location": "/big"}, stream=redirect)
+            if request.url.path == "/big":
+                return httpx.Response(200, stream=oversized)
+            return httpx.Response(200, text="Ordinary text", headers={"content-type": "text/plain"})
+
+        urls = ["https://example.com/redirect", "https://example.com/next"]
+        async with httpx.AsyncClient(transport=httpx.MockTransport(response)) as client:
+            batch = await fetch_many(urls, client=client, policy=FetchPolicy(
+                max_bytes=1000, concurrency=1, respect_robots=False, per_host_min_interval_s=0))
+        assert [(item.verdict, item.body) for item in batch.results] == [
+            (Verdict.TOO_LARGE, ""), (Verdict.OK, "Ordinary text")]
+        assert redirect.closed and redirect.reads == 0
+        assert oversized.closed and oversized.reads == 2
+
     @respx.mock
     async def test_results_come_back_in_input_order(self):
         urls = [f"https://example.com/{i}" for i in range(12)]
@@ -1090,7 +1155,7 @@ class TestRealWorldFailureModes:
         assert counts["ok"] == 1
         assert counts["refused"] == 1
         assert counts["not_found"] == 1
-        assert counts["wall"] == 1
+        assert counts["verification_required"] == 1
         assert counts["dns_fail"] == len(targets) - 4
         assert rep.attempted == len(targets)
 
@@ -1100,5 +1165,5 @@ class TestRealWorldFailureModes:
             "AND COALESCE(char_count,0)=0"
         ).fetchone()["c"]
         assert blank == 0
-        # 403 and the wall are winnable in a real tab; 404 and DNS are not.
-        assert queue_stats(db)["pending"] == 2
+        # Only the generic 403 is retried. Reopening a confirmed verification page cannot complete it.
+        assert [item["bookmark_id"] for item in lease_browser_batch(db)] == [targets[1][0]]

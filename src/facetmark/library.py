@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from . import admin, service
+from . import admin, processing, service
 from .collection import CollectionScope, predicate
 from .config import Settings
 from .db import in_chunks, jload, next_bookmark_id
@@ -271,6 +271,7 @@ def retire_derived(conn: sqlite3.Connection, bookmark_id: int, *, discard_conten
 
 def store_provided_source(conn: sqlite3.Connection, bookmark_id: int, body: str, *,
                           url: str, extractor: str, channel: str) -> None:
+    from .fetch.extract import DESCRIPTION_EXTRACTOR, is_application_configuration
     from .fetch.store import clear_queue_item, store_body
 
     row, = _rows(conn, [bookmark_id])
@@ -278,8 +279,10 @@ def store_provided_source(conn: sqlite3.Connection, bookmark_id: int, body: str,
         raise HTTPException(409, "The bookmark URL changed. Reload the bookmark and try again")
     if row["privacy_skipped"] or not row["indexable"]:
         raise HTTPException(409, "This bookmark is excluded from content processing")
-    current = conn.execute("SELECT body_text FROM content WHERE bookmark_id=?", (bookmark_id,)).fetchone()
-    if current and current["body_text"]:
+    if is_application_configuration(body):
+        raise HTTPException(422, "Page returned application configuration")
+    current = conn.execute("SELECT body_text,extractor FROM content WHERE bookmark_id=?", (bookmark_id,)).fetchone()
+    if current and current["body_text"] and current["extractor"] != DESCRIPTION_EXTRACTOR:
         if current["body_text"] != body:
             raise HTTPException(409, "Source text has already been saved. Reload to read it")
         return
@@ -692,6 +695,7 @@ def register(app: FastAPI, auth: list) -> None:
                 writable(state)
                 store_provided_source(state.conn, bookmark_id, body.body, url=body.url,
                                       extractor="manual", channel="reader")
+                processing.source_received(state, bookmark_id)
         return {"bookmark_id": bookmark_id}
 
     @app.patch("/admin/library/bookmarks/{bookmark_id}/note", dependencies=deps)

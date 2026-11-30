@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import threading
 import time
 
 import httpcore
@@ -11,7 +13,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from facetmark import admin, service
+from facetmark import admin, db, service
 from facetmark.api import create_app
 from facetmark.config import Settings
 from facetmark.db import ensure_vec_tables, upsert_content_vector, upsert_intent_vector
@@ -20,6 +22,7 @@ from facetmark.enrich.prompts import resolve_summary_language, summary_prompt_ha
 from facetmark.fetch import safety
 from facetmark.fetch import store as fetchstore
 from facetmark.fetch.client import BatchResult, FetchResult, Verdict, fetch_many
+from facetmark.fetch.extract import CONFIGURATION_ERROR
 from facetmark.providers import Provider, ProviderError
 
 
@@ -91,11 +94,11 @@ def fake_fetch(monkeypatch, *, bodies=None, failures=()):
     return contacted
 
 
-def wait_job(client):
-    deadline = time.monotonic() + 5
+def wait_job(client, timeout=5, *, after_run=None):
+    deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         job = client.get("/admin/job").json()
-        if job["state"] != "running":
+        if job["state"] != "running" and job.get("run_id") != after_run:
             return job
         time.sleep(0.01)
     raise AssertionError(f"Reading job did not settle: {job}")
@@ -124,6 +127,8 @@ def configure_chat(client, monkeypatch, *, fail=False, payload=None):
             self.prompts.append(user)
             if fail and (fail is True or fail in user):
                 raise ProviderError("failure synthetic-secret")
+            if callable(payload):
+                return payload(system, user)
             if payload is not None:
                 return payload
             return {"title": "Generated reading title", "summary": "A fresh reading summary.", "topics": ["reading"],
@@ -234,9 +239,9 @@ def test_summary_requires_only_chat_test_and_consent(client, monkeypatch):
         return httpx.Response(200, headers={"content-type": "text/html"},
                               text=f"<html><body><article><p>{source}</p></article></body></html>")
 
-    async def fetch_fixture(urls, *, policy, on_result, client=None):
+    async def fetch_fixture(urls, *, client=None, **kwargs):
         async with httpx.AsyncClient(transport=httpx.MockTransport(website)) as transport:
-            return await fetch_many(urls, client=transport, policy=policy, on_result=on_result)
+            return await fetch_many(urls, client=transport, **kwargs)
 
     monkeypatch.setattr(fetchstore, "fetch_many", fetch_fixture)
     body = {"mode": "summarize", "bookmark_ids": [bid]}
@@ -257,7 +262,259 @@ def test_summary_requires_only_chat_test_and_consent(client, monkeypatch):
     assert state.conn.execute("SELECT basis FROM enrichment WHERE bookmark_id=?", (bid,)).fetchone()[0] == "body"
 
 
-def test_failed_fetch_does_not_generate_a_summary_and_resume_uses_new_text(client, monkeypatch):
+def test_batch_summary_filters_configuration_and_uses_an_official_description(client, monkeypatch):
+    description = "This catalog lets teams organize saved reports and find them by product or by date."
+    raw = '{"pageType":"Landing","accessToken":null,"featureFlags":[{"name":"hiddenFlag"}]}'
+    invalid = save(client, "config")
+    usable = save(client, "catalog")
+    payloads = {
+        "/config": httpx.Response(200, text=raw, headers={"content-type": "text/plain"}),
+        "/catalog": httpx.Response(200, html=f'<title>Catalog</title><meta name="description" content="{description}">'),
+    }
+
+    async def fetch_fixture(urls, *, client=None, **kwargs):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda req: payloads[req.url.path])) as transport:
+            return await fetch_many(urls, client=transport, **kwargs)
+
+    monkeypatch.setattr(fetchstore, "fetch_many", fetch_fixture)
+    instances = configure_chat(client, monkeypatch, payload={
+        "title": "Catalog", "summary": description, "key_points": ["Organize reports", "Find reports", "Extra point"],
+    })
+    response = client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True})
+    assert response.status_code == 200, response.text
+    assert wait_job(client)["state"] == "partial"
+    assert len(instances[0].prompts) == 1 and description in instances[0].prompts[0]
+    assert "publisher's page description" in instances[0].prompts[0] and raw not in instances[0].prompts[0]
+    good = client.get(f"/bookmark/{usable}?body=true").json()
+    assert good["summary"] and good["indexed"]["summary_basis"] == "description"
+    assert good["key_points"] == ["Organize reports", "Find reports"]
+    assert good["source_description"] == description and good["body_text"] == ""
+    bad = client.get(f"/bookmark/{invalid}?body=true").json()
+    assert bad["indexed"]["error"] == CONFIGURATION_ERROR and not bad["body_text"] and not bad["summary"]
+
+
+def test_short_source_reviews_new_price_and_weekday_claims_once(client, monkeypatch):
+    ticket = save(client, "tickets", body="The theater sells tickets on Mondays. Collect them at the box office.")
+    free = save(client, "entry", body="Admission at the gallery is free on Sundays.")
+
+    def answer(system, user):
+        if "verbatim" in system:
+            request = json.loads(user)
+            assert "Simplified Chinese" in system
+            assert request == {"1": "The theater sells tickets on Mondays.", "2": "Collect them at the box office."}
+            assert "免费" not in user and "周六" not in user
+            return {"1": "周一售票。", "2": "在票房领取。"}
+        if "theater sells" in user:
+            return {"title": "剧院售票", "summary": "周一免费领票，周六截止。", "topics": ["戏剧"],
+                    "intent_queries": ["剧院在哪领票"]}
+        return {"title": "画廊开放", "summary": "画廊周日免费入场。"}
+
+    instances = configure_chat(client, monkeypatch, payload=answer)
+    assert client.post("/admin/jobs/start", json={"mode": "summarize", "summary_language": "zh", "confirmed": True}).is_success
+    assert wait_job(client)["items"] == {"done": 2, "failed": 0, "total": 2}
+    assert len(instances[0].prompts) == 3
+    ready = {row["bookmark_id"]: row for row in client.get("/bookmarks?status=done").json()["items"]}
+    assert ready[ticket]["summary"] == "周一售票。 在票房领取。"
+    assert ready[free]["summary"] == "画廊周日免费入场。"
+
+
+def test_publisher_title_reaches_model_separately_from_saved_name_and_body(client, monkeypatch):
+    bid = save(client, "My shortcut")
+    body = "Focused. A self-hosted bookmark manager with a REST API and multi-user sharing."
+    conn = client.app.state.fm.conn
+    fetchstore.store_body(conn, bid, body=body, title="CedarShelf", extractor="trafilatura")
+    conn.commit()
+    models = configure_chat(client, monkeypatch)
+    assert client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True}).is_success
+    assert wait_job(client)["items"]["failed"] == 0
+    metadata, source = models[0].prompts[0].split("<<<PAGE>>>\n", 1)
+    assert "CedarShelf" in metadata and "My shortcut" in metadata and source == body
+    record = client.get(f"/bookmark/{bid}?body=true").json()
+    assert record["title"] == "My shortcut" and record["body_text"] == body
+
+
+def test_review_rejects_repeated_price_claim_and_unmatched_quote(client, monkeypatch):
+    source = "Volunteers meet every Thursday at 19:00. Visitors may bring a damaged umbrella without an appointment."
+    bid = save(client, "repair", body=source)
+    def answer(system, user):
+        if "verbatim" not in system:
+            return {"title": "免费修伞", "summary": "志愿者周四晚免费修伞。", "key_points": ["免费维修服务"]}
+        return {"sentences": [
+            {"source": "Volunteers meet every Thursday at 19:00.", "translation": "志愿者每周四19:00见面。"},
+            {"source": "Visitors may bring a damaged umbrella without an appointment.", "translation": "提供免费修伞服务。"},
+            {"source": "Visitors must book online.", "translation": "访客要提前在网上预约。"},
+        ]}
+    instances = configure_chat(client, monkeypatch, payload=answer)
+    assert client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True}).is_success
+    assert wait_job(client)["items"] == {"done": 1, "failed": 0, "total": 1}
+    record = client.get(f"/bookmark/{bid}").json()
+    assert record["ai_title"] == record["summary"] == "志愿者每周四19:00见面。"
+    assert not record["key_points"] and len(instances[0].prompts) == 2
+
+
+def test_review_preserves_daily_schedules_only_when_the_timed_source_supports_them(client, monkeypatch):
+    weekly = save(client, "clinic", body="The clinic opens on Wednesdays.")
+    daily = save(client, "desk", body="The desk opens every day. On Saturday it opens at noon.")
+    def answer(system, user):
+        if "verbatim" in system:
+            return {"sentences": [{"source": "The clinic opens on Wednesdays.", "translation": "诊所周三开放。"}]}
+        if "clinic opens" in user:
+            return {"title": "诊所开放", "summary": "诊所每天开放四次，周三也开放。"}
+        return {"title": "服务台", "summary": "服务台每天开放，周六中午开门。"}
+    models = configure_chat(client, monkeypatch, payload=answer)
+    assert client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True}).is_success
+    assert wait_job(client)["items"] == {"done": 2, "failed": 0, "total": 2}
+    assert client.get(f"/bookmark/{weekly}").json()["summary"] == "诊所周三开放。"
+    assert client.get(f"/bookmark/{daily}").json()["summary"] == "服务台每天开放，周六中午开门。"
+    assert len(models[0].prompts) == 3
+
+
+def test_review_without_supported_text_keeps_previous_summary(client, monkeypatch):
+    bid = save(client, "library", body="The library lends telescopes on Friday.", enriched=True)
+    configure_chat(client, monkeypatch, payload=lambda system, user: (
+        {"sentences": [{"source": "The library lends telescopes on Friday.", "translation": "周六归还。"}]}
+        if "verbatim" in system else {"title": "望远镜", "summary": "周六归还望远镜。"}))
+    assert client.post("/admin/jobs/start", json={"mode": "summarize", "bookmark_ids": [bid],
+                       "force": True, "confirmed": True}).is_success
+    assert wait_job(client)["items"]["failed"] == 1
+    record = client.get(f"/bookmark/{bid}").json()
+    assert record["summary"] == "oldsummary library" and record["summary_error"]
+
+
+def test_review_restores_unambiguous_source_clock_and_omits_ambiguous_changes(client, monkeypatch):
+    bid = save(client, "workshop", body="The workshop opens at 19:00. Doors close at 21:30. Staff meet at 16:00 and 18:00.")
+    def answer(system, user):
+        if "verbatim" in system:
+            return {"1": "工作坊下午5点开放。", "2": "21:30 关门。", "3": "员工在17:00或20:30碰面。"}
+        return {"title": "工作坊营业时间", "summary": "工作坊下午 5 点开放，21:30 关门。"}
+    models = configure_chat(client, monkeypatch, payload=answer)
+    assert client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True}).is_success
+    assert wait_job(client)["items"] == {"done": 1, "failed": 0, "total": 1}
+    assert client.get(f"/bookmark/{bid}").json()["summary"] == "工作坊19:00开放。 21:30 关门。"
+    assert len(models[0].prompts) == 2
+
+
+@pytest.mark.parametrize("legacy_summary", [True, False])
+def test_short_source_pairs_dates_with_the_action_that_has_the_date(client, monkeypatch, legacy_summary):
+    source = "Collect your instrument on Monday and return it to the counter."
+    bid = save(client, "rental", body=source)
+    def answer(system, user):
+        if legacy_summary and "verbatim" not in system:
+            return {"title": "乐器借用", "summary": "周一领取乐器，周一晚上归还到柜台。", "topics": ["乐器"]}
+        return {"title": "乐器借用", "sentences": [
+            {"source": "Collect your instrument on Monday", "translation": "周一领取乐器。"},
+            {"source": "return it to the counter", "translation": "周一晚上归还到柜台。"},
+            {"source": "return it to the counter", "translation": "归还至柜台。"},
+        ], "intent_queries": ["怎样领取乐器"], "topics": ["乐器"]}
+    models = configure_chat(client, monkeypatch, payload=answer)
+    assert client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True}).is_success
+    assert wait_job(client)["items"]["failed"] == 0
+    record = client.get(f"/bookmark/{bid}").json()
+    assert record["summary"] == "周一领取乐器。 归还至柜台。"
+    assert record["topics"] == ["乐器"] and len(models[0].prompts) == (2 if legacy_summary else 1)
+
+
+def test_short_reply_with_title_and_points_but_no_summary_uses_source_translation(client, monkeypatch):
+    source = "Readers collect the telescope on Friday and return it to the science desk."
+    bid = save(client, "books", body=source)
+    def answer(system, user):
+        if "verbatim" in system:
+            return {"sentences": [
+                {"source": "Readers collect the telescope on Friday", "translation": "读者周五领取望远镜。"},
+                {"source": "return it to the science desk", "translation": "归还至科学服务台。"},
+            ]}
+        return {"title": "图书馆望远镜", "key_points": ["周五领取，周六归还。"],
+                "topics": ["望远镜"], "intent_queries": ["在哪里借望远镜"]}
+    models = configure_chat(client, monkeypatch, payload=answer)
+    assert client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True}).is_success
+    assert wait_job(client)["items"]["failed"] == 0
+    record = client.get(f"/bookmark/{bid}").json()
+    assert record["summary"] == "读者周五领取望远镜。 归还至科学服务台。"
+    assert record["topics"] == ["望远镜"] and not record["key_points"]
+    assert len(models[0].prompts) == 2
+
+
+@pytest.mark.skipif(os.environ.get("FACETMARK_RENDER_TEST") != "1", reason="requires isolated Chromium")
+def test_one_summary_batch_renders_public_pages_and_preserves_specific_failures(client, monkeypatch):
+    paths = ("article", "app", "description", "challenge", "gone")
+    ids = {path: save(client, path) for path in paths}
+    private = save(client, "excluded", url="https://private.test/excluded")
+    article = "A static article explains how to restore a library from its last backup."
+    dynamic = "The interactive course catalog lists lessons, instructors and workshops."
+    description = "The publisher lists library opening hours, events, and reading groups in this directory."
+    visits = []
+
+    def website(request):
+        assert request.url.host == "reading.test"
+        path = request.url.path
+        visits.append(path)
+        if path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /restricted")
+        if path == "/article":
+            return httpx.Response(200, html=f"<article><p>{article}</p></article>")
+        if path == "/app":
+            return httpx.Response(200, html='<title>Course catalog</title><meta name="description" '
+                                  'content="The course catalog introduction for visiting students."><main></main>'
+                                  '<noscript>Enable JavaScript</noscript><script src="/catalog.js"></script>')
+        if path == "/catalog.js":
+            return httpx.Response(200, headers={"content-type": "text/javascript"}, text=
+                "fetch('/restricted'); fetch('/catalog-data').then(r=>r.text()).then(t=>"
+                "setTimeout(()=>document.querySelector('main').textContent=t,300));")
+        if path == "/catalog-data":
+            return httpx.Response(200, text=dynamic)
+        if path == "/description":
+            return httpx.Response(200, html=f'<meta name="description" content="{description}">')
+        if path == "/challenge":
+            return httpx.Response(202, headers={"x-amzn-waf-action": "challenge"},
+                                  html='<script src="/verification.js"></script>')
+        assert path == "/gone"
+        return httpx.Response(404)
+
+    async def fetch_fixture(urls, *, client=None, **kwargs):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(website)) as transport:
+            return await fetch_many(urls, client=transport, **kwargs)
+
+    monkeypatch.setattr(fetchstore, "fetch_many", fetch_fixture)
+    instances = configure_chat(client, monkeypatch)
+    response = client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True,
+                           "request_id": "one-click-public-capture"})
+    assert response.status_code == 200, response.text
+    job = wait_job(client, timeout=45)
+    records = {name: client.get(f"/bookmark/{bid}?body=true").json() for name, bid in ids.items()}
+    assert job["items"] == {"done": 5, "total": 5, "failed": 2}, {k: v["indexed"] for k, v in records.items()}
+    prompts = instances[0].prompts
+    assert len(prompts) == 3 and all(any(text in p for p in prompts) for text in (article, dynamic, description))
+    assert dynamic in records["app"]["body_text"] and visits.count("/app") == 1
+    assert records["description"]["source_description"] == description and not records["description"]["body_text"]
+    assert records["challenge"]["indexed"]["error"] == "Website verification required"
+    assert records["gone"]["indexed"]["error"] == "HTTP 404"
+    assert not (set(visits) & {"/excluded", "/restricted", "/verification.js"})
+    assert not client.get(f"/bookmark/{private}").json()["summary"]
+    with db.open_db(client.app.state.fm.settings.db_path) as reopened:
+        assert reopened.execute("SELECT count(*) FROM enrichment").fetchone()[0] == 3
+
+
+def test_upgrade_clears_saved_bootstrap_data_and_keeps_bookmarks_and_summaries(client):
+    bid = save(client, "previous", body="Previously accepted source", enriched=True)
+    conn = client.app.state.fm.conn
+    raw = '{"pageType":"Landing","csrf":null,"featureFlags":[{"name":"hiddenFlag"}]}'
+    conn.execute("UPDATE content SET body_text=?,body_seg=? WHERE bookmark_id=?", (raw, raw, bid))
+    service.sync_fts_tag_refresh(conn, bid)
+    assert client.get("/quick?q=hiddenFlag").json()["hits"]
+    conn.execute("ALTER TABLE content DROP COLUMN source_title")
+    db.set_meta(conn, "schema_version", "17")
+    conn.commit()
+    applied, _ = db.apply_pending(conn, backup=False)
+    assert [migration.version for migration in applied] == list(range(18, db.SCHEMA_VERSION + 1))
+    assert conn.execute("SELECT source_title FROM content WHERE bookmark_id=?", (bid,)).fetchone()[0] == ""
+    record = client.get(f"/bookmark/{bid}?body=true").json()
+    assert record["indexed"]["error"] == CONFIGURATION_ERROR and not record["body_text"]
+    assert record["summary"] == "oldsummary previous" and record["summary_stale"]
+    assert not client.get("/quick?q=hiddenFlag").json()["hits"]
+    assert client.post("/admin/jobs/preview", json={"mode": "summarize"}).json()["total"] == 1
+
+
+def test_failed_fetch_keeps_old_summary_and_continues_automatically_when_source_arrives(client, monkeypatch):
     url = "https://reading.test/blocked"
     bid = save(client, "blocked", enriched=True)
     cached = save(client, "cached", body="Already saved source text.")
@@ -275,7 +532,7 @@ def test_failed_fetch_does_not_generate_a_summary_and_resume_uses_new_text(clien
     contacted = fake_fetch(monkeypatch, failures=(url,))
     instances = configure_chat(client, monkeypatch)
     preview = client.post("/admin/jobs/preview", json={"mode": "summarize"}).json()
-    assert preview["total"] == 1
+    assert preview["total"] == 2
     response = client.post("/admin/jobs/start", json={
         "mode": "summarize", "bookmark_ids": [bid, cached], "confirmed": True,
     })
@@ -297,16 +554,102 @@ def test_failed_fetch_does_not_generate_a_summary_and_resume_uses_new_text(clien
     assert client.post(source, json={**pasting, "url": "https://reading.test/elsewhere"}).status_code == 409
     assert client.post(source, json={**pasting, "body": "  "}).status_code == 422
     assert client.post(source, json=pasting).status_code == 200
+    resumed = wait_job(client, after_run=first["run_id"])
+    assert resumed["id"] == first["id"] and resumed["state"] == "done"
     assert client.post(source, json=pasting).status_code == 200
     assert client.post(source, json={**pasting, "body": "Do not replace saved text."}).status_code == 409
     record = client.get(f"/bookmark/{bid}?body=true").json()
-    assert record["body_text"] == pasting["body"] and record["summary"] == saved["summary"]
+    assert record["body_text"] == pasting["body"] and record["summary"] == "A fresh reading summary."
     assert not record["indexed"]["error"] and not record["indexed"]["browser_pending"]
-    assert client.post("/admin/jobs/resume", json={"resume_id": first["id"], "confirmed": True}).status_code == 200
-    assert wait_job(client)["state"] == "done"
     assert contacted == [url]
     assert len(instances[1].prompts) == 1 and "Source text recovered before resume." in instances[1].prompts[0]
     assert client.get(f"/bookmark/{bid}").json()["indexed"]["summary_basis"] == "body"
+
+
+def test_queue_delivery_only_continues_the_accepted_bookmark_once(client, monkeypatch):
+    bids = [save(client, name) for name in ("recoverable", "still-missing")]
+    urls = ["https://reading.test/recoverable", "https://reading.test/still-missing"]
+    contacted = fake_fetch(monkeypatch, failures=urls)
+    instances = configure_chat(client, monkeypatch)
+    assert client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True}).status_code == 200
+    first = wait_job(client)
+    assert first["items"]["failed"] == 2 and not instances[0].prompts
+    item = next(x for x in client.get("/queue/next?n=2").json()["items"] if x["bookmark_id"] == bids[0])
+    body = {"bookmark_id": bids[0], "lease_id": item["lease_id"], "source_url": urls[0],
+            "body": "A newly rendered course syllabus lists its weekly assignments.", "request_id": "source-in-queue"}
+    assert client.post("/queue/complete", json=body).json()["stored"]
+    assert client.post("/queue/complete", json=body).json()["stored"]
+    resumed = wait_job(client, after_run=first["run_id"])
+    assert resumed["id"] == first["id"] and resumed["items"] == {"total": 2, "done": 2, "failed": 1}
+    assert sorted(contacted) == sorted(urls) and len(instances) == 2
+    assert len(instances[1].prompts) == 1 and body["body"] in instances[1].prompts[0]
+    assert not client.get(f"/bookmark/{bids[1]}").json()["summary"]
+
+
+def test_ready_source_survives_restart_and_only_uses_the_accepted_connection(tmp_path, monkeypatch):
+    settings = Settings(data_dir=tmp_path, use_mock_provider=True)
+    url = "https://reading.test/restart-capture"
+    contacted = fake_fetch(monkeypatch, failures=[url])
+    peer = ("127.0.0.1", 40001)
+    recovered = "The source saved before restarting contains the final course syllabus."
+    with TestClient(create_app(settings), client=peer) as client:
+        state = client.app.state.fm
+        client.headers["Authorization"] = f"Bearer {state.token}"
+        bid = save(client, "restart-capture")
+        cached = save(client, "cached-success", body="This source was summarized in the first run.")
+        assert client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True}).status_code == 200
+        first = wait_job(client)
+        assert first["items"]["failed"] == 1
+        old_summary = client.get(f"/bookmark/{cached}").json()["summary"]
+        state.health_running = True  # The accepted delivery must wait for the active check.
+        assert client.post(f"/admin/library/bookmarks/{bid}/source", json={"url": url, "body": recovered}).is_success
+    from facetmark.processing import ready_summaries
+    conn = db.open_db(settings.db_path)
+    try:
+        assert ready_summaries(conn, "different-connection") is None
+        assert ready_summaries(conn, admin.probe_fingerprint(settings, "chat")) == (first["id"], [bid])
+    finally:
+        conn.close()
+    with TestClient(create_app(settings), client=peer) as client:
+        client.headers["Authorization"] = f"Bearer {client.app.state.fm.token}"
+        resumed = wait_job(client, after_run=first["run_id"])
+        assert resumed["id"] == first["id"] and resumed["state"] == "done"
+        assert recovered in client.get(f"/bookmark/{bid}").json()["summary"]
+        assert client.get(f"/bookmark/{cached}").json()["summary"] == old_summary and contacted == [url]
+
+
+def test_extension_can_deliver_an_already_deferred_page_during_a_summary_batch(client, monkeypatch):
+    state = client.app.state.fm
+    state.settings.enrich_concurrency = 1
+    waiting, release = threading.Event(), threading.Event()
+    bid = save(client, "first")
+    save(client, "second")
+    first_url = "https://reading.test/first"
+    contacted = fake_fetch(monkeypatch, failures=[first_url])
+    original = fetchstore.fetch_many
+
+    async def hold_second(urls, **kwargs):
+        if any(url.endswith("/second") for url in urls):
+            waiting.set()
+            while not release.is_set():
+                await asyncio.sleep(.01)
+        return await original(urls, **kwargs)
+
+    monkeypatch.setattr(fetchstore, "fetch_many", hold_second)
+    instances = configure_chat(client, monkeypatch)
+    assert client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True}).is_success
+    try:
+        assert waiting.wait(5)
+        run_id = client.get("/admin/job").json()["run_id"]
+        item, = client.get("/queue/next").json()["items"]
+        assert item["bookmark_id"] == bid
+        response = client.post("/queue/complete", json={"bookmark_id": bid, "source_url": first_url,
+                               "lease_id": item["lease_id"], "body": "Recovered page content."})
+        assert response.is_success and response.json()["stored"]
+    finally:
+        release.set()
+    assert wait_job(client, after_run=run_id)["state"] == "done"
+    assert contacted.count(first_url) == 1 and sum(len(instance.prompts) for instance in instances) == 2
 
 
 def test_manually_provided_source_respects_privacy_exclusions(client):
@@ -349,6 +692,7 @@ def test_source_from_the_open_browser_can_replace_an_empty_fetch_in_a_reading_ta
 
 
 def test_summary_job_uses_the_saved_opt_in_for_fake_ip(client, monkeypatch):
+    monkeypatch.setattr(safety, "system_proxy_endpoint", lambda: None)
     async def resolve(_host, _port):
         return ["198.18.0.42"]
 
@@ -770,10 +1114,11 @@ def test_preview_rejects_changed_library_without_reprocessing_valid_summary(clie
     save(client, "before", body="Existing text.", enriched=True)
     configure_chat(client, monkeypatch)
     assert client.post("/admin/jobs/preview", json={"mode": "summarize"}).json()["total"] == 0
-    save(client, "legacy", enriched=True)
+    legacy = save(client, "legacy", enriched=True)
+    fetchstore.record_failure(client.app.state.fm.conn, legacy, verdict=Verdict.DNS_FAIL)
     save(client, "new bookmark without a summary")
     preview = client.post("/admin/jobs/preview", json={"mode": "summarize"}).json()
-    assert preview["total"] == 1
+    assert preview["total"] == 2
     save(client, "added after preview")
     response = client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True,
         "preview_revision": preview["revision"]})

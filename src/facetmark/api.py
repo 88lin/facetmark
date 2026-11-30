@@ -13,12 +13,9 @@ Network Access story any web page the user visits, can send requests to
 127.0.0.1. Origin checks do not help because a non-browser client sets whatever
 origin it likes.
 
-**Channel B.** ``/queue/next`` and ``/queue/complete`` are the extension's half
-of the two-channel fetcher. Channel A (httpx, this process) handles the ~98% of
-pages that answer a plain GET. Everything it cannot honestly get past -- bot
-walls, login-gated pages, client-rendered shells -- is queued here and read out
-of a real tab with the user's own session. The server never opens tabs and the
-extension never fetches anything the server did not ask for.
+**Page capture.** The service reads public pages over HTTP and can render
+JavaScript in an isolated browser. The paired extension can additionally
+deliver visible text through ``/queue/complete`` or ``/bookmark/source``.
 """
 
 from __future__ import annotations
@@ -38,7 +35,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
-from . import __version__, admin, client_operations, service
+from . import __version__, admin, client_operations, processing, service
 from . import health as healthmod
 from .bridges import karakeep as kkbridge
 from .collection import CollectionFilters
@@ -90,6 +87,7 @@ class AppState:
         self.conn.commit()
         self.pending_settings: dict[str, Any] = {}
         self.lock = asyncio.Lock()
+        self.source_available = asyncio.Event()
         #: At most one index run, on its own connection. See `facetmark.admin`.
         self.jobs = admin.JobRunner(self.settings.data_dir)
         from .crawl_jobs import CrawlRunner
@@ -260,7 +258,7 @@ class SearchRequest(BaseModel):
 
 class CompleteRequest(BaseModel):
     bookmark_id: int
-    body: str = ""
+    body: str = Field(default="", max_length=250_000)
     title: str = ""
     final_url: str = ""
     error: str = ""
@@ -375,13 +373,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         from . import chat, library_sync
 
         sync_task = asyncio.create_task(library_sync.poll(app.state.fm))
+        summary_task = asyncio.create_task(admin.continue_captured_summaries(app.state.fm))
         try:
             async with app.state.mcp_bridge.lifespan():
                 yield
         finally:
             sync_task.cancel()
+            summary_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await sync_task
+            with contextlib.suppress(asyncio.CancelledError):
+                await summary_task
             await chat.shutdown(app.state.fm)
             await app.state.fm.health_runs.shutdown()
             await app.state.fm.crawls.shutdown()
@@ -631,6 +633,7 @@ def _register(app: FastAPI) -> None:  # noqa: C901 - a route table, not a branch
                         bid = result["bookmark_id"]
                         library.store_provided_source(state.conn, bid, req.source_text, url=result["url"],
                                                       extractor="extension", channel="b")
+                        processing.source_received(state, bid)
                         record = service.bookmark_record(state.conn, bid, settings=state.settings)
                         assert record is not None
                         result = {**record, "created": result["created"], "source_saved": True}
@@ -668,10 +671,11 @@ def _register(app: FastAPI) -> None:  # noqa: C901 - a route table, not a branch
         able to watch this happen and stop it.
         """
         async with state.lock:
-            if state.jobs.running or state.crawls.running:
+            running = state.jobs.job if state.jobs.running else None
+            if state.crawls.running or (running and running.mode != "summarize"):
                 return {"items": [], "queue": fetchstore.queue_stats(state.conn),
                         "waiting": fetchstore.queue_waiting(state.conn), "busy": True}
-            items = fetchstore.lease_browser_batch(state.conn, n)
+            items = fetchstore.lease_browser_batch(state.conn, n, summary_job=running.id if running else None)
             state.conn.commit()
         return {"items": items, "queue": fetchstore.queue_stats(state.conn),
                 "waiting": fetchstore.queue_waiting(state.conn)}
@@ -688,15 +692,22 @@ def _register(app: FastAPI) -> None:  # noqa: C901 - a route table, not a branch
                     if saved is not None:
                         result = saved["result"]
                     else:
-                        if state.jobs.running or state.crawls.running:
+                        running = state.jobs.job if state.jobs.running else None
+                        if state.crawls.running or (running and (running.mode != "summarize" or not state.conn.execute(
+                            "SELECT 1 FROM summary_continuation WHERE bookmark_id=? AND job_id=? AND ready=0",
+                            (req.bookmark_id, running.id),
+                        ).fetchone())):
                             raise HTTPException(409, "Wait for the running task before updating page text")
-                        fetchstore.validate_browser_delivery(state.conn, req.bookmark_id, lease_id=req.lease_id,
-                                                            source_url=req.source_url)
+                        source = fetchstore.validate_browser_delivery(state.conn, req.bookmark_id, lease_id=req.lease_id,
+                                                                     source_url=req.source_url)
                         out = fetchstore.complete_browser_item(
                             state.conn, req.bookmark_id, body=req.body, title=req.title,
-                            final_url=req.final_url, error=req.error,
+                            final_url=req.final_url, error=req.error, source_url=source,
+                            excluded_domains=state.settings.privacy_excluded_domains,
                         )
                         result = {"bookmark_id": out.bookmark_id, "stored": out.stored, "changed": out.changed}
+                        if out.stored:
+                            processing.source_received(state, out.bookmark_id)
                         client_operations.accept(state.conn, req.request_id, action="complete", digest=digest, result=result)
             except ValueError as error:
                 raise HTTPException(409, str(error)) from error

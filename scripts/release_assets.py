@@ -100,6 +100,19 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def check_installed_readers(evidence: Path, version: str, commit: str) -> None:
+    renderer = read_json(evidence / "installed-page-renderer.json")
+    require(
+        renderer.get("renderer") is True and renderer.get("version") == version and renderer.get("commit") == commit,
+        "Installed background reader did not render a page from the expected build",
+    )
+    reader = read_json(evidence / "installed-reader.json")
+    require(
+        reader.get("commit") == commit and reader.get("import_rendered") is True and reader.get("close_preserved_query") is True,
+        "Installed reading view did not complete the import and return flow from the expected build",
+    )
+
+
 def stage(args: argparse.Namespace) -> None:
     require(os.environ.get("GITHUB_ACTIONS") == "true", "Stage release packages in GitHub Actions only")
     version = check_versions(args.tag)
@@ -120,6 +133,7 @@ def stage(args: argparse.Namespace) -> None:
     )
     require(self_test.get("version") == version, "Frozen backend version does not match release")
     require(self_test.get("ok") is True and self_test.get("frozen") is True, "Frozen backend self-test failed")
+    check_installed_readers(args.evidence, version, commit)
     require(frozen.get("no_python_on_child_path") is True, "Frozen backend was not tested without Python")
     for name in ("real_http_socket", "synthetic_write_read", "independent_token", "rotation_revokes_old_token", "disable_revokes_access"):
         require(frozen.get("mcp", {}).get(name) is True, f"MCP check missing: {name}")
@@ -179,6 +193,7 @@ def stage(args: argparse.Namespace) -> None:
             "installed_tray_and_icon_commit": True, "tray_whole_frame_visible": True,
             "installed_fake_ip_setting_round_trip": True,
             "same_version_reinstall": True, "uninstall_kept_data": True,
+            "installed_offline_page_renderer": True,
             "backend_stopped_with_parent": True,
         },
         "windows_installer_signed": installed["signed"], "assets": assets,

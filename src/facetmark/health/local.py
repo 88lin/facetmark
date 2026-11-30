@@ -42,7 +42,14 @@ from ..fetch.client import (
     _classify_exception,
     _HostLimiter,
 )
-from ..fetch.extract import extract
+from ..fetch.extract import Extraction, extract, is_application_configuration
+from ..fetch.response import (
+    PLAIN_TEXT_TYPES,
+    media_type,
+    read_text,
+    requires_verification,
+    stream_page,
+)
 from ..fetch.robots import DEFAULT_ROBOTS_TOKEN, RobotsCache
 from ..normalize import body_hash, body_normalize_for_hash
 from ..text import CJK_RE
@@ -197,6 +204,11 @@ async def probe_one(
             evidence=ev, **kw,
         )
 
+    def verification(resp, method):
+        ev.append(Evidence("local", "verification_required", str(resp.url)[:200], now))
+        return done(LocalVerdict.BLOCKED, http_status=resp.status_code, final_url=str(resp.url),
+                    method=method, error="Website verification required")
+
     if not url.lower().startswith(("http://", "https://")):
         ev.append(Evidence("local", "not_http", url[:40], now))
         return done(LocalVerdict.SKIPPED, error="not an http(s) url")
@@ -218,8 +230,10 @@ async def probe_one(
     sem = await limiter.acquire(host) if limiter else None
     try:
         try:
-            resp = await client.head(url, headers=headers, follow_redirects=True)
             method = "HEAD"
+            async with stream_page(client, method, url, headers=headers) as resp:
+                if requires_verification(resp):
+                    return verification(resp, method)
         except Exception as exc:  # noqa: BLE001 - every failure maps to a verdict
             v, msg = _classify_exception(exc)
             sig = "dns_failure" if v is Verdict.DNS_FAIL else "transport_failure"
@@ -233,11 +247,10 @@ async def probe_one(
             ev.append(Evidence("local", "head_refused",
                                f"HTTP {resp.status_code}; retrying with GET", now))
             try:
-                resp = await client.get(
-                    url, headers={**headers, "Range": f"bytes=0-{RANGE_BYTES - 1}"},
-                    follow_redirects=True,
-                )
                 method = "GET(range)"
+                async with stream_page(client, "GET", url, headers={**headers, "Range": f"bytes=0-{RANGE_BYTES - 1}"}) as resp:
+                    if requires_verification(resp):
+                        return verification(resp, method)
             except Exception as exc:  # noqa: BLE001
                 v, msg = _classify_exception(exc)
                 sig = "dns_failure" if v is Verdict.DNS_FAIL else "transport_failure"
@@ -265,7 +278,15 @@ async def probe_one(
                         final_url=final_url, method=method)
 
         try:
-            body_resp = await client.get(url, headers=headers, follow_redirects=True)
+            async with stream_page(client, "GET", url, headers=headers) as body_resp:
+                if requires_verification(body_resp):
+                    return verification(body_resp, "GET")
+                body_verdict = _verdict_for_status(body_resp.status_code)
+                if body_verdict is not None:
+                    ev.append(Evidence("local", f"http_{body_resp.status_code}", str(body_resp.url)[:200], now))
+                    return done(body_verdict, http_status=body_resp.status_code, final_url=str(body_resp.url),
+                                method="GET", error=f"HTTP {body_resp.status_code}")
+                text = await read_text(body_resp, MAX_BYTES)
         except Exception as exc:  # noqa: BLE001
             _v, msg = _classify_exception(exc)
             ev.append(Evidence("local", "body_fetch_failed", msg[:200], now))
@@ -274,8 +295,14 @@ async def probe_one(
             return done(LocalVerdict.ALIVE, http_status=status,
                         final_url=final_url, method=method, error=msg[:200])
 
-        raw = body_resp.content[:MAX_BYTES]
-        ex = extract(body_resp.text if raw else "", url=final_url, title_hint=title_hint)
+        if text is None or is_application_configuration(text):
+            reason = "Page text exceeded the size limit" if text is None else "Page returned application configuration"
+            ev.append(Evidence("local", "body_not_compared", reason, now))
+            return done(LocalVerdict.ALIVE, http_status=status, final_url=final_url, method="GET", error=reason)
+
+        final_url, status = str(body_resp.url), body_resp.status_code
+        ex = (Extraction(text.strip(), title_hint, "plain-text") if media_type(body_resp) in PLAIN_TEXT_TYPES
+              else extract(text, url=final_url, title_hint=title_hint))
 
         if ex.parse_failed:
             reason = "; ".join(ex.failures)[:200]

@@ -111,7 +111,8 @@ CREATE TABLE IF NOT EXISTS content (
     http_status  INTEGER,
     final_url    TEXT,
     fetched_at   INTEGER,
-    error        TEXT
+    error        TEXT,
+    source_title TEXT NOT NULL DEFAULT ''
 );
 
 -- LLM output. Regenerated when the source or summary instructions change.
@@ -153,6 +154,15 @@ CREATE TABLE IF NOT EXISTS processing_item (
     PRIMARY KEY(job_id,bookmark_id)
 );
 CREATE INDEX IF NOT EXISTS ix_processing_pending ON processing_item(job_id,state,bookmark_id);
+CREATE TABLE IF NOT EXISTS summary_continuation (
+    bookmark_id INTEGER PRIMARY KEY,
+    job_id TEXT NOT NULL,
+    url_hash TEXT NOT NULL,
+    connection TEXT NOT NULL,
+    ready INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY(job_id,bookmark_id) REFERENCES processing_item(job_id,bookmark_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS ix_summary_ready ON summary_continuation(job_id,bookmark_id) WHERE ready=1;
 
 CREATE TABLE IF NOT EXISTS chat_conversation (
     id TEXT PRIMARY KEY,

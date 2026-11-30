@@ -59,10 +59,10 @@ def _as_list(value: object, *, limit: int) -> list[str]:
 
 
 def _as_text(value: object, *, limit: int) -> str:
-    if value is None:
+    if value is None or isinstance(value, dict):
         return ""
     if isinstance(value, (list, tuple)):
-        value = " ".join(str(v) for v in value)
+        value = " ".join(part for part in value if isinstance(part, str))
     s = _WS.sub(" ", str(value)).strip()
     return s[:limit]
 
@@ -104,7 +104,7 @@ class Enrichment:
 _QUERY_KEYS = ("intent_queries", "queries", "intent", "questions", "search_queries")
 
 
-def coerce(payload: dict, *, max_queries: int = 8) -> Enrichment:
+def coerce(payload: dict, *, max_queries: int = 8, max_key_points: int = 6) -> Enrichment:
     if not isinstance(payload, dict):
         raise EnrichmentInvalid(f"expected an object, got {type(payload).__name__}")
 
@@ -117,7 +117,7 @@ def coerce(payload: dict, *, max_queries: int = 8) -> Enrichment:
     e = Enrichment(
         ai_title=_as_text(payload.get("title") or payload.get("ai_title"), limit=TITLE_MAX),
         summary=_as_text(payload.get("summary") or payload.get("abstract"), limit=SUMMARY_MAX),
-        key_points=_as_list(payload.get("key_points") or payload.get("keypoints"), limit=6),
+        key_points=_as_list(payload.get("key_points") or payload.get("keypoints"), limit=max_key_points),
         entities=_as_list(payload.get("entities"), limit=12),
         topics=_as_list(payload.get("topics") or payload.get("tags"), limit=8),
         utility=_as_enum(payload.get("utility"), UTILITIES, "other"),

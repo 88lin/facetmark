@@ -23,28 +23,29 @@ from dataclasses import dataclass
 #: Below this many characters, a tier is treated as having failed and the next
 #: one is tried. Cookie banners and "enable JavaScript" pages land here.
 MIN_USEFUL_CHARS = 200
+CONFIGURATION_ERROR = "Page returned application configuration"
+DESCRIPTION_EXTRACTOR = "page-description"
 
 _WS = re.compile(r"[ \t\u00a0]+")
 _BLANKS = re.compile(r"\n{3,}")
 _TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.I | re.S)
 _META_DESC_RE = re.compile(
     r"""<meta\s[^>]*?(?:name|property)\s*=\s*["'](?:description|og:description)["'][^>]*?"""
-    r"""content\s*=\s*["'](.*?)["']""",
+    r"""content\s*=\s*(["'])(.*?)\1""",
     re.I | re.S,
 )
 _META_DESC_REV_RE = re.compile(
-    r"""<meta\s[^>]*?content\s*=\s*["'](.*?)["'][^>]*?"""
+    r"""<meta\s[^>]*?content\s*=\s*(["'])(.*?)\1[^>]*?"""
     r"""(?:name|property)\s*=\s*["'](?:description|og:description)["']""",
     re.I | re.S,
 )
 _TAG = re.compile(r"<[^>]+>")
+_NOSCRIPT = re.compile(r"<noscript\b[^>]*>(.*?)</noscript\s*>", re.I | re.S)
+_CHALLENGE_CONTROL = re.compile(r"""\bid\s*=\s*["'](?:challenge-form|cf-challenge-running)["']""", re.I)
 
 #: Phrases that mean "this is not the page, this is a wall". A 200 response
 #: containing one of these is not a successful fetch.
-WALL_MARKERS: tuple[str, ...] = (
-    "enable javascript",
-    "请开启 javascript",
-    "javascript is required",
+ACCESS_GATES: tuple[str, ...] = (
     "verify you are human",
     "checking your browser",
     "just a moment",
@@ -60,6 +61,7 @@ WALL_MARKERS: tuple[str, ...] = (
     "登录后查看",
     "sign in to continue",
 )
+WALL_MARKERS = ("enable javascript", "请开启 javascript", "javascript is required", *ACCESS_GATES)
 
 
 @dataclass(slots=True)
@@ -111,18 +113,36 @@ def html_title(html: str) -> str:
 
 def meta_description(html: str) -> str:
     m = _META_DESC_RE.search(html) or _META_DESC_REV_RE.search(html)
-    return _unescape(m.group(1)) if m else ""
+    return _unescape(m.group(2)) if m else ""
+
+
+def is_application_configuration(text: str) -> bool:
+    start = text.lstrip("\ufeff \r\n\t")[:2000]
+    return (start.startswith("{") and '"pageType"' in start and '"featureFlags"' in start
+            and any(key in start for key in ('"sessionToken"', '"accessToken"', '"csrf"')))
+
+
+def has_access_gate(html: str, body: str) -> bool:
+    head = html[:20_000]
+    title = html_title(head).partition("|")[0].lower().strip(" .…!:\t")
+    return (title in ACCESS_GATES or bool(_CHALLENGE_CONTROL.search(head))
+            or (len(body) < MIN_USEFUL_CHARS and any(marker in body.lower() for marker in ACCESS_GATES)))
 
 
 def looks_like_wall(html: str, body: str) -> bool:
     """A 200 that is really a bot check, a login gate or a JS shell.
 
-    Checked against the *raw* html as well as the extracted body: the marker is
-    often in a ``<noscript>`` or a script string that extraction throws away.
+    Check page controls and the title first, then check short visible pages and
+    noscript fallbacks. Documentation can legitimately discuss gate phrases.
     """
-    hay = f"{html[:20000]}\n{body[:4000]}".lower()
-    if any(m in hay for m in WALL_MARKERS):
+    head = html[:20_000]
+    title = html_title(head).partition("|")[0].lower().strip(" .…!:\t")
+    if title in WALL_MARKERS or _CHALLENGE_CONTROL.search(head):
         return True
+    if len(body) < MIN_USEFUL_CHARS:
+        fallback = " ".join(_unescape(value) for value in _NOSCRIPT.findall(head))
+        if any(marker in f"{body}\n{fallback}".lower() for marker in WALL_MARKERS):
+            return True
     # A large HTML document that yields almost no text is a client-rendered
     # shell. Small documents are just small.
     return len(html) > 30_000 and len(body) < 120
@@ -175,10 +195,14 @@ def extract(html: str, *, url: str | None = None, title_hint: str = "") -> Extra
     failures: list[str] = []
 
     body = _guard("trafilatura", lambda: _try_trafilatura(html, url), failures)
+    if is_application_configuration(body):
+        body = ""
     if len(body) >= MIN_USEFUL_CHARS:
         return Extraction(body, title, "trafilatura", looks_like_wall(html, body))
 
     alt = _guard("readability", lambda: _try_readability(html), failures)
+    if is_application_configuration(alt):
+        alt = ""
     if len(alt) >= MIN_USEFUL_CHARS:
         return Extraction(alt, title, "readability", looks_like_wall(html, alt),
                           tuple(failures))

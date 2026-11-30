@@ -16,10 +16,20 @@ from itertools import islice
 
 from ..config import Settings, get_settings
 from ..db import jdump, now
+from ..fetch.extract import DESCRIPTION_EXTRACTOR
 from ..providers import Provider, ProviderError, get_provider
 from ..text import sync_fts, truncate_head_tail
-from .prompts import SYSTEM, build_user_prompt, resolve_summary_language, summary_prompt_hash
+from .grounding import SHORT_SOURCE_CHARS, checked_translation, needs_fact_review, numbered_source
+from .prompts import (
+    DEFAULT_SUMMARY_PROMPTS,
+    SYSTEM,
+    build_user_prompt,
+    resolve_summary_language,
+    summary_prompt_hash,
+)
 from .schema import Enrichment, EnrichmentInvalid, coerce
+
+MISSING_SOURCE = "No source text available to summarize"
 
 
 @dataclass(slots=True)
@@ -30,6 +40,8 @@ class Target:
     folder: str
     body: str
     source_hash: str
+    description_only: bool = False
+    source_title: str = ""
 
 
 @dataclass(slots=True)
@@ -95,7 +107,7 @@ def iter_targets(
         body_sql = (f"CASE WHEN length(c.body_text)<={body_chars} THEN c.body_text ELSE "
                     f"substr(c.body_text,1,{head})||' … '||substr(c.body_text,-{tail},{tail}) END") if body_chars else "''"
     sql = (
-        f"SELECT b.id, b.url, b.title, b.folder, {body_sql} AS body_text, c.body_hash, e.source_hash, e.summary, e.prompt_hash, e.basis, "
+        f"SELECT b.id, b.url, b.title, b.folder, {body_sql} AS body_text, c.body_hash, c.extractor, c.source_title, e.source_hash, e.summary, e.prompt_hash, e.basis, "
         "EXISTS(SELECT 1 FROM enrichment_failure ef WHERE ef.bookmark_id=b.id) AS failed "
         "FROM bookmark b "
         "LEFT JOIN content c    ON c.bookmark_id = b.id "
@@ -109,7 +121,7 @@ def iter_targets(
                 and (prompt_hash is None or r["prompt_hash"] == prompt_hash)):
             continue
         yield Target(r["id"], r["url"], r["title"] or "", r["folder"] or "",
-                     r["body_text"] or "", sh)
+                     r["body_text"] or "", sh, r["extractor"] == DESCRIPTION_EXTRACTOR, r["source_title"] or "")
         count += 1
         if limit is not None and count >= limit:
             break
@@ -159,7 +171,7 @@ def store_enrichment(
         """,
         (target.bookmark_id, enr.summary, jdump(enr.key_points), jdump(enr.entities),
          jdump(enr.topics), enr.utility, enr.content_type,
-         "title" if not target.body else "body",
+         "description" if target.description_only else ("body" if target.body else "title"),
          target.source_hash, model, now(), enr.ai_title, language, prompt_hash),
     )
     conn.execute("DELETE FROM enrichment_failure WHERE bookmark_id=?", (target.bookmark_id,))
@@ -224,19 +236,25 @@ async def enrich_all(
             body=truncate_head_tail(t.body, budget),
             n_queries=s.intent_generate_n,
             language=language, custom_prompt=s.summary_prompt,
+            description_only=t.description_only, source_title=t.source_title,
         )
         payload = await prov.chat_json(SYSTEM, prompt)
-        result = coerce(payload, max_queries=s.intent_generate_n)
-        if not result.ai_title or not result.summary:
+        if len(t.body) <= SHORT_SOURCE_CHARS and isinstance(payload, dict) and "sentences" in payload:
+            reading = checked_translation(t.body, payload.get("title"), payload)
+            payload = {**payload, "title": reading.ai_title, "summary": reading.summary, "key_points": []}
+        result = coerce(payload, max_queries=s.intent_generate_n, max_key_points=2 if t.description_only else 5)
+        can_translate_points = len(t.body) <= SHORT_SOURCE_CHARS and bool(result.key_points)
+        if not result.ai_title or (not result.summary and not can_translate_points):
             raise EnrichmentInvalid("reply must include a generated title and summary")
         return result
 
     async def one(t: Target) -> tuple[Target, Enrichment | None, str, bool]:
         if not t.body.strip():
-            return t, None, "No source text available to summarize", False
+            return t, None, MISSING_SOURCE, False
         async with gate:
+            shortened = False
             try:
-                return t, await attempt(t, s.body_truncate_chars), "", False
+                result = await attempt(t, s.body_truncate_chars)
             except (ProviderError, EnrichmentInvalid) as first:
                 # Nearly every failure observed on a 2,376-page run was the
                 # reply running out of room mid-object: the server's per-slot
@@ -250,9 +268,25 @@ async def enrich_all(
                 if shorter >= s.body_truncate_chars:
                     return t, None, f"{t.url}: {first}", False
                 try:
-                    return t, await attempt(t, shorter), "", True
+                    result = await attempt(t, shorter)
+                    shortened = True
                 except (ProviderError, EnrichmentInvalid) as second:
                     return t, None, f"{t.url}: {first} | retry@{shorter}: {second}", False
+            if not result.summary or needs_fact_review(t.body, result.ai_title, result.summary, *result.key_points):
+                try:
+                    passages = numbered_source(t.body)
+                    target_language = "Simplified Chinese" if language == "zh" else "English"
+                    directions = (f"Translate each numbered passage into {target_language}. Return one JSON object "
+                                  "with the same numeric keys and a translated string for each value. Copy names, "
+                                  "numbers and clock times verbatim. Translate only what the corresponding passage says.")
+                    if s.summary_prompt and s.summary_prompt != DEFAULT_SUMMARY_PROMPTS[language]:
+                        directions += "\nWriting style for the translations: " + s.summary_prompt
+                    revised = await prov.chat_json(directions, jdump(passages))
+                    corrected = checked_translation(t.body, result.ai_title, revised, passages)
+                    result.ai_title, result.summary, result.key_points = corrected.ai_title, corrected.summary, corrected.key_points
+                except (ProviderError, EnrichmentInvalid) as exc:
+                    return t, None, f"{t.url}: {exc}", shortened
+            return t, result, "", shortened
 
     tasks = []
     try:

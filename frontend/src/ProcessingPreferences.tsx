@@ -180,11 +180,11 @@ export function ProcessingPreferences({ settings, disabled = false, onSave }: {
               aria-describedby={`${id}-fake-ip-hint`} onChange={event => {
                 setFakeIpDraft(event.currentTarget.checked); setNotice(""); setError("");
               }}/>
-            <span>{t("兼容 FlClash Fake-IP", "Support FlClash Fake-IP")}</span>
+            <span>{t("通过系统代理抓取网页", "Fetch pages through the system proxy")}</span>
           </label>
           <p id={`${id}-fake-ip-hint`}>{t(
-            "需要启用 FlClash 虚拟网卡和系统代理。遇到 Fake-IP 时，只将域名发给 Cloudflare DNS 查询实际地址。",
-            "Requires the FlClash tunnel and system proxy. If DNS returns a Fake-IP, only the hostname is sent to Cloudflare DNS.",
+            "使用系统设置中的本机 HTTP 代理。公共网站解析失败或返回代理分配的虚拟地址时，会通过该代理向 Cloudflare DNS 查询域名。",
+            "Uses your local system HTTP proxy. If a public site's DNS lookup fails or returns a synthetic address, its hostname is resolved through that proxy via Cloudflare DNS.",
           )}</p>
         </div>}
       </fieldset>)}

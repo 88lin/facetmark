@@ -382,6 +382,38 @@ def _v17_health_runs(conn: sqlite3.Connection) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS ix_health_run_started ON health_run(started_at DESC,request_id DESC)")
 
 
+def _v18_remove_application_configuration(conn: sqlite3.Connection) -> None:
+    from .fetch.extract import CONFIGURATION_ERROR, is_application_configuration
+    from .library import retire_derived
+    from .text import sync_stored_fts
+
+    candidates = conn.execute(
+        """SELECT bookmark_id, substr(body_text,1,2006) FROM content
+           WHERE instr(substr(body_text,1,2006), '"featureFlags"') > 0"""
+    )
+    for bookmark_id, text in candidates:
+        if is_application_configuration(text):
+            retire_derived(conn, bookmark_id, keep_summary=True)
+            conn.execute(
+                "UPDATE content SET body_text=NULL,body_seg=NULL,body_hash=NULL,char_count=0,error=? WHERE bookmark_id=?",
+                (CONFIGURATION_ERROR, bookmark_id),
+            )
+            sync_stored_fts(conn, bookmark_id)
+
+
+def _v19_summary_continuation(conn: sqlite3.Connection) -> None:
+    conn.execute("""CREATE TABLE IF NOT EXISTS summary_continuation (
+        bookmark_id INTEGER PRIMARY KEY, job_id TEXT NOT NULL, url_hash TEXT NOT NULL,
+        connection TEXT NOT NULL, ready INTEGER NOT NULL DEFAULT 0,
+        FOREIGN KEY(job_id,bookmark_id) REFERENCES processing_item(job_id,bookmark_id) ON DELETE CASCADE)""")
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_summary_ready ON summary_continuation(job_id,bookmark_id) WHERE ready=1")
+
+
+def _v20_source_title(conn: sqlite3.Connection) -> None:
+    if "source_title" not in _columns(conn, "content"):
+        conn.execute("ALTER TABLE content ADD COLUMN source_title TEXT NOT NULL DEFAULT ''")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(2, "browser queue remembers when a retry is allowed", _v2_browser_queue_backoff),
     Migration(3, "content vectors remember what they were built from",
@@ -403,6 +435,9 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(15, "personal reading notes survive fetches, indexing and portable backups", _v15_reading_notes),
     Migration(16, "browser deliveries retain original leases and accepted save receipts", _v16_browser_delivery),
     Migration(17, "link checks retain their accepted run and result across navigation and restart", _v17_health_runs),
+    Migration(18, "remove web application startup configuration from reading copies", _v18_remove_application_configuration),
+    Migration(19, "continue accepted summaries when their source arrives", _v19_summary_continuation),
+    Migration(20, "keep the publisher's page title with the saved text", _v20_source_title),
 )
 
 #: What this build writes into a new database. Derived from the migration list

@@ -23,8 +23,19 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 import httpx
+from playwright.async_api import TimeoutError as BrowserTimeout
 
-from .extract import Extraction, extract, looks_like_wall
+from .extract import (
+    CONFIGURATION_ERROR,
+    DESCRIPTION_EXTRACTOR,
+    extract,
+    has_access_gate,
+    is_application_configuration,
+    looks_like_wall,
+    meta_description,
+)
+from .render import PublicPageRenderer, RendererUnavailable
+from .response import PLAIN_TEXT_TYPES, media_type, read_text, requires_verification, stream_page
 from .robots import DEFAULT_ROBOTS_TOKEN, RobotsCache
 from .safety import PublicFetchTransport
 
@@ -59,7 +70,7 @@ SMALL_DOC_BYTES = 8_000
 class Verdict(str, Enum):
     OK = "ok"
     EMPTY = "empty"                # 200, but nothing worth indexing
-    WALL = "wall"                  # 200, but a bot check or login gate
+    WALL = "wall"                  # 200, but the static page is only a shell
     VERIFICATION_REQUIRED = "verification_required"
     REFUSED = "refused"            # 401 / 403 / 429
     NOT_FOUND = "not_found"        # 404 / 410
@@ -205,6 +216,7 @@ async def fetch_one(
     limiter: _HostLimiter | None = None,
     title_hint: str = "",
     robots: RobotsCache | None = None,
+    renderer: PublicPageRenderer | None = None,
 ) -> FetchResult:
     pol = policy or FetchPolicy()
     started = time.monotonic()
@@ -215,7 +227,7 @@ async def fetch_one(
     if not url.lower().startswith(("http://", "https://")):
         return done(verdict=Verdict.SKIPPED, error="not an http(s) url")
     host = httpx.URL(url).host or ""
-    if pol.skip_spa_hosts and host in SPA_HOSTS:
+    if renderer is None and pol.skip_spa_hosts and host in SPA_HOSTS:
         return done(verdict=Verdict.SKIPPED, error=f"{host} renders client-side")
 
     # Ask before knocking. This runs before the host limiter is acquired so a
@@ -231,41 +243,38 @@ async def fetch_one(
 
     sem = await limiter.acquire(host) if limiter else None
     try:
+        async with stream_page(client, "GET", url, headers={"User-Agent": pol.user_agent}) as resp:
+            details = {"http_status": resp.status_code, "final_url": str(resp.url)}
+            if requires_verification(resp):
+                return done(verdict=Verdict.VERIFICATION_REQUIRED, **details, error="Website verification required")
+            bad = _verdict_for_status(resp.status_code)
+            if bad is not None:
+                return done(verdict=bad, **details, error=f"HTTP {resp.status_code}")
+            ctype = media_type(resp)
+            plain_text = ctype in PLAIN_TEXT_TYPES
+            if ctype and not plain_text and ctype != "application/json" and "html" not in ctype and "xml" not in ctype:
+                return done(verdict=Verdict.NOT_HTML, **details, error=resp.headers["content-type"])
+            text = await read_text(resp, pol.max_bytes)
+    except Exception as exc:
+        v, msg = _classify_exception(exc)
+        return done(verdict=v, error=msg)
+    finally:
+        if sem is not None:
+            sem.release()
+    if text is None:
+        return done(verdict=Verdict.TOO_LARGE, **details, error=f"Body exceeds {pol.max_bytes} bytes")
+    if is_application_configuration(text):
+        return done(verdict=Verdict.EMPTY, **details, error=CONFIGURATION_ERROR)
+    if ctype == "application/json":
+        return done(verdict=Verdict.NOT_HTML, **details, error=ctype)
+    if plain_text:
+        body = text.strip()
+        return done(verdict=Verdict.OK if body else Verdict.EMPTY, **details,
+                    title=title_hint, extractor="plain-text", body=body)
+
+    def classify(html):
         try:
-            resp = await client.get(url, headers={"User-Agent": pol.user_agent},
-                                    follow_redirects=True)
-        except Exception as exc:  # noqa: BLE001 - mapped to a verdict below
-            v, msg = _classify_exception(exc)
-            return done(verdict=v, error=msg)
-
-        if (resp.headers.get("x-amzn-waf-action", "").lower() in {"challenge", "captcha"}
-                or resp.headers.get("cf-mitigated", "").lower() == "challenge"):
-            return done(verdict=Verdict.VERIFICATION_REQUIRED, http_status=resp.status_code,
-                        final_url=str(resp.url), error="Website verification required")
-
-        bad = _verdict_for_status(resp.status_code)
-        if bad is not None:
-            return done(verdict=bad, http_status=resp.status_code,
-                        final_url=str(resp.url), error=f"HTTP {resp.status_code}")
-
-        ctype = resp.headers.get("content-type", "")
-        media_type = ctype.partition(";")[0].strip().lower()
-        plain_text = media_type in {"text/plain", "text/markdown"}
-        if media_type and not plain_text and "html" not in media_type and "xml" not in media_type:
-            return done(verdict=Verdict.NOT_HTML, http_status=resp.status_code,
-                        final_url=str(resp.url), error=ctype)
-        raw = resp.content
-        if len(raw) > pol.max_bytes:
-            return done(verdict=Verdict.TOO_LARGE, http_status=resp.status_code,
-                        final_url=str(resp.url), error=f"{len(raw)} bytes")
-        if plain_text:
-            body = resp.text.strip()
-            return done(verdict=Verdict.OK if body else Verdict.EMPTY, http_status=resp.status_code,
-                        final_url=str(resp.url), title=title_hint, extractor="plain-text", body=body)
-
-        try:
-            html = resp.text
-            ex: Extraction = extract(html, url=str(resp.url), title_hint=title_hint)
+            ex = extract(html, url=str(resp.url), title_hint=title_hint)
         except Exception as exc:  # noqa: BLE001 - a bad page must not end the crawl
             # The request succeeded; our parser did not. That is the same
             # situation as an unextractable page, and a real browser has a real
@@ -273,6 +282,14 @@ async def fetch_one(
             return done(verdict=Verdict.EMPTY, http_status=resp.status_code,
                         final_url=str(resp.url),
                         error=f"extraction failed: {type(exc).__name__}: {exc}")
+        if has_access_gate(html, ex.text):
+            return done(verdict=Verdict.VERIFICATION_REQUIRED, **details, error="Website sign-in or verification required")
+        if ex.extractor in {"none", "metadata"} or (not ex.ok and len(html) >= SMALL_DOC_BYTES):
+            description = meta_description(html)[:1000].strip()
+            if (len(description) >= 30 and not has_access_gate(html, description)
+                    and not is_application_configuration(description)):
+                return done(verdict=Verdict.OK, **details, title=ex.title,
+                            extractor=DESCRIPTION_EXTRACTOR, body=description)
         if looks_like_wall(html, ex.text):
             return done(verdict=Verdict.WALL, http_status=resp.status_code,
                         final_url=str(resp.url), title=ex.title,
@@ -292,9 +309,35 @@ async def fetch_one(
         return done(verdict=Verdict.OK, http_status=resp.status_code,
                     final_url=str(resp.url), body=ex.text, title=ex.title,
                     extractor=ex.extractor)
-    finally:
-        if sem is not None:
-            sem.release()
+    result = classify(text)
+    if renderer is None or "<script" not in text.lower():
+        return result
+    description = result if result.extractor == DESCRIPTION_EXTRACTOR else None
+    placeholder = result.body.strip(" .…\n\t").lower() in {"loading", "loading page", "加载中", "正在加载"}
+    if result.verdict not in {Verdict.EMPTY, Verdict.WALL} and not placeholder and description is None:
+        return result
+    if robots is not None and not (await robots.allows(client, str(resp.url)))[0]:
+        return done(verdict=Verdict.ROBOTS_DENIED, **details, error="robots.txt disallows this path")
+    try:
+        rendered = await renderer.read(client, str(resp.url), text, resp.headers, policy=pol,
+                                       limiter=limiter or _HostLimiter(pol), robots=robots)
+    except (asyncio.TimeoutError, BrowserTimeout):
+        error = "Background page timed out"
+    except RendererUnavailable as exc:
+        error = str(exc)
+    except Exception:
+        error = "Background browser could not load the page"
+    else:
+        if rendered:
+            result = classify(rendered)
+            if result.verdict is Verdict.VERIFICATION_REQUIRED:
+                return result
+            if result.verdict is Verdict.OK:
+                if result.extractor != DESCRIPTION_EXTRACTOR:
+                    result.extractor = "rendered-" + result.extractor
+                return result
+        error = "Rendered page contained no readable text"
+    return description or done(verdict=Verdict.EMPTY, **details, error=error)
 
 
 @dataclass(slots=True)
@@ -322,6 +365,7 @@ async def fetch_many(
     policy: FetchPolicy | None = None,
     client: httpx.AsyncClient | None = None,
     on_result=None,
+    renderer: PublicPageRenderer | None = None,
 ) -> BatchResult:
     """Fetch a batch under the global and per-host limits.
 
@@ -352,7 +396,7 @@ async def fetch_many(
     async def one(u: str) -> FetchResult:
         async with gate:
             try:
-                r = await fetch_one(cl, u, policy=pol, limiter=limiter, robots=robots)
+                r = await fetch_one(cl, u, policy=pol, limiter=limiter, robots=robots, renderer=renderer)
             except Exception as exc:  # noqa: BLE001 - one bad url, not the batch
                 # ``gather`` without ``return_exceptions`` would drop every
                 # result in the batch, including the ones already fetched, and

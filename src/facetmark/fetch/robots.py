@@ -35,6 +35,8 @@ from urllib.parse import unquote, urlsplit
 
 import httpx
 
+from .response import read_text, stream_page
+
 #: The product token robots.txt groups are matched against. RFC 9309 matches on
 #: the token, not on the whole ``User-agent`` header, and channel A's header is a
 #: browser string with half a dozen incidental tokens in it ("Chrome", "Safari",
@@ -186,21 +188,18 @@ class RobotsCache:
     async def _load(self, client: httpx.AsyncClient, scheme: str, host: str) -> RobotsFile:
         url = f"{scheme}://{host}/robots.txt"
         try:
-            resp = await client.get(
-                url,
-                headers={"User-Agent": self.fetch_user_agent},
-                timeout=ROBOTS_TIMEOUT_S,
-                follow_redirects=True,
-            )
+            async with stream_page(client, "GET", url, headers={"User-Agent": self.fetch_user_agent},
+                                   timeout=ROBOTS_TIMEOUT_S) as resp:
+                if resp.status_code in (404, 410):
+                    return RobotsFile(fetched_at=time.time())
+                if resp.status_code >= 400:
+                    return RobotsFile(fetched_at=time.time(), unreachable=True)
+                text = await read_text(resp, MAX_ROBOTS_BYTES)
         except Exception:  # noqa: BLE001 - any transport problem is "unreachable"
             return RobotsFile(fetched_at=time.time(), unreachable=True)
-        if resp.status_code in (404, 410):
-            return RobotsFile(fetched_at=time.time())  # missing means allow all
-        if resp.status_code >= 400:
-            return RobotsFile(fetched_at=time.time(), unreachable=True)
-        if len(resp.content) > MAX_ROBOTS_BYTES:
+        if text is None:
             return RobotsFile(fetched_at=time.time())
-        return parse_robots(resp.text, self.user_agent)
+        return parse_robots(text, self.user_agent)
 
     async def get(self, client: httpx.AsyncClient, url: str) -> RobotsFile:
         parts = urlsplit(url)

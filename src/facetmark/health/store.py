@@ -246,9 +246,9 @@ def due_for_check(
     now = int(time.time()) if now_ts is None else int(now_ts)
     sql = [
         "SELECT b.id, b.url, b.title, b.privacy_skipped, "
-        "       COALESCE(c.char_count, 0) AS known_chars, "
-        "       COALESCE(c.body_text, '') AS known_body, "
-        "       COALESCE(c.body_hash, '') AS known_hash, "
+        "       CASE WHEN c.extractor='page-description' THEN 0 ELSE COALESCE(c.char_count, 0) END AS known_chars, "
+        "       CASE WHEN c.extractor='page-description' THEN '' ELSE COALESCE(c.body_text, '') END AS known_body, "
+        "       CASE WHEN c.extractor='page-description' THEN '' ELSE COALESCE(c.body_hash, '') END AS known_hash, "
         "       h.checked_at AS last_checked, h.verdict AS last_verdict "
         "FROM bookmark b "
         "LEFT JOIN content c ON c.bookmark_id = b.id "

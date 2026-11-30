@@ -366,6 +366,21 @@ class TestChannelB:
                            (bid,)).fetchone()
         assert row["fetch_channel"] == "b" and row["char_count"] > 200
 
+    def test_session_text_from_another_site_is_not_attached_to_the_bookmark(self, client, auth):
+        conn = client.app.state.fm.conn
+        original = "https://c.example/article"
+        bid = seed(client, original, "article")
+        fetchstore.enqueue_for_browser(conn, bid, reason="empty")
+        conn.commit()
+        item, = client.get("/queue/next", headers=auth).json()["items"]
+        response = client.post("/queue/complete", headers=auth, json={
+            "bookmark_id": bid, "lease_id": item["lease_id"], "source_url": original,
+            "final_url": "https://account.example/profile", "body": "Unrelated account details",
+        })
+        assert response.is_success and not response.json()["stored"]
+        record = client.get(f"/bookmark/{bid}?body=true", headers=auth).json()
+        assert not record["body_text"] and record["indexed"]["error"] == "Browser redirected to another site"
+
     def test_completing_empty_returns_the_item_to_the_queue(self, client, auth):
         conn = client.app.state.fm.conn
         bid = seed(client, "https://c.example/4", "walled")

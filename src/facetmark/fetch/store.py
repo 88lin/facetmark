@@ -18,6 +18,7 @@ from __future__ import annotations
 import sqlite3
 from collections import defaultdict, deque
 from collections.abc import Iterable, Sequence
+from contextlib import AsyncExitStack, aclosing
 from dataclasses import dataclass
 from uuid import uuid4
 
@@ -25,9 +26,11 @@ import httpx
 
 from ..config import Settings, get_settings
 from ..db import now
-from ..normalize import body_hash
+from ..normalize import body_hash, host_excluded
 from ..text import detect_lang, segment, sync_stored_fts
 from .client import DEFER_TO_BROWSER, BatchResult, FetchPolicy, FetchResult, Verdict, fetch_many
+from .extract import CONFIGURATION_ERROR, DESCRIPTION_EXTRACTOR, is_application_configuration
+from .render import PublicPageRenderer
 
 #: A leased queue item is reclaimed after this long. Long enough for a slow page
 #: plus the extension's own settle delay, short enough that a crashed tab does
@@ -91,6 +94,8 @@ def store_body(
     error: str = "",
 ) -> SaveOutcome:
     """Write a body into ``content`` and rebuild both lexical index rows."""
+    if is_application_configuration(body):
+        return SaveOutcome(bookmark_id, stored=False, changed=False)
     bh = body_hash(body)
     prior = _existing_hash(conn, bookmark_id)
     changed = bh != prior
@@ -99,18 +104,18 @@ def store_body(
         """
         INSERT INTO content(bookmark_id, body_text, body_seg, body_hash, char_count,
                             lang, extractor, fetch_channel, http_status, final_url,
-                            fetched_at, error)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+                            fetched_at, error, source_title)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(bookmark_id) DO UPDATE SET
             body_text=excluded.body_text, body_seg=excluded.body_seg,
             body_hash=excluded.body_hash, char_count=excluded.char_count,
             lang=excluded.lang, extractor=excluded.extractor,
             fetch_channel=excluded.fetch_channel, http_status=excluded.http_status,
             final_url=excluded.final_url, fetched_at=excluded.fetched_at,
-            error=excluded.error
+            error=excluded.error, source_title=excluded.source_title
         """,
         (bookmark_id, body, seg, bh, len(body), detect_lang(body), extractor,
-         channel, http_status, final_url, now(), error),
+         channel, http_status, final_url, now(), error, " ".join(title.split())[:2048]),
     )
     sync_stored_fts(conn, bookmark_id)
     return SaveOutcome(bookmark_id, stored=True, changed=changed, body_hash=bh)
@@ -155,7 +160,12 @@ def save_result(
     channel: str = "a",
     queue_deferred: bool = True,
 ) -> SaveOutcome:
-    if result.verdict is Verdict.OK and result.body:
+    if result.verdict is Verdict.OK and result.body and not is_application_configuration(result.body):
+        if result.extractor == DESCRIPTION_EXTRACTOR and conn.execute(
+            "SELECT 1 FROM content WHERE bookmark_id=? AND body_hash IS NOT NULL AND extractor IS NOT ?",
+            (bookmark_id, DESCRIPTION_EXTRACTOR),
+        ).fetchone():
+            return SaveOutcome(bookmark_id, stored=True, changed=False)
         out = store_body(
             conn, bookmark_id, body=result.body, title=result.title,
             extractor=result.extractor, channel=channel,
@@ -201,7 +211,7 @@ def enqueue_for_browser(conn: sqlite3.Connection, bookmark_id: int, *, reason: s
 
 
 def lease_browser_batch(
-    conn: sqlite3.Connection, n: int = 3, *, ttl_s: int = LEASE_TTL_S
+    conn: sqlite3.Connection, n: int = 3, *, ttl_s: int = LEASE_TTL_S, summary_job: str | None = None,
 ) -> list[dict]:
     """Hand the extension up to ``n`` URLs and mark them leased.
 
@@ -223,9 +233,11 @@ def lease_browser_batch(
         FROM fetch_queue q JOIN bookmark b ON b.id = q.bookmark_id
         WHERE q.state='pending' AND b.indexable=1 AND b.privacy_skipped=0
           AND (q.next_attempt_at IS NULL OR q.next_attempt_at <= ?)
+          AND (? IS NULL OR EXISTS(SELECT 1 FROM summary_continuation sc
+               WHERE sc.bookmark_id=b.id AND sc.job_id=? AND sc.ready=0 AND sc.url_hash=b.url_hash))
         ORDER BY q.queued_at LIMIT ?
         """,
-        (ts, n),
+        (ts, summary_job, summary_job, n),
     ).fetchall()
     items = [{"bookmark_id": r["bookmark_id"], "url": r["url"], "title": r["title"],
               "reason": r["reason"], "attempt": r["attempts"] + 1, "lease_id": uuid4().hex}
@@ -240,7 +252,7 @@ def lease_browser_batch(
 
 
 def validate_browser_delivery(conn: sqlite3.Connection, bookmark_id: int, *, lease_id: str | None = None,
-                              source_url: str = "") -> None:
+                              source_url: str = "") -> str:
     row = conn.execute("SELECT q.state,q.lease_id,q.lease_url,b.url,b.indexable,b.privacy_skipped "
                        "FROM fetch_queue q JOIN bookmark b ON b.id=q.bookmark_id WHERE q.bookmark_id=?",
                        (bookmark_id,)).fetchone()
@@ -252,6 +264,7 @@ def validate_browser_delivery(conn: sqlite3.Connection, bookmark_id: int, *, lea
         raise ValueError("The saved URL changed while the browser was reading it")
     if not row["indexable"] or row["privacy_skipped"]:
         raise ValueError("This page is no longer eligible for browser reading")
+    return row["url"]
 
 
 def release_browser_lease(conn: sqlite3.Connection, bookmark_id: int, lease_id: str) -> bool:
@@ -269,9 +282,18 @@ def complete_browser_item(
     title: str = "",
     final_url: str = "",
     error: str = "",
+    source_url: str = "",
+    excluded_domains: Sequence[str] = (),
 ) -> SaveOutcome:
     """Accept a body the extension read out of a real tab."""
-    if body and len(body.strip()) >= 1:
+    if body and final_url and source_url:
+        target, original = httpx.URL(final_url), httpx.URL(source_url)
+        if (target.scheme not in {"http", "https"} or target.userinfo or target.host != original.host
+                or host_excluded(target.host, excluded_domains)):
+            body, final_url, error = "", "", "Browser redirected to another site"
+    if is_application_configuration(body):
+        body, error = "", CONFIGURATION_ERROR
+    if body and body.strip():
         out = store_body(conn, bookmark_id, body=body, title=title,
                          extractor="extension", channel="b", final_url=final_url)
         clear_queue_item(conn, bookmark_id, state="done")
@@ -281,7 +303,8 @@ def complete_browser_item(
         "SELECT attempts FROM fetch_queue WHERE bookmark_id=?", (bookmark_id,)
     ).fetchone()
     attempts = row["attempts"] if row else MAX_BROWSER_ATTEMPTS
-    state = "failed" if attempts >= MAX_BROWSER_ATTEMPTS else "pending"
+    terminal = error in {"Website verification required", "Browser redirected to another site"}
+    state = "failed" if attempts >= MAX_BROWSER_ATTEMPTS or terminal else "pending"
     retry_at = None if state == "failed" else now() + retry_delay_s(attempts)
     conn.execute(
         "UPDATE fetch_queue SET state=?, leased_at=NULL, lease_id=NULL, lease_url=NULL, last_error=?, next_attempt_at=? "
@@ -402,9 +425,17 @@ async def crawl(
     client: httpx.AsyncClient | None = None,
     progress=None,
     on_stored=None,
+    renderer: PublicPageRenderer | None = None,
 ) -> CrawlReport:
-    """Run channel A over the pending set and persist everything it learns."""
-    if ids is None:
+    """Persist each page before moving on and share one lazy browser per operation."""
+    async with AsyncExitStack() as resources:
+        if renderer is None:
+            renderer = await resources.enter_async_context(aclosing(PublicPageRenderer()))
+        policy = policy or policy_from_settings(settings)
+        async def batch_result(targets):
+            return await _crawl_batch(conn, targets, policy, client, renderer, progress, on_stored)
+        if ids is not None:
+            return await batch_result(pending_targets(conn, limit=limit, refetch=refetch, ids=ids))
         report = CrawlReport(by_verdict={})
         after = 0
         while limit is None or report.attempted < limit:
@@ -413,19 +444,18 @@ async def crawl(
             if not batch:
                 break
             after = batch[-1][0]
-            result = await crawl(conn, ids=[row[0] for row in batch], refetch=refetch,
-                                 settings=settings, policy=policy, client=client,
-                                 progress=progress, on_stored=on_stored)
+            result = await batch_result(batch)
             for key in ("attempted", "stored", "changed", "queued"):
                 setattr(report, key, getattr(report, key) + getattr(result, key))
             for key, count in (result.by_verdict or {}).items():
                 report.by_verdict[key] = report.by_verdict.get(key, 0) + count
         return report
-    targets = pending_targets(conn, limit=limit, refetch=refetch, ids=ids)
+
+
+async def _crawl_batch(conn, targets, policy, client, renderer, progress, on_stored):
     if not targets:
         return CrawlReport(by_verdict={})
 
-    pol = policy or policy_from_settings(settings)
     rep = CrawlReport(attempted=len(targets), by_verdict={})
 
     # Rows are written as their pages land, not after the last one does. A real
@@ -466,7 +496,7 @@ async def crawl(
             progress(res)
 
     batch: BatchResult = await fetch_many(
-        [t[1] for t in targets], policy=pol, client=client, on_result=persist
+        [t[1] for t in targets], policy=policy, client=client, on_result=persist, renderer=renderer,
     )
     rep.by_verdict = batch.by_verdict()
     conn.commit()

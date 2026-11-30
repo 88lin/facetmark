@@ -36,6 +36,7 @@ import httpx
 from .config import Settings, get_settings
 from .fetch.client import FetchPolicy, RobotsCache, _HostLimiter
 from .fetch.extract import extract
+from .fetch.response import read_text
 from .fetch.safety import PublicFetchTransport
 from .fetch.store import policy_from_settings, store_body
 from .normalize import host_excluded, normalize_url, registrable_domain
@@ -331,17 +332,11 @@ async def _read_html(client, url, policy: FetchPolicy, settings, report, limiter
                 if ctype and "html" not in ctype.lower() and "xml" not in ctype.lower():
                     report.skipped += 1
                     return None
-                body = bytearray()
-                async for chunk in response.aiter_bytes():
-                    if len(body) + len(chunk) > policy.max_bytes:
-                        report.skipped += 1
-                        report.notes.append("A page exceeded the fetch size limit")
-                        return None
-                    body.extend(chunk)
-                try:
-                    text = body.decode(response.charset_encoding or "utf-8", errors="replace")
-                except LookupError:
-                    text = body.decode("utf-8", errors="replace")
+                text = await read_text(response, policy.max_bytes)
+                if text is None:
+                    report.skipped += 1
+                    report.notes.append("A page exceeded the fetch size limit")
+                    return None
                 return str(response.url), response.status_code, text
         finally:
             sem.release()

@@ -34,15 +34,18 @@
 > written to. Keyword search needs no AI. When you confirm indexing with cloud models,
 > eligible titles, URLs and extracted text are sent to the services you configure.
 
-### Windows desktop (v2.2.4)
+### Windows desktop (v2.3.0)
 
 Facetmark provides a Tauri 2 desktop app and a
 shared React workbench: browse bookmarks, search and read side by side, import through
 a guided flow, configure chat and embeddings separately, and follow background tasks.
 Light/dark themes, Chinese/English and narrow-window reading are included.
 
-Version 2.2.4 fetches missing source text before generating summaries, makes task controls
-fit alongside collection filters, and fixes Windows upgrades with an existing library.
+Version 2.3.0 reads public bookmarks in bulk. It extracts static text and uses a bundled
+Chromium reader for JavaScript pages. Select **Generate summaries** for the current scope.
+Only the chat connection is required. If a site asks you to sign in or complete verification,
+capturing the visible text later can continue the original summary automatically.
+Enable **Fetch pages through the system proxy** to use a local HTTP proxy.
 
 Version 2.2.0 introduced reusable named connections, per-conversation model access,
 batch URL preview/import, and local reading notes with draft and revision recovery.
@@ -55,16 +58,20 @@ See the [full repair record](docs/full-product-repair-2026-11-16.md) and
 Frozen desktop builds use HTTP embedding endpoints; in-process SentenceTransformer
 remains optional for Python installations.
 
-Download the [Windows x64 installer](https://github.com/88lin/facetmark/releases/download/v2.2.4/facetmark-2.2.4-windows-x64-setup.exe)
-from [Releases](https://github.com/88lin/facetmark/releases/tag/v2.2.4).
+Download the [Windows x64 installer](https://github.com/88lin/facetmark/releases/download/v2.3.0/facetmark-2.3.0-windows-x64-setup.exe)
+from [Releases](https://github.com/88lin/facetmark/releases/tag/v2.3.0).
 The installer is **unsigned**; Windows may show SmartScreen.
-The package includes the Python sidecar and offline WebView2 installer;
+The package includes the Python sidecar, background Chromium reader and offline WebView2 installer;
 it does not include large AI models. No Python, Node or Rust installation is needed by
 desktop users. The same Release also provides the extension ZIP, Python wheel/source
-distribution and SHA256 checksums. See [release notes and validation boundaries](docs/releases/v2.2.4.md).
+distribution and SHA256 checksums. See [release notes and validation boundaries](docs/releases/v2.3.0.md).
 
 The same React assets ship in CI-built Python wheels and Docker images. Source
 contributors build `frontend/` before packaging; Python end users do not run Node.
+For a standalone Python installation, install the matching background browser once with
+`python -m playwright install --with-deps --only-shell chromium`. Linux rendering requires a working Chromium sandbox.
+On Docker hosts that block it, static pages and publisher descriptions still work. Pair the extension and enable
+**Allow browser page reading** once to process queued JavaScript pages automatically.
 
 ![React workbench with synthetic bookmarks](docs/landing/assets/workbench-en-light.png)
 

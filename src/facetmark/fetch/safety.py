@@ -13,6 +13,7 @@ import socket
 import ssl
 from urllib.request import getproxies
 
+import h11
 import httpcore
 import httpx
 
@@ -51,9 +52,9 @@ async def resolve_addresses(host: str, port: int) -> list[str]:
         return list(dict.fromkeys(row[4][0] for row in rows))
 
 
-def system_proxy_dns_client() -> httpx.AsyncClient | None:
+def system_proxy_endpoint() -> httpx.URL | None:
     proxies = getproxies()
-    value = proxies.get("https") or proxies.get("http")
+    value = proxies.get("https") or proxies.get("http") or proxies.get("all")
     if not value:
         return None
     try:
@@ -67,7 +68,12 @@ def system_proxy_dns_client() -> httpx.AsyncClient | None:
             return None
     except (ValueError, httpx.InvalidURL):
         return None
-    return httpx.AsyncClient(proxy=proxy, trust_env=False, follow_redirects=False)
+    return proxy
+
+
+def system_proxy_dns_client() -> httpx.AsyncClient | None:
+    proxy = system_proxy_endpoint()
+    return httpx.AsyncClient(proxy=proxy, trust_env=False, follow_redirects=False) if proxy else None
 
 
 async def resolve_fake_ip(client: httpx.AsyncClient, host: str) -> list[str]:
@@ -79,10 +85,45 @@ async def resolve_fake_ip(client: httpx.AsyncClient, host: str) -> list[str]:
 
 
 class PublicNetworkBackend(httpcore.AsyncNetworkBackend):
-    def __init__(self, *, excluded_domains=(), backend=None, dns_client=None):
+    def __init__(self, *, excluded_domains=(), backend=None, dns_client=None, proxy=None):
         self.excluded_domains = tuple(excluded_domains)
         self.backend = backend or httpcore.AnyIOBackend()
         self.dns_client = dns_client
+        self.proxy = proxy
+
+    async def _connect_proxy(self, address, port, timeout, local_address, socket_options):
+        proxy = self.proxy
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + timeout if timeout is not None else None
+
+        def remaining():
+            return max(0.0, deadline - loop.time()) if deadline is not None else None
+
+        stream = await self.backend.connect_tcp(proxy.host, proxy.port or 80, timeout=timeout,
+            local_address=local_address, socket_options=socket_options)
+        target = f"[{address}]:{port}" if ":" in address else f"{address}:{port}"
+        handshake = h11.Connection(h11.CLIENT, max_incomplete_event_size=8192)
+        try:
+            opening = handshake.send(h11.Request(method="CONNECT", target=target, headers=[("Host", target)]))
+            await stream.write(opening + handshake.send(h11.EndOfMessage()), timeout=remaining())
+            while True:
+                reply = handshake.next_event()
+                if isinstance(reply, h11.Response):
+                    break
+                if isinstance(reply, h11.InformationalResponse):
+                    continue
+                if reply is not h11.NEED_DATA or remaining() == 0:
+                    raise httpcore.ConnectError("System proxy did not open a tunnel")
+                handshake.receive_data(await stream.read(4096, timeout=remaining()))
+            if not 200 <= reply.status_code < 300 or handshake.trailing_data[0]:
+                raise httpcore.ConnectError(f"System proxy refused the tunnel (HTTP {reply.status_code})")
+        except BaseException as exc:
+            await stream.aclose()
+            if isinstance(exc, (h11.ProtocolError, httpcore.ReadError, httpcore.WriteError,
+                                httpcore.ReadTimeout, httpcore.WriteTimeout)):
+                raise httpcore.ConnectError("System proxy tunnel could not be opened") from exc
+            raise
+        return stream
 
     async def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
         if host_excluded(host, self.excluded_domains):
@@ -90,12 +131,20 @@ class PublicNetworkBackend(httpcore.AsyncNetworkBackend):
         loop = asyncio.get_running_loop()
         deadline = loop.time() + timeout if timeout is not None else None
         name = host.rstrip(".").lower()
+        public_name = ("." in name and ":" not in name and not name.replace(".", "").isdigit()
+                       and not host_excluded(name, _LOCAL_SUFFIXES))
+        proxy_dns = public_name and self.dns_client is not None
         try:
-            addresses = await asyncio.wait_for(resolve_addresses(host, port), timeout)
-            if (addresses and name not in addresses and "." in name
-                    and not host_excluded(name, _LOCAL_SUFFIXES)
-                    and all(ipaddress.ip_address(address) in _FAKE_IP_RANGE for address in addresses)):
-                reason = "DNS lookup returned a Fake-IP (198.18.0.0/15)"
+            try:
+                local_timeout = timeout / 2 if proxy_dns and timeout else timeout
+                addresses = await asyncio.wait_for(resolve_addresses(host, port), local_timeout)
+            except (OSError, asyncio.TimeoutError):
+                if not proxy_dns:
+                    raise
+                addresses = []
+            fake = public_name and addresses and all(ipaddress.ip_address(a) in _FAKE_IP_RANGE for a in addresses)
+            if fake or (proxy_dns and not addresses):
+                reason = "DNS lookup returned a Fake-IP (198.18.0.0/15)" if fake else "Fetch destination DNS lookup failed"
                 if self.dns_client is None:
                     raise httpcore.ConnectError(reason)
                 remaining = max(0.0, deadline - loop.time()) if deadline is not None else None
@@ -116,6 +165,8 @@ class PublicNetworkBackend(httpcore.AsyncNetworkBackend):
             if remaining == 0:
                 raise httpcore.ConnectTimeout("Fetch connection timed out")
             try:
+                if self.proxy:
+                    return await self._connect_proxy(address, port, remaining, local_address, socket_options)
                 return await self.backend.connect_tcp(
                     address, port, timeout=remaining, local_address=local_address,
                     socket_options=socket_options,
@@ -137,6 +188,7 @@ class PublicFetchTransport(httpx.AsyncHTTPTransport):
 
     def __init__(self, *, excluded_domains=(), max_connections=30, backend=None, fake_ip_dns=False):
         self.excluded_domains = tuple(excluded_domains)
+        proxy = system_proxy_endpoint() if fake_ip_dns else None
         self._dns_client = system_proxy_dns_client() if fake_ip_dns else None
         # AsyncHTTPTransport delegates request/error/response adaptation to
         # this pool. httpx exposes no network_backend constructor parameter;
@@ -145,7 +197,7 @@ class PublicFetchTransport(httpx.AsyncHTTPTransport):
             ssl_context=ssl.create_default_context(), max_connections=max_connections,
             max_keepalive_connections=max_connections,
             network_backend=PublicNetworkBackend(excluded_domains=excluded_domains, backend=backend,
-                                                 dns_client=self._dns_client),
+                                                 dns_client=self._dns_client, proxy=proxy),
         )
 
     async def __aexit__(self, *exc_info):

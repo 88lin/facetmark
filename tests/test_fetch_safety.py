@@ -15,7 +15,7 @@ from facetmark.fetch.robots import RobotsCache
 
 class RecordingStream(httpcore.AsyncMockStream):
     def __init__(self, response):
-        super().__init__([response])
+        super().__init__(response if isinstance(response, list) else [response])
         self.writes = []
         self.server_hostname = None
 
@@ -104,6 +104,7 @@ async def test_fake_ip_dns_has_a_distinct_error_and_is_not_queued(monkeypatch):
 
 def proxy_dns_fixture(monkeypatch, answers):
     queries = []
+    monkeypatch.setattr(safety, "system_proxy_endpoint", lambda: None)
 
     def lookup(request):
         queries.append(request.url)
@@ -117,6 +118,30 @@ def proxy_dns_fixture(monkeypatch, answers):
         transport=httpx.MockTransport(lookup), trust_env=False,
     ))
     return queries
+
+
+@pytest.mark.parametrize(("scheme", "port", "server_name"), [("https", 443, "example.com"), ("http", 80, None)])
+@pytest.mark.parametrize("local_dns_fails", [False, True])
+async def test_system_proxy_carries_the_page_request_and_pins_the_checked_address(monkeypatch, scheme, port, server_name, local_dns_fails):
+    async def resolve(host, _port):
+        if host == "example.com" and local_dns_fails:
+            raise OSError("No local DNS response")
+        return ["198.18.0.42"] if host == "example.com" else ["127.0.0.1"]
+
+    monkeypatch.setattr(safety, "resolve_addresses", resolve)
+    proxy_dns_fixture(monkeypatch, {"A": ["93.184.216.34"]})
+    monkeypatch.setattr(safety, "system_proxy_endpoint", lambda: httpx.URL("http://127.0.0.1:7890"))
+    backend = RecordingBackend([b"HTTP/1.1 200 Connection Established\r\n\r\n",
+                                b"HTTP/1.1 302 Found\r\nLocation: http://private.test/\r\nContent-Length: 0\r\n\r\n"])
+    transport = safety.PublicFetchTransport(fake_ip_dns=True, backend=backend)
+    async with httpx.AsyncClient(transport=transport, trust_env=False) as client:
+        with pytest.raises(httpx.ConnectError, match="non-public"):
+            await client.get(f"{scheme}://example.com/read", follow_redirects=True)
+    assert backend.connected == [("127.0.0.1", 7890)]
+    assert backend.streams[0].server_hostname == server_name
+    wire = b"".join(backend.streams[0].writes)
+    assert f"CONNECT 93.184.216.34:{port} HTTP/1.1".encode() in wire
+    assert b"GET /read HTTP/1.1" in wire and b"Host: example.com" in wire
 
 
 async def test_opt_in_fake_ip_lookup_pins_a_real_address_and_keeps_the_original_origin(monkeypatch):

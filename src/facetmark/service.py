@@ -128,7 +128,7 @@ SELECT b.id, b.url, b.title, b.folder, b.folder_depth, b.domain, b.host,
        e.summary, e.topics, e.entities, e.key_points, e.utility, e.content_type,
        e.basis AS enrich_basis,
        e.model AS enrich_model,
-       e.basis='body' AND e.source_hash IS NOT c.body_hash AS summary_stale,
+       e.basis IN ('body','description') AND e.source_hash IS NOT c.body_hash AS summary_stale,
        e.ai_title, e.language AS summary_language, ef.error AS summary_error,
        c.char_count, c.lang, c.extractor, c.fetch_channel, c.http_status,
        c.fetched_at, c.final_url, c.error AS fetch_error,
@@ -227,7 +227,7 @@ def bookmark_record(
         "badge": state.badge,
         "in_graveyard": state.show_in_graveyard,
     }
-    if not rec["summary"]:
+    if not rec["summary"] and not include_body:
         rec["summary"] = _clip(row["body_head"], SUMMARY_CHARS)
     if include_body:
         from .reading_notes import read_note
@@ -239,7 +239,13 @@ def bookmark_record(
         body = conn.execute(
             "SELECT body_text FROM content WHERE bookmark_id=?", (bookmark_id,)
         ).fetchone()
-        rec["body_text"] = (body["body_text"] if body else "") or ""
+        from .fetch.extract import DESCRIPTION_EXTRACTOR
+
+        text = (body["body_text"] if body else "") or ""
+        if row["extractor"] == DESCRIPTION_EXTRACTOR:
+            rec.update(body_text="", source_description=text)
+        else:
+            rec["body_text"] = text
     return rec
 
 
@@ -899,9 +905,9 @@ def export_reading_data(conn: sqlite3.Connection, ids: Sequence[int]) -> dict[in
     for batch in dbmod.in_chunks(ids):
         marks = ",".join("?" * len(batch))
         for row in conn.execute(
-            "SELECT b.id, b.source, e.ai_title, e.summary, e.topics, e.entities, e.key_points, e.utility,"
+            "SELECT b.id, b.source, b.url_hash, e.ai_title, e.summary, e.topics, e.entities, e.key_points, e.utility,"
             " e.content_type, e.basis, e.model, e.source_hash, e.created_at, e.language, e.prompt_hash,"
-            " c.bookmark_id AS content_id, c.body_text, c.body_hash, c.char_count, c.lang,"
+            " c.bookmark_id AS content_id, c.body_text, c.body_hash, c.char_count, c.lang, c.source_title,"
             " c.extractor, c.fetch_channel, c.http_status, c.final_url, c.fetched_at,n.note,n.revision,n.legacy_extra,"
             " (SELECT json_group_array(i.text) FROM intent_query i WHERE i.bookmark_id=b.id"
             " AND e.source_hash=COALESCE(c.body_hash,fm_title_hash(b.title,b.url))) AS intent_queries"
@@ -931,9 +937,11 @@ def export_reading_data(conn: sqlite3.Connection, ids: Sequence[int]) -> dict[in
             }}
             if row["content_id"] is not None:
                 reading["content"] = {key: row[key] for key in (
-                    "body_text", "body_hash", "char_count", "lang", "extractor",
+                    "body_text", "body_hash", "char_count", "lang", "extractor", "source_title",
                     "fetch_channel", "http_status", "final_url", "fetched_at",
                 )}
+                if row["basis"] in {"body", "description"} and row["body_hash"] and row["source_hash"] != row["body_hash"]:
+                    reading["derived"]["retained_for_url"] = row["url_hash"]
             if row["legacy_extra"]:
                 reading["legacy_note_text"] = row["legacy_extra"]
             out[row["id"]] = reading

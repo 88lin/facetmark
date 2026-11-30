@@ -425,7 +425,9 @@ for (const retained of [false, true]) test(`reader fetch failures explain ${reta
   });
   await page.goto("/app"); await page.locator(".bookmark-preview").first().click();
   const feedback = page.locator(".reader-fetch-feedback");
-  await expect(feedback).toContainText(retained ? "已保留保存的正文" : "保存当前页正文");
+  await expect(feedback).toContainText(retained ? "已保留保存的正文" : "未取得网页正文");
+  await expect(feedback).toContainText("原网页暂时不可访问");
+  await expect(feedback).not.toContainText("保存当前页正文");
   if (retained) await expect(page.locator(".body-text")).toContainText("这段已保存的正文必须保留");
   else await expect(page.locator(".body-text")).toHaveCount(0);
   await feedback.getByRole("button", { name: "重试提取正文", exact: true }).focus(); await page.keyboard.press("Enter");

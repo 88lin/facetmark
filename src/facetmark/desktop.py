@@ -284,6 +284,20 @@ def self_test() -> dict:
     from .fetch.extract import extract
     from .text import segment
     from .web import INDEX_HTML, STATIC_DIR
+    async def render_page():
+        import httpx
+
+        from .fetch.client import FetchPolicy, fetch_many
+        from .fetch.render import PublicPageRenderer
+
+        expected = "The isolated renderer loaded the catalog from the installed application."
+        html = f"<main></main><script>document.querySelector('main').textContent={json.dumps(expected)}</script>"
+        transport = httpx.MockTransport(lambda _: httpx.Response(200, html=html))
+        async with httpx.AsyncClient(transport=transport) as client, contextlib.aclosing(PublicPageRenderer()) as renderer:
+            result = await fetch_many(["https://offline.example/catalog"], client=client,
+                                      policy=FetchPolicy(respect_robots=False), renderer=renderer)
+        assert result.ok and result.ok[0].extractor.startswith("rendered-") and expected in result.ok[0].body, result
+
     with tempfile.TemporaryDirectory(prefix='facetmark-打包检验 ') as directory:
         conn = open_db(Path(directory) / 'test.db')
         try:
@@ -298,7 +312,9 @@ def self_test() -> dict:
         assert result.ok, 'HTML extraction unavailable'
         assert segment('中文书签检索'), 'Chinese dictionary unavailable'
         assert INDEX_HTML.is_file() and list(STATIC_DIR.iterdir()), 'Web assets missing'
-    return {'ok': True, 'version': __version__, 'sqlite_vec': version, 'frozen': bool(getattr(sys, 'frozen', False))}
+    asyncio.run(render_page())
+    return {'ok': True, 'version': __version__, 'sqlite_vec': version, 'renderer': True,
+            'frozen': bool(getattr(sys, 'frozen', False))}
 
 
 def main() -> None:

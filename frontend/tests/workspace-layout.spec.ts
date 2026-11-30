@@ -105,6 +105,15 @@ test("collection task controls fit the existing row and the keyboard resumes the
     expect(Math.abs((await list.boundingBox())!.y - idleTop), `${width}×${height} list position`).toBeLessThanOrEqual(1);
     if (width <= 719) expect((await resume.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await capture(page, `compact-task-${width}`);
+    if (width === 320) {
+      job = { ...saved, items: { done: 124750, total: 200000, failed: 118940 } };
+      await page.reload();
+      await expect(resume.getByText("62%", { exact: true })).toBeVisible();
+      await expect(resume).toHaveAccessibleDescription(/124,750\/200,000.*118,940/);
+      await settleVisualLayout(page);
+      expect(Math.abs((await list.boundingBox())!.y - idleTop)).toBeLessThanOrEqual(1);
+      await capture(page, "compact-task-200k-320");
+    }
   }
   await resume.press("Space");
   await expect.poll(() => resumed).toEqual([{ resume_id: "compact-summary", resume_run_id: "previous-run", confirmed: true,

@@ -3,7 +3,33 @@ from __future__ import annotations
 
 import json
 
-from .collection import HAS_SUMMARY, CollectionScope, predicate
+from .collection import CollectionScope, predicate
+
+
+def source_received(state, bookmark_id):
+    changed = state.conn.execute(
+        "UPDATE summary_continuation SET ready=1 WHERE bookmark_id=? AND ready=0 "
+        "AND url_hash=(SELECT url_hash FROM bookmark WHERE id=?)", (bookmark_id, bookmark_id),
+    )
+    if changed.rowcount:
+        state.source_available.set()
+
+
+def ready_summaries(conn, connection):
+    rows = conn.execute("""
+        SELECT sc.job_id, sc.bookmark_id FROM summary_continuation sc
+        JOIN processing_item p ON p.job_id=sc.job_id AND p.bookmark_id=sc.bookmark_id
+        JOIN bookmark b ON b.id=sc.bookmark_id AND b.url_hash=sc.url_hash
+        JOIN content c ON c.bookmark_id=b.id
+        JOIN processing_run r ON r.rowid=(SELECT max(rowid) FROM processing_run WHERE job_id=sc.job_id)
+        WHERE sc.ready=1 AND sc.connection=? AND p.state='failed' AND c.body_hash IS NOT NULL
+          AND b.indexable=1 AND b.privacy_skipped=0 AND json_extract(r.snapshot,'$.state')='partial'
+        ORDER BY sc.job_id, sc.bookmark_id LIMIT 64
+    """, (connection,)).fetchall()
+    if rows:
+        job_id = rows[0]["job_id"]
+        return job_id, [row["bookmark_id"] for row in rows if row["job_id"] == job_id]
+    return None
 
 
 def target_query(*, scope: CollectionScope | None, ids, mode: str, force: bool, limit=None,
@@ -15,8 +41,6 @@ def target_query(*, scope: CollectionScope | None, ids, mode: str, force: bool, 
         params.append(json.dumps(list(ids)))
     if not force:
         if mode == "summarize":
-            if ids is None and (scope is None or scope.status != "failed"):
-                parts.append(f"c.body_hash IS NOT NULL OR NOT ({HAS_SUMMARY})")
             stale_prompt = " OR e.prompt_hash!=?" if prompt_hash is not None else ""
             parts.append("(COALESCE(e.summary,'')='' OR e.basis='title' OR e.source_hash IS NULL "
                          "OR COALESCE(c.body_hash,fm_title_hash(b.title,b.url))!=e.source_hash "

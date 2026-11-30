@@ -48,6 +48,11 @@ try {
     if ($installed.ExitCode -ne 0) { throw "Installer failed: $($installed.ExitCode)" }
     $exe = Join-Path $installTarget 'facetmark-desktop.exe'
     if (-not (Test-Path -LiteralPath $exe)) { throw "Installed application missing: $exe" }
+    $readerOutput = & (Join-Path $installTarget 'facetmark-service.exe') --self-test
+    if ($LASTEXITCODE -ne 0) { throw "Installed renderer self-test failed: $readerOutput" }
+    $reader = ($readerOutput | Select-Object -Last 1) | ConvertFrom-Json
+    if (-not $reader.renderer) { throw 'Installed renderer did not supply source text.' }
+    @{ commit = $env:GITHUB_SHA; version = $reader.version; renderer = $reader.renderer } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $evidenceDir 'installed-page-renderer.json') -Encoding utf8
     Add-Type -AssemblyName System.Drawing
     $installedIcon = [System.Drawing.Icon]::ExtractAssociatedIcon($exe)
     if (-not $installedIcon) { throw 'Installed executable has no application icon.' }

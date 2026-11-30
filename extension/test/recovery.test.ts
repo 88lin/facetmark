@@ -5,7 +5,7 @@ import { api, ApiError } from "../src/api.ts";
 import { install, reset } from "./stub.ts";
 
 const stub = install();
-let drainQueue: (manual?: boolean) => Promise<number>;
+let drainQueue: (manual?: boolean) => Promise<{ stored: number; failed: number }>;
 const ITEM = { bookmark_id: 7, url: "https://example.com/a", title: "A", reason: "wall", attempt: 1, lease_id: "lease-first" };
 
 before(async () => { ({ drainQueue } = await import("../src/background.ts")); });
@@ -102,7 +102,7 @@ test("a fully loaded tab is read without relying on another load event", async (
   const pending = drainQueue();
   await tabStarted();
   t.mock.timers.tick(1_500);
-  assert.equal(await pending, 1);
+  assert.deepEqual(await pending, { stored: 1, failed: 0 });
   assert.equal(stub.tabs.scripts, 1, "already-complete pages must not wait for a missing event");
 });
 
@@ -113,7 +113,7 @@ test("missing page permission does not lease work or open tabs", async (t) => {
   stub.tabs.behaviour = "complete";
   stub.permissions.allowed = false;
   const pending = drainQueue();
-  assert.equal(await pending, 0);
+  assert.deepEqual(await pending, { stored: 0, failed: 0 });
   assert.deepEqual(stub.calls, []);
   assert.deepEqual(stub.tabs.created, []);
   assert.deepEqual(stub.permissions.requested, [], "permission is requested only from a user gesture");
@@ -128,7 +128,7 @@ test("pausing closes the current tab and releases its unprocessed lease", async 
   await tabStarted();
   assert.equal(stub.tabs.created.length, 1);
   await stub.setSettings({ paused: true });
-  assert.equal(await pending, 0);
+  assert.deepEqual(await pending, { stored: 0, failed: 0 });
   assert.equal(stub.tabs.removed.length, 1, "pause must close an in-progress page immediately");
   assert.equal(stub.calls.filter((call) => call.path === "/queue/complete").length, 0);
   assert.equal(stub.calls.filter((call) => call.path === "/queue/release").length, 1);
@@ -147,7 +147,7 @@ test("delivery failure preserves the page and never invents a fetch error", asyn
   t.mock.timers.tick(0);
   await setImmediate();
   t.mock.timers.tick(1_500);
-  assert.equal(await pending, 0);
+  assert.deepEqual(await pending, { stored: 0, failed: 0 });
   const completions = stub.calls.filter((call) => call.path === "/queue/complete");
   assert.equal(completions.length, 1, "delivery failure must not be posted as a second page failure");
   assert.equal((completions[0].body as Record<string, unknown>).body, "the body of the page");
