@@ -19,6 +19,7 @@
 .reader-options-panel .reader-regenerate { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:7px 10px; font-size:var(--type-ui); }
 .reader-source-jump { display: inline-flex; align-items: center; gap: 4px; }
 .reader-source .reader-section-heading h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+.reader-original > summary { min-height: 36px; padding: 7px 0; color: var(--accent); cursor: pointer; }
 .reader-summary-basis { margin:0 0 14px; font-size:var(--type-meta); line-height:1.6; color:var(--muted); }
 .reader-summary-text { margin:0 0 16px; }
 .reader-summary ul { margin:0; }

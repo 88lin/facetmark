@@ -11,7 +11,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from facetmark import admin, service
+from facetmark import admin, db, service
 from facetmark.api import create_app
 from facetmark.config import Settings
 from facetmark.db import ensure_vec_tables, upsert_content_vector, upsert_intent_vector
@@ -20,6 +20,7 @@ from facetmark.enrich.prompts import resolve_summary_language, summary_prompt_ha
 from facetmark.fetch import safety
 from facetmark.fetch import store as fetchstore
 from facetmark.fetch.client import BatchResult, FetchResult, Verdict, fetch_many
+from facetmark.fetch.extract import CONFIGURATION_ERROR
 from facetmark.providers import Provider, ProviderError
 
 
@@ -257,6 +258,52 @@ def test_summary_requires_only_chat_test_and_consent(client, monkeypatch):
     assert state.conn.execute("SELECT basis FROM enrichment WHERE bookmark_id=?", (bid,)).fetchone()[0] == "body"
 
 
+def test_batch_summary_filters_configuration_and_uses_an_official_description(client, monkeypatch):
+    description = "This catalog lets teams organize saved reports and find them by product or by date."
+    raw = '{"pageType":"Landing","accessToken":null,"featureFlags":[{"name":"hiddenFlag"}]}'
+    invalid = save(client, "config")
+    usable = save(client, "catalog")
+    payloads = {
+        "/config": httpx.Response(200, text=raw, headers={"content-type": "text/plain"}),
+        "/catalog": httpx.Response(200, html=f'<title>Catalog</title><meta name="description" content="{description}">'),
+    }
+
+    async def fetch_fixture(urls, *, policy, on_result, client=None):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda req: payloads[req.url.path])) as transport:
+            return await fetch_many(urls, client=transport, policy=policy, on_result=on_result)
+
+    monkeypatch.setattr(fetchstore, "fetch_many", fetch_fixture)
+    instances = configure_chat(client, monkeypatch)
+    response = client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True})
+    assert response.status_code == 200, response.text
+    assert wait_job(client)["state"] == "partial"
+    assert len(instances[0].prompts) == 1 and description in instances[0].prompts[0]
+    assert "publisher's page description" in instances[0].prompts[0] and raw not in instances[0].prompts[0]
+    good = client.get(f"/bookmark/{usable}?body=true").json()
+    assert good["summary"] and good["indexed"]["summary_basis"] == "description"
+    assert good["source_description"] == description and good["body_text"] == ""
+    bad = client.get(f"/bookmark/{invalid}?body=true").json()
+    assert bad["indexed"]["error"] == CONFIGURATION_ERROR and not bad["body_text"] and not bad["summary"]
+
+
+def test_upgrade_clears_saved_bootstrap_data_and_keeps_bookmarks_and_summaries(client):
+    bid = save(client, "previous", body="Previously accepted source", enriched=True)
+    conn = client.app.state.fm.conn
+    raw = '{"pageType":"Landing","csrf":null,"featureFlags":[{"name":"hiddenFlag"}]}'
+    conn.execute("UPDATE content SET body_text=?,body_seg=? WHERE bookmark_id=?", (raw, raw, bid))
+    service.sync_fts_tag_refresh(conn, bid)
+    assert client.get("/quick?q=hiddenFlag").json()["hits"]
+    db.set_meta(conn, "schema_version", "17")
+    conn.commit()
+    applied, _ = db.apply_pending(conn, backup=False)
+    assert [migration.version for migration in applied] == [18]
+    record = client.get(f"/bookmark/{bid}?body=true").json()
+    assert record["indexed"]["error"] == CONFIGURATION_ERROR and not record["body_text"]
+    assert record["summary"] == "oldsummary previous" and record["summary_stale"]
+    assert not client.get("/quick?q=hiddenFlag").json()["hits"]
+    assert client.post("/admin/jobs/preview", json={"mode": "summarize"}).json()["total"] == 1
+
+
 def test_failed_fetch_does_not_generate_a_summary_and_resume_uses_new_text(client, monkeypatch):
     url = "https://reading.test/blocked"
     bid = save(client, "blocked", enriched=True)
@@ -275,7 +322,7 @@ def test_failed_fetch_does_not_generate_a_summary_and_resume_uses_new_text(clien
     contacted = fake_fetch(monkeypatch, failures=(url,))
     instances = configure_chat(client, monkeypatch)
     preview = client.post("/admin/jobs/preview", json={"mode": "summarize"}).json()
-    assert preview["total"] == 1
+    assert preview["total"] == 2
     response = client.post("/admin/jobs/start", json={
         "mode": "summarize", "bookmark_ids": [bid, cached], "confirmed": True,
     })
@@ -349,6 +396,7 @@ def test_source_from_the_open_browser_can_replace_an_empty_fetch_in_a_reading_ta
 
 
 def test_summary_job_uses_the_saved_opt_in_for_fake_ip(client, monkeypatch):
+    monkeypatch.setattr(safety, "system_proxy_endpoint", lambda: None)
     async def resolve(_host, _port):
         return ["198.18.0.42"]
 
@@ -773,7 +821,7 @@ def test_preview_rejects_changed_library_without_reprocessing_valid_summary(clie
     save(client, "legacy", enriched=True)
     save(client, "new bookmark without a summary")
     preview = client.post("/admin/jobs/preview", json={"mode": "summarize"}).json()
-    assert preview["total"] == 1
+    assert preview["total"] == 2
     save(client, "added after preview")
     response = client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True,
         "preview_revision": preview["revision"]})

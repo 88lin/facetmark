@@ -4,7 +4,7 @@
 // HTTP fetch - login walls, SPA shells that render client-side, hosts that
 // refuse unknown user agents. The browser is already logged in and already
 // runs the JavaScript, so the extension can read what the server cannot. It
-// does that in a background tab, three at a time, and it stops the moment the
+// does that in background tabs in bounded batches, and it stops the moment the
 // user pauses it.
 
 import { ApiError, api, type CompleteBody, loadSettings, normalizeEndpoint, type QueueItem, requiredOrigins,
@@ -15,6 +15,9 @@ import { clearPendingResults, confirmSaves, retrySave, savePage } from "./save-d
 const QUIET_MS = 1500; // settle time after readyState=complete, for late renders
 const TAB_TIMEOUT_MS = 20000;
 const BATCH = 3;
+const MAX_BATCHES = 3;
+
+interface ReadCounts { stored: number; failed: number }
 const ALARM = "facetmark-queue";
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -23,7 +26,7 @@ chrome.runtime.onInstalled.addListener(() => {
     title: "Save to Facetmark",
     contexts: ["page", "link"],
   });
-  chrome.alarms.create(ALARM, { periodInMinutes: 5 });
+  chrome.alarms.create(ALARM, { periodInMinutes: 1 });
 });
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
@@ -98,13 +101,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
   if (msg?.type === "resume-deliveries") {
-    resumeBrowserResults().then((processed) => sendResponse({ ok: true, processed }))
+    resumeBrowserResults().then((counts) => sendResponse({ ok: true, ...counts }))
       .catch((error) => sendResponse(messageError(error)));
     return true;
   }
   if (msg?.type === "drain") {
     drainQueue(true)
-      .then((n) => sendResponse({ ok: true, processed: n }))
+      .then((counts) => sendResponse({ ok: true, ...counts }))
       .catch((error) => sendResponse(messageError(error)));
     return true; // async reply
   }
@@ -210,23 +213,22 @@ async function discardBrowserResults(): Promise<void> {
   finally { draining = false; }
 }
 
-async function resumeBrowserResults(): Promise<number> {
+async function resumeBrowserResults(): Promise<ReadCounts> {
   if (draining) throw new Error("Pause the current reading before sending its original results");
   draining = true;
   try {
     const settings = await loadSettings();
     const owner = await ownerKey(settings);
-    let processed = 0;
+    const counts = { stored: 0, failed: 0 };
     for (const delivery of await readDeliveries()) {
       if (delivery.owner !== owner) throw new Error("Use the original saved connection before sending these results");
-      await acknowledge(delivery, { settings }, true);
-      processed += 1;
+      counts[await acknowledge(delivery, { settings }, true) ? "stored" : "failed"] += 1;
     }
-    return processed;
+    return counts;
   } finally { draining = false; }
 }
 
-async function acknowledge(delivery: PendingDelivery, context: RequestContext, recovering = false): Promise<void> {
+async function acknowledge(delivery: PendingDelivery, context: RequestContext, recovering = false): Promise<boolean> {
   try {
     if (recovering) {
       try {
@@ -236,14 +238,15 @@ async function acknowledge(delivery: PendingDelivery, context: RequestContext, r
           throw new ApiError("The original browser result could not be confirmed", 200, "invalid");
         }
         await removeDelivery(delivery.body.request_id);
-        return;
+        return receipt.result.stored;
       } catch (error) {
         if (!(error instanceof ApiError) || error.status !== 404) throw error;
       }
       if (delivery.rejected) throw new Error(delivery.error || "Review the pending browser result in settings");
     }
-    await api.queueComplete(delivery.body, context);
+    const result = await api.queueComplete(delivery.body, context);
     await removeDelivery(delivery.body.request_id);
+    return result.stored;
   } catch (error) {
     if (!(error instanceof DOMException && error.name === "AbortError")) {
       const rejected = error instanceof ApiError && [400, 404, 409, 422].includes(error.status)
@@ -256,15 +259,15 @@ async function acknowledge(delivery: PendingDelivery, context: RequestContext, r
 }
 
 /** Pull leased items, render each in a background tab, hand the text back. */
-export async function drainQueue(manual = false): Promise<number> {
+export async function drainQueue(manual = false): Promise<ReadCounts> {
+  const counts = { stored: 0, failed: 0 };
   if (draining) {
     if (manual) throw new Error("Page reading is already running; pause it or wait for it to finish");
-    return 0;
+    return counts;
   }
   draining = true;
   const controller = new AbortController();
   activeController = controller;
-  let done = 0;
   let problem = "";
   let items: QueueItem[] = [];
   let index = 0;
@@ -275,7 +278,7 @@ export async function drainQueue(manual = false): Promise<number> {
     const s = settings = activeSettings = await loadSettings();
     if (!s.channelB || s.paused) {
       if (manual) throw new Error(s.paused ? "Page reading is paused; resume it in settings" : "Allow page reading in settings first");
-      return 0;
+      return counts;
     }
     if (!await chrome.permissions.contains({ origins: requiredOrigins(s.endpoint, true) })) {
       throw new ApiError("Website access is missing; allow page reading in settings", 0, "permission");
@@ -287,48 +290,50 @@ export async function drainQueue(manual = false): Promise<number> {
       if (delivery.owner !== owner) {
         throw new Error("Pending results belong to another saved connection; review them in settings");
       }
-      await acknowledge(delivery, context, true);
-      done += 1;
+      counts[await acknowledge(delivery, context, true) ? "stored" : "failed"] += 1;
     }
-    if (controller.signal.aborted) return done;
-    const leased = await api.queueNext(BATCH, context);
-    if (leased.busy) {
-      if (manual) throw new Error("Wait for the running Facetmark task before reading queued pages");
-      return done;
-    }
-    items = leased.items;
-    for (; index < items.length; index += 1) {
-      const item = items[index];
-      if (controller.signal.aborted) break;
-      let body: CompleteBody;
-      try {
-        const got = await renderInTab(item.url, controller.signal);
-        body = {
-          bookmark_id: item.bookmark_id,
-          body: got.text,
-          title: got.title,
-          final_url: got.url,
-          lease_id: item.lease_id,
-          source_url: item.url,
-          request_id: `ext-${crypto.randomUUID()}`,
-        };
-      } catch (e) {
-        if (controller.signal.aborted) break;
-        body = {
-          bookmark_id: item.bookmark_id,
-          error: e instanceof Error ? e.message : String(e),
-          lease_id: item.lease_id,
-          source_url: item.url,
-          request_id: `ext-${crypto.randomUUID()}`,
-        };
+    if (controller.signal.aborted) return counts;
+    for (let batch = 0; batch < MAX_BATCHES && !controller.signal.aborted; batch += 1) {
+      const leased = await api.queueNext(BATCH, context);
+      if (leased.busy) {
+        if (manual) throw new Error("Wait for the running Facetmark task before reading queued pages");
+        return counts;
       }
-      const delivery: PendingDelivery = { version: 1, owner, body, savedAt: Date.now() };
-      await putDelivery(delivery);
-      retained.add(item.lease_id);
-      await acknowledge(delivery, context);
-      retained.delete(item.lease_id);
-      done += 1;
-      await progress(done, items.length);
+      items = leased.items;
+      index = 0;
+      for (; index < items.length; index += 1) {
+        const item = items[index];
+        if (controller.signal.aborted) break;
+        let body: CompleteBody;
+        try {
+          const got = await renderInTab(item.url, controller.signal);
+          body = {
+            bookmark_id: item.bookmark_id,
+            body: got.text,
+            title: got.title,
+            final_url: got.url,
+            lease_id: item.lease_id,
+            source_url: item.url,
+            request_id: `ext-${crypto.randomUUID()}`,
+          };
+        } catch (e) {
+          if (controller.signal.aborted) break;
+          body = {
+            bookmark_id: item.bookmark_id,
+            error: e instanceof Error ? e.message : String(e),
+            lease_id: item.lease_id,
+            source_url: item.url,
+            request_id: `ext-${crypto.randomUUID()}`,
+          };
+        }
+        const delivery: PendingDelivery = { version: 1, owner, body, savedAt: Date.now() };
+        await putDelivery(delivery);
+        retained.add(item.lease_id);
+        counts[await acknowledge(delivery, context) ? "stored" : "failed"] += 1;
+        retained.delete(item.lease_id);
+        await progress(index + 1, items.length);
+      }
+      if (items.length < BATCH || (leased.queue?.pending ?? 0) <= (leased.waiting ?? 0)) break;
     }
   } catch (e) {
     if (!controller.signal.aborted) failure = e;
@@ -353,7 +358,7 @@ export async function drainQueue(manual = false): Promise<number> {
     if (problem) await badge("err", problem);
   }
   if (manual && failure) throw failure;
-  return done;
+  return counts;
 }
 
 interface Rendered {

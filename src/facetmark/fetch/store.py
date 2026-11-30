@@ -28,6 +28,7 @@ from ..db import now
 from ..normalize import body_hash
 from ..text import detect_lang, segment, sync_stored_fts
 from .client import DEFER_TO_BROWSER, BatchResult, FetchPolicy, FetchResult, Verdict, fetch_many
+from .extract import CONFIGURATION_ERROR, DESCRIPTION_EXTRACTOR, is_application_configuration
 
 #: A leased queue item is reclaimed after this long. Long enough for a slow page
 #: plus the extension's own settle delay, short enough that a crashed tab does
@@ -91,6 +92,8 @@ def store_body(
     error: str = "",
 ) -> SaveOutcome:
     """Write a body into ``content`` and rebuild both lexical index rows."""
+    if is_application_configuration(body):
+        return SaveOutcome(bookmark_id, stored=False, changed=False)
     bh = body_hash(body)
     prior = _existing_hash(conn, bookmark_id)
     changed = bh != prior
@@ -155,7 +158,12 @@ def save_result(
     channel: str = "a",
     queue_deferred: bool = True,
 ) -> SaveOutcome:
-    if result.verdict is Verdict.OK and result.body:
+    if result.verdict is Verdict.OK and result.body and not is_application_configuration(result.body):
+        if result.extractor == DESCRIPTION_EXTRACTOR and conn.execute(
+            "SELECT 1 FROM content WHERE bookmark_id=? AND body_hash IS NOT NULL AND extractor IS NOT ?",
+            (bookmark_id, DESCRIPTION_EXTRACTOR),
+        ).fetchone():
+            return SaveOutcome(bookmark_id, stored=True, changed=False)
         out = store_body(
             conn, bookmark_id, body=result.body, title=result.title,
             extractor=result.extractor, channel=channel,
@@ -271,7 +279,9 @@ def complete_browser_item(
     error: str = "",
 ) -> SaveOutcome:
     """Accept a body the extension read out of a real tab."""
-    if body and len(body.strip()) >= 1:
+    if is_application_configuration(body):
+        body, error = "", CONFIGURATION_ERROR
+    if body and body.strip():
         out = store_body(conn, bookmark_id, body=body, title=title,
                          extractor="extension", channel="b", final_url=final_url)
         clear_queue_item(conn, bookmark_id, state="done")
@@ -281,7 +291,7 @@ def complete_browser_item(
         "SELECT attempts FROM fetch_queue WHERE bookmark_id=?", (bookmark_id,)
     ).fetchone()
     attempts = row["attempts"] if row else MAX_BROWSER_ATTEMPTS
-    state = "failed" if attempts >= MAX_BROWSER_ATTEMPTS else "pending"
+    state = "failed" if attempts >= MAX_BROWSER_ATTEMPTS or error == "Website verification required" else "pending"
     retry_at = None if state == "failed" else now() + retry_delay_s(attempts)
     conn.execute(
         "UPDATE fetch_queue SET state=?, leased_at=NULL, lease_id=NULL, lease_url=NULL, last_error=?, next_attempt_at=? "

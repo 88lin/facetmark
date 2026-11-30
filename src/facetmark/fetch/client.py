@@ -24,7 +24,16 @@ from enum import Enum
 
 import httpx
 
-from .extract import Extraction, extract, looks_like_wall
+from .extract import (
+    CONFIGURATION_ERROR,
+    DESCRIPTION_EXTRACTOR,
+    Extraction,
+    extract,
+    is_application_configuration,
+    looks_like_wall,
+    meta_description,
+)
+from .response import PLAIN_TEXT_TYPES, media_type, read_text, requires_verification, stream_page
 from .robots import DEFAULT_ROBOTS_TOKEN, RobotsCache
 from .safety import PublicFetchTransport
 
@@ -232,39 +241,36 @@ async def fetch_one(
     sem = await limiter.acquire(host) if limiter else None
     try:
         try:
-            resp = await client.get(url, headers={"User-Agent": pol.user_agent},
-                                    follow_redirects=True)
+            async with stream_page(client, "GET", url, headers={"User-Agent": pol.user_agent}) as resp:
+                details = {"http_status": resp.status_code, "final_url": str(resp.url)}
+                if requires_verification(resp):
+                    return done(verdict=Verdict.VERIFICATION_REQUIRED, **details, error="Website verification required")
+                bad = _verdict_for_status(resp.status_code)
+                if bad is not None:
+                    return done(verdict=bad, **details, error=f"HTTP {resp.status_code}")
+
+                ctype = media_type(resp)
+                plain_text = ctype in PLAIN_TEXT_TYPES
+                if ctype and not plain_text and ctype != "application/json" and "html" not in ctype and "xml" not in ctype:
+                    return done(verdict=Verdict.NOT_HTML, **details, error=resp.headers["content-type"])
+                text = await read_text(resp, pol.max_bytes)
         except Exception as exc:  # noqa: BLE001 - mapped to a verdict below
             v, msg = _classify_exception(exc)
             return done(verdict=v, error=msg)
 
-        if (resp.headers.get("x-amzn-waf-action", "").lower() in {"challenge", "captcha"}
-                or resp.headers.get("cf-mitigated", "").lower() == "challenge"):
-            return done(verdict=Verdict.VERIFICATION_REQUIRED, http_status=resp.status_code,
-                        final_url=str(resp.url), error="Website verification required")
-
-        bad = _verdict_for_status(resp.status_code)
-        if bad is not None:
-            return done(verdict=bad, http_status=resp.status_code,
-                        final_url=str(resp.url), error=f"HTTP {resp.status_code}")
-
-        ctype = resp.headers.get("content-type", "")
-        media_type = ctype.partition(";")[0].strip().lower()
-        plain_text = media_type in {"text/plain", "text/markdown"}
-        if media_type and not plain_text and "html" not in media_type and "xml" not in media_type:
-            return done(verdict=Verdict.NOT_HTML, http_status=resp.status_code,
-                        final_url=str(resp.url), error=ctype)
-        raw = resp.content
-        if len(raw) > pol.max_bytes:
-            return done(verdict=Verdict.TOO_LARGE, http_status=resp.status_code,
-                        final_url=str(resp.url), error=f"{len(raw)} bytes")
+        if text is None:
+            return done(verdict=Verdict.TOO_LARGE, **details, error=f"Body exceeds {pol.max_bytes} bytes")
+        if is_application_configuration(text):
+            return done(verdict=Verdict.EMPTY, **details, error=CONFIGURATION_ERROR)
+        if ctype == "application/json":
+            return done(verdict=Verdict.NOT_HTML, **details, error=ctype)
         if plain_text:
-            body = resp.text.strip()
-            return done(verdict=Verdict.OK if body else Verdict.EMPTY, http_status=resp.status_code,
-                        final_url=str(resp.url), title=title_hint, extractor="plain-text", body=body)
+            body = text.strip()
+            return done(verdict=Verdict.OK if body else Verdict.EMPTY, **details,
+                        title=title_hint, extractor="plain-text", body=body)
 
         try:
-            html = resp.text
+            html = text
             ex: Extraction = extract(html, url=str(resp.url), title_hint=title_hint)
         except Exception as exc:  # noqa: BLE001 - a bad page must not end the crawl
             # The request succeeded; our parser did not. That is the same
@@ -273,6 +279,11 @@ async def fetch_one(
             return done(verdict=Verdict.EMPTY, http_status=resp.status_code,
                         final_url=str(resp.url),
                         error=f"extraction failed: {type(exc).__name__}: {exc}")
+        if ex.extractor in {"none", "metadata"} or (not ex.ok and len(html) >= SMALL_DOC_BYTES):
+            description = meta_description(html)[:1000].strip()
+            if len(description) >= 60 and not looks_like_wall(html, description) and not is_application_configuration(description):
+                return done(verdict=Verdict.OK, **details, title=ex.title,
+                            extractor=DESCRIPTION_EXTRACTOR, body=description)
         if looks_like_wall(html, ex.text):
             return done(verdict=Verdict.WALL, http_status=resp.status_code,
                         final_url=str(resp.url), title=ex.title,

@@ -168,10 +168,13 @@ export default function Reader({
   }, []);
   useLayoutEffect(() => { if (readingMenu.current) readingMenu.current.open = false; }, [selected, tab, compact]);
   const scroller = useRef<HTMLDivElement>(null);
+  const sourceDetails = useRef<HTMLDetailsElement>(null);
+  const [sourceExpanded, setSourceExpanded] = useState(false);
   const scrollPositions = useRef<Record<string, number>>({});
   const tabs = useTabIndicator(`${tab}-${language}`);
   const titleOnly = record?.indexed?.summary_basis === "title";
   const hasSummary = Boolean(record?.summary);
+  const longSource = (record?.body_text?.length ?? 0) > 8_000;
   const paragraphs = useMemo(
     () =>
       (record?.body_text || "")
@@ -197,6 +200,9 @@ export default function Reader({
     if (scroller.current) scroller.current.scrollTop = 0;
   }, [selected]);
   useLayoutEffect(() => {
+    setSourceExpanded(!longSource);
+  }, [selected, tab, longSource]);
+  useLayoutEffect(() => {
     if (scroller.current) scroller.current.scrollTop = scrollPositions.current[tab] || 0;
   }, [tab]);
   const changeTab = (value: string) => {
@@ -204,7 +210,7 @@ export default function Reader({
     setTab(value);
   };
   const outlineSections = useMemo(() => sections.slice(1), [sections]);
-  const showOutline = focus && tab === "body" && !pending && !error && outlineSections.length > 1;
+  const showOutline = focus && sourceExpanded && tab === "body" && !pending && !error && outlineSections.length > 1;
   const visibleRecord = record || hit;
   const managed = Boolean(record?.managed_externally || record?.source === "karakeep");
   const canProcess = Boolean(record && !record.privacy_skipped && onAction);
@@ -216,6 +222,8 @@ export default function Reader({
     : summaryError;
   const fakeIp = fetchError.startsWith("DNS lookup returned a Fake-IP");
   const verification = fetchError === "Website verification required";
+  const configuration = fetchError === "Page returned application configuration";
+  const browserPending = Boolean(record?.indexed?.browser_pending);
   const sourceInput = record && !record.body_text && canProcess && !managed && onSourceSaved &&
     <SourceTextInput key={record.bookmark_id} record={record} disabled={running || processingDisabled} onSaved={onSourceSaved}/>;
   const fetchFeedback = fetchError && <div className="reader-fetch-feedback" role="status">
@@ -223,12 +231,17 @@ export default function Reader({
       : verification ? t("网站要求在浏览器中完成验证。", "The site requires verification in your browser.")
         : t("未取得网页正文。", "Source text could not be fetched.")}</p>
       {!verification && <p className="reader-fetch-reason">{fakeIp ? t(
-        "本机 DNS 返回了代理的 Fake-IP。请检查 FlClash 的虚拟网卡和系统代理，再到设置的「正文抓取」打开兼容选项后重试。",
-        "Local DNS returned a proxy Fake-IP. Check the FlClash tunnel and system proxy, then enable compatibility under Page fetching in Settings and retry.",
-      ) : fetchError === "empty" ? t("网页响应里没有可提取的正文。", "The response contains no readable text.") : fetchError}</p>}
-      {!record?.body_text && canProcess && <p>{t(
+        "本机 DNS 返回了代理分配的虚拟地址。请开启系统 HTTP 代理，再到「设置 → 正文抓取」启用系统代理并重试。",
+        "Local DNS returned a synthetic address. Enable your system HTTP proxy and turn on system proxy fetching in Settings before retrying.",
+      ) : configuration ? t("网页返回了应用配置，未取得可读正文。", "The page returned application configuration instead of readable text.")
+        : fetchError === "empty" ? t("网页响应里没有可提取的正文。", "The response contains no readable text.") : fetchError}</p>}
+      {!record?.body_text && canProcess && verification && <p>{t(
         "在浏览器打开原网页，看到正文后，在 Facetmark 扩展中点「保存当前页正文」。",
         "Open the original page in your browser. Once its content is visible, select Save page text in the Facetmark extension.",
+      )}</p>}
+      {!record?.body_text && canProcess && browserPending && !verification && <p>{t(
+        "已进入批量读取队列。在扩展设置中启用浏览器读取后，扩展会自动处理排队页面。",
+        "This page is queued. Enable browser reading in the extension to process queued pages automatically.",
       )}</p>}
     </div>
     {!record?.body_text && canProcess && <CapsuleButton type="button" className="secondary" onClick={onRetry}>
@@ -260,7 +273,7 @@ export default function Reader({
       </div>
     );
   else if (tab === "body")
-    content = record?.body_text || hasSummary ? (
+    content = record?.body_text || record?.source_description || hasSummary ? (
       <>
       {hasSummary ? <section id="reader-summary" className="reader-summary" aria-label={t("AI 概览", "AI overview")}>
         <div className="reader-section-heading">
@@ -271,6 +284,7 @@ export default function Reader({
               const container = scroller.current;
               const heading = container?.querySelector<HTMLElement>(".reader-source h2");
               if (!container || !heading) return;
+              if (sourceDetails.current) sourceDetails.current.open = true;
               heading.focus({ preventScroll: true });
               scrollToReaderSection(container, heading, reduced ? "instant" : "smooth");
             }}><FileText size={15}/>{t("原文", "Source")}</CapsuleButton>}
@@ -284,7 +298,8 @@ export default function Reader({
         <p className="reader-summary-basis">{titleOnly ? t("历史标题推断 · 当时未读取正文", "Earlier title inference · Source text was unavailable")
           : record?.indexed?.summary_basis === "karakeep" ? t("来自 Karakeep 的摘要", "Summary from Karakeep")
             : record?.summary_stale ? t("上次保存的摘要 · 正文已变化", "Previous summary · Source text has changed")
-              : t("基于保存的原文生成", "Generated from saved source text")}</p>
+              : record?.indexed?.summary_basis === "description" ? t("基于网页提供的简介", "Based on the publisher’s page description")
+                : t("基于保存的原文生成", "Generated from saved source text")}</p>
         <p className="reader-summary-text">{record?.summary}</p>
         {!!record?.key_points?.length && <ul>{record.key_points.map((point, i) => <li key={i}>{point}</li>)}</ul>}
       </section> : canProcess && <div className="reader-summary-invitation">
@@ -301,7 +316,10 @@ export default function Reader({
       <section id="reader-source" className="reader-source" aria-label={t("保存的原文", "Saved source text")}>
       <div className="reader-section-heading"><h2 tabIndex={-1}><FileText size={16}/>{t("保存的原文", "Saved source text")}</h2></div>
       {fetchFeedback}
-      {record?.body_text ? <div className="body-text">
+      {record?.body_text ? <details className="reader-original" key={selected} ref={sourceDetails} open={sourceExpanded}
+        onToggle={event => setSourceExpanded(event.currentTarget.open)}>
+        <summary>{sourceExpanded ? t("收起全文", "Hide full text") : t("展开全文", "Show full text")}</summary>
+        <div className="body-text">
         {paragraphs.map((p, i) =>
           /^#{1,3}\s+[^\n]+$/.test(p.trim()) ? (
             <h2 id={`reader-section-${i}`} key={i}>
@@ -311,8 +329,10 @@ export default function Reader({
             <p key={i}>{p}</p>
           ),
         )}
-      </div> : <div className="reader-source-missing">
-        {!fetchError && <p>{t("正文尚未保存，提取后可在这里接着读。", "Source text has not been saved. Fetch it to continue reading here.")}</p>}
+      </div></details> : <div className="reader-source-missing">
+        {record?.source_description ? <details className="reader-original"><summary>{t("查看网页简介", "View page description")}</summary>
+          <p>{record.source_description}</p></details>
+          : !fetchError && <p>{t("正文尚未保存，提取后可在这里接着读。", "Source text has not been saved. Fetch it to continue reading here.")}</p>}
         {canProcess && !fetchError && <CapsuleButton className="secondary" disabled={running || processingDisabled}
           onClick={() => onAction?.({ kind: "process", mode: "fetch", ids: [selected!] })}>
           <FileText size={15}/>{t("提取这篇正文", "Fetch this page")}
@@ -640,7 +660,7 @@ export default function Reader({
               )}
             </div>
           </div>
-          {!pending && !error && tab === "body" && record?.body_text && <ScrollProgress
+          {!pending && !error && tab === "body" && sourceExpanded && record?.body_text && <ScrollProgress
             containerRef={scroller}
             sections={tab === "body" ? sections : []}
             contentKey={`${selected}-${tab}`}

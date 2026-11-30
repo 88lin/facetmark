@@ -16,6 +16,7 @@ from itertools import islice
 
 from ..config import Settings, get_settings
 from ..db import jdump, now
+from ..fetch.extract import DESCRIPTION_EXTRACTOR
 from ..providers import Provider, ProviderError, get_provider
 from ..text import sync_fts, truncate_head_tail
 from .prompts import SYSTEM, build_user_prompt, resolve_summary_language, summary_prompt_hash
@@ -30,6 +31,7 @@ class Target:
     folder: str
     body: str
     source_hash: str
+    description_only: bool = False
 
 
 @dataclass(slots=True)
@@ -95,7 +97,7 @@ def iter_targets(
         body_sql = (f"CASE WHEN length(c.body_text)<={body_chars} THEN c.body_text ELSE "
                     f"substr(c.body_text,1,{head})||' … '||substr(c.body_text,-{tail},{tail}) END") if body_chars else "''"
     sql = (
-        f"SELECT b.id, b.url, b.title, b.folder, {body_sql} AS body_text, c.body_hash, e.source_hash, e.summary, e.prompt_hash, e.basis, "
+        f"SELECT b.id, b.url, b.title, b.folder, {body_sql} AS body_text, c.body_hash, c.extractor, e.source_hash, e.summary, e.prompt_hash, e.basis, "
         "EXISTS(SELECT 1 FROM enrichment_failure ef WHERE ef.bookmark_id=b.id) AS failed "
         "FROM bookmark b "
         "LEFT JOIN content c    ON c.bookmark_id = b.id "
@@ -109,7 +111,7 @@ def iter_targets(
                 and (prompt_hash is None or r["prompt_hash"] == prompt_hash)):
             continue
         yield Target(r["id"], r["url"], r["title"] or "", r["folder"] or "",
-                     r["body_text"] or "", sh)
+                     r["body_text"] or "", sh, r["extractor"] == DESCRIPTION_EXTRACTOR)
         count += 1
         if limit is not None and count >= limit:
             break
@@ -159,7 +161,7 @@ def store_enrichment(
         """,
         (target.bookmark_id, enr.summary, jdump(enr.key_points), jdump(enr.entities),
          jdump(enr.topics), enr.utility, enr.content_type,
-         "title" if not target.body else "body",
+         "description" if target.description_only else ("body" if target.body else "title"),
          target.source_hash, model, now(), enr.ai_title, language, prompt_hash),
     )
     conn.execute("DELETE FROM enrichment_failure WHERE bookmark_id=?", (target.bookmark_id,))
@@ -224,6 +226,7 @@ async def enrich_all(
             body=truncate_head_tail(t.body, budget),
             n_queries=s.intent_generate_n,
             language=language, custom_prompt=s.summary_prompt,
+            description_only=t.description_only,
         )
         payload = await prov.chat_json(SYSTEM, prompt)
         result = coerce(payload, max_queries=s.intent_generate_n)

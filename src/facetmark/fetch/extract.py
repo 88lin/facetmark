@@ -23,6 +23,8 @@ from dataclasses import dataclass
 #: Below this many characters, a tier is treated as having failed and the next
 #: one is tried. Cookie banners and "enable JavaScript" pages land here.
 MIN_USEFUL_CHARS = 200
+CONFIGURATION_ERROR = "Page returned application configuration"
+DESCRIPTION_EXTRACTOR = "page-description"
 
 _WS = re.compile(r"[ \t\u00a0]+")
 _BLANKS = re.compile(r"\n{3,}")
@@ -114,6 +116,12 @@ def meta_description(html: str) -> str:
     return _unescape(m.group(1)) if m else ""
 
 
+def is_application_configuration(text: str) -> bool:
+    start = text.lstrip("\ufeff \r\n\t")[:2000]
+    return (start.startswith("{") and '"pageType"' in start and '"featureFlags"' in start
+            and any(key in start for key in ('"sessionToken"', '"accessToken"', '"csrf"')))
+
+
 def looks_like_wall(html: str, body: str) -> bool:
     """A 200 that is really a bot check, a login gate or a JS shell.
 
@@ -175,10 +183,14 @@ def extract(html: str, *, url: str | None = None, title_hint: str = "") -> Extra
     failures: list[str] = []
 
     body = _guard("trafilatura", lambda: _try_trafilatura(html, url), failures)
+    if is_application_configuration(body):
+        body = ""
     if len(body) >= MIN_USEFUL_CHARS:
         return Extraction(body, title, "trafilatura", looks_like_wall(html, body))
 
     alt = _guard("readability", lambda: _try_readability(html), failures)
+    if is_application_configuration(alt):
+        alt = ""
     if len(alt) >= MIN_USEFUL_CHARS:
         return Extraction(alt, title, "readability", looks_like_wall(html, alt),
                           tuple(failures))

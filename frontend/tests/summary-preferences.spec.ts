@@ -35,6 +35,25 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/*", route => new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort());
 });
 
+test("long original text stays folded and a body excerpt never appears as an AI summary", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("fm-language", "zh"));
+  await page.route("**/bookmark/*?body=true", async route => {
+    const response = await route.fetch(), record = await response.json();
+    return route.fulfill({ response, json: { ...record, summary: "",
+      body_text: "Long original document. ".repeat(800), indexed: { ...record.indexed, summary_basis: "" },
+    } });
+  });
+  await page.goto("/app");
+  await page.locator(".bookmark-preview").first().click();
+  await expect(page.locator(".reader-summary")).toHaveCount(0);
+  const source = page.locator(".reader-source");
+  await expect(source.locator(".body-text")).toBeHidden();
+  await source.getByText("展开全文", { exact: true }).press("Enter");
+  await expect(source.locator(".body-text")).toBeVisible();
+  await source.getByText("收起全文", { exact: true }).press("Space");
+  await expect(source.locator(".body-text")).toBeHidden();
+});
+
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "wait" });
 });

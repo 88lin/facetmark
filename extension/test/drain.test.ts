@@ -12,7 +12,7 @@ import { before, beforeEach, describe, test } from "node:test";
 import { type Stub, install, reset, within } from "./stub.ts";
 
 const stub: Stub = install();
-let drainQueue: () => Promise<number>;
+let drainQueue: () => Promise<{ stored: number; failed: number }>;
 
 const ITEM = { bookmark_id: 7, url: "https://example.com/a", title: "A", reason: "wall",
                attempt: 1, lease_id: "current-lease" };
@@ -22,9 +22,9 @@ function serveOneItem(): void {
     status: 200,
     json: { items: [ITEM], queue: { pending: 1 }, waiting: 0 },
   }));
-  stub.routes.set("/queue/complete", () => ({
+  stub.routes.set("/queue/complete", (init) => ({
     status: 200,
-    json: { bookmark_id: 7, stored: true, changed: true, queue: {} },
+    json: { bookmark_id: 7, stored: !JSON.parse(String(init.body)).error, changed: false, queue: {} },
   }));
 }
 
@@ -45,7 +45,7 @@ describe("drainQueue", () => {
   test("reads a page out of a tab and hands the text back", async () => {
     serveOneItem();
     const n = await within(8000, drainQueue());
-    assert.equal(n, 1);
+    assert.deepEqual(n, { stored: 1, failed: 0 });
     assert.deepEqual(stub.tabs.created, ["https://example.com/a"]);
     const [{ request_id, lease_id, source_url, ...complete }] = completions();
     assert.match(String(request_id), /^ext-[a-f0-9-]+$/);
@@ -65,7 +65,7 @@ describe("drainQueue", () => {
     serveOneItem();
     stub.tabs.behaviour = "lastError";
     const n = await within(4000, drainQueue());
-    assert.equal(n, 1);
+    assert.deepEqual(n, { stored: 0, failed: 1 });
     const [done] = completions();
     assert.equal(done.bookmark_id, 7);
     assert.match(String(done.error), /No tab with id/);
@@ -76,7 +76,7 @@ describe("drainQueue", () => {
     serveOneItem();
     stub.tabs.behaviour = "noTab";
     const n = await within(4000, drainQueue());
-    assert.equal(n, 1);
+    assert.deepEqual(n, { stored: 0, failed: 1 });
     assert.match(String(completions()[0].error), /would not open a tab/);
   });
 
@@ -84,15 +84,35 @@ describe("drainQueue", () => {
     serveOneItem();
     stub.page = { text: "   ", title: "", url: "" };
     const n = await within(8000, drainQueue());
-    assert.equal(n, 1);
+    assert.deepEqual(n, { stored: 0, failed: 1 });
     assert.match(String(completions()[0].error), /no readable text/);
     assert.equal(stub.tabs.removed.length, 1);
+  });
+
+  test("a single run drains multiple batches and counts pages the service declined", async () => {
+    const entries = Array.from({ length: 4 }, (_, i) => ({
+      ...ITEM, bookmark_id: 7 + i, lease_id: `lease-${i}`, url: `${ITEM.url}/${i}`,
+    }));
+    let batches = 0;
+    stub.routes.set("/queue/next", () => ({
+      status: 200, json: ++batches === 1
+        ? { items: entries.slice(0, 3), queue: { pending: 1 }, waiting: 0 }
+        : { items: entries.slice(3), queue: {}, waiting: 0 },
+    }));
+    stub.routes.set("/queue/complete", (init) => {
+      const { bookmark_id } = JSON.parse(String(init.body));
+      return { status: 200, json: { bookmark_id, stored: bookmark_id !== 8, changed: false, queue: {} } };
+    });
+    assert.deepEqual(await within(12000, drainQueue()), { stored: 3, failed: 1 });
+    assert.equal(batches, 2);
+    assert.deepEqual(stub.badges.filter(text => text.includes("/")), ["1/3", "2/3", "3/3", "1/1"]);
+    assert.equal(stub.tabs.removed.length, 4);
   });
 
   test("paused means no request at all, not a request that is thrown away", async () => {
     serveOneItem();
     stub.settings.paused = true;
-    assert.equal(await within(2000, drainQueue()), 0);
+    assert.deepEqual(await within(2000, drainQueue()), { stored: 0, failed: 0 });
     assert.deepEqual(stub.calls, []);
     assert.deepEqual(stub.tabs.created, []);
   });
@@ -100,13 +120,13 @@ describe("drainQueue", () => {
   test("channel B switched off is also silent", async () => {
     serveOneItem();
     stub.settings.channelB = false;
-    assert.equal(await within(2000, drainQueue()), 0);
+    assert.deepEqual(await within(2000, drainQueue()), { stored: 0, failed: 0 });
     assert.deepEqual(stub.calls, []);
   });
 
   test("a server that is down is not an error the user has to see", async () => {
     stub.routes.set("/queue/next", () => ({ status: 503, json: {} }));
-    assert.equal(await within(2000, drainQueue()), 0);
+    assert.deepEqual(await within(2000, drainQueue()), { stored: 0, failed: 0 });
     assert.deepEqual(stub.titles, [], "no badge title for something that retries by itself");
   });
 
@@ -114,7 +134,7 @@ describe("drainQueue", () => {
     // It will never fix itself. Without a signal, channel B is
     // indistinguishable from channel B having nothing to do.
     stub.routes.set("/queue/next", () => ({ status: 401, json: {} }));
-    assert.equal(await within(2000, drainQueue()), 0);
+    assert.deepEqual(await within(2000, drainQueue()), { stored: 0, failed: 0 });
     assert.equal(stub.titles.length, 1);
     assert.match(stub.titles[0], /pairing token rejected/);
   });

@@ -408,6 +408,38 @@ class TestFetchOne:
 
 
 class TestFetchMany:
+    async def test_oversize_and_redirect_bodies_do_not_hold_up_a_batch(self):
+        class Body(httpx.AsyncByteStream):
+            def __init__(self):
+                self.reads = 0
+                self.closed = False
+
+            async def __aiter__(self):
+                for _ in range(4):
+                    self.reads += 1
+                    yield b"x" * 600
+
+            async def aclose(self):
+                self.closed = True
+
+        redirect, oversized = Body(), Body()
+
+        def response(request):
+            if request.url.path == "/redirect":
+                return httpx.Response(302, headers={"location": "/big"}, stream=redirect)
+            if request.url.path == "/big":
+                return httpx.Response(200, stream=oversized)
+            return httpx.Response(200, text="Ordinary text", headers={"content-type": "text/plain"})
+
+        urls = ["https://example.com/redirect", "https://example.com/next"]
+        async with httpx.AsyncClient(transport=httpx.MockTransport(response)) as client:
+            batch = await fetch_many(urls, client=client, policy=FetchPolicy(
+                max_bytes=1000, concurrency=1, respect_robots=False, per_host_min_interval_s=0))
+        assert [(item.verdict, item.body) for item in batch.results] == [
+            (Verdict.TOO_LARGE, ""), (Verdict.OK, "Ordinary text")]
+        assert redirect.closed and redirect.reads == 0
+        assert oversized.closed and oversized.reads == 2
+
     @respx.mock
     async def test_results_come_back_in_input_order(self):
         urls = [f"https://example.com/{i}" for i in range(12)]

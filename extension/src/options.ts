@@ -181,10 +181,16 @@ function action(kind: string, message: object, notice: (result: Record<string, u
   })();
 }
 
-$("#drain").addEventListener("click", () => action("drain", { type: "drain" }, (result) => {
-  if (!Number.isSafeInteger(result.processed) || Number(result.processed) < 0) throw new ApiError(t("opt.badResponse"), 200, "invalid");
-  setNote(result.processed ? "opt.fetchFinished" : saved?.paused ? "opt.pauseSaved" : "opt.nothingReady", Number(result.processed));
-}));
+function readingResult(result: Record<string, unknown>): void {
+  const { stored, failed } = result;
+  if (typeof stored !== "number" || typeof failed !== "number"
+    || !Number.isSafeInteger(stored) || !Number.isSafeInteger(failed) || stored < 0 || failed < 0) {
+    throw new ApiError(t("opt.badResponse"), 200, "invalid");
+  }
+  setNote(stored || failed ? "opt.fetchFinished" : saved?.paused ? "opt.pauseSaved" : "opt.nothingReady", stored, failed);
+}
+
+$("#drain").addEventListener("click", () => action("drain", { type: "drain" }, readingResult));
 $("#refresh").addEventListener("click", () => { setNote(""); void refresh(); });
 $("#reload-settings").addEventListener("click", () => {
   if (busy || (!$("#connection-draft").hidden && !window.confirm(t("opt.reloadConfirm")))) return;
@@ -196,10 +202,7 @@ $("#confirm").addEventListener("click", () => action("confirm", { type: "confirm
   if (!Number.isSafeInteger(result.confirmed) || Number(result.confirmed) < 0) throw new ApiError(t("opt.badResponse"), 200, "invalid");
   setNote(result.confirmed ? "opt.confirmed" : "opt.notConfirmed", Number(result.confirmed));
 }));
-$("#retry-results").addEventListener("click", () => action("recover", { type: "resume-deliveries" }, (result) => {
-  if (!Number.isSafeInteger(result.processed) || Number(result.processed) < 0) throw new ApiError(t("opt.badResponse"), 200, "invalid");
-  setNote("opt.resultsSent", Number(result.processed));
-}));
+$("#retry-results").addEventListener("click", () => action("recover", { type: "resume-deliveries" }, readingResult));
 $("#discard").addEventListener("click", () => {
   if (!busy && window.confirm(t("opt.discardConfirm"))) action("discard", { type: "discard-deliveries" }, () => setNote("opt.discarded"));
 });

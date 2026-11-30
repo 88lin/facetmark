@@ -515,7 +515,7 @@ with sync_playwright() as playwright:
             'page_errors': link_errors, 'writes': interaction_writes, 'evidence': interaction_evidence,
         }, ensure_ascii=False, indent=2), encoding='utf-8')
     page.evaluate("location.hash = '#settings/models'")
-    compatibility = page.get_by_role('checkbox', name='兼容 FlClash Fake-IP', exact=True)
+    compatibility = page.get_by_role('checkbox', name='通过系统代理抓取网页', exact=True)
     save_processing = page.get_by_role('button', name='保存处理设置', exact=True)
     expect(compatibility).to_be_enabled(timeout=15000)
     expect(compatibility).not_to_be_checked()

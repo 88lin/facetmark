@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, model_validator
 
 from .db import in_chunks, jdump, jload, now
-from .normalize import normalize_url
+from .normalize import body_hash, normalize_url
 from .text import sync_stored_fts
 
 Short = Annotated[str, Field(max_length=2048)]
@@ -42,6 +42,7 @@ class SavedEnrichment(BaseModel):
     basis: Short = ""
     model: Short = ""
     source_hash: Short = ""
+    retained_for_url: Short = ""
     created_at: Stamp | None = None
 
 
@@ -143,6 +144,7 @@ def export_conversations(conn: sqlite3.Connection, ids: list[int], *, all_scope:
 
 
 def restore(conn: sqlite3.Connection, prepared, stats) -> None:
+    from .fetch.extract import CONFIGURATION_ERROR, is_application_configuration
     from .fetch.store import clear_queue_item, store_body
 
     reading, conversations = prepared
@@ -155,6 +157,9 @@ def restore(conn: sqlite3.Connection, prepared, stats) -> None:
         import_note(conn, bid, record.note, legacy_text=record.legacy_note_text, saved=record.note_saved)
         body = conn.execute("SELECT body_text,body_hash FROM content WHERE bookmark_id=?", (bid,)).fetchone()
         incoming = record.content
+        if incoming and incoming.body_text and is_application_configuration(incoming.body_text):
+            stats.warnings.append(CONFIGURATION_ERROR)
+            incoming = None
         if incoming and incoming.body_text and not (body and body["body_text"]):
             store_body(conn, bid, body=incoming.body_text, extractor=incoming.extractor or "backup",
                        channel=incoming.fetch_channel or "backup", http_status=incoming.http_status,
@@ -167,9 +172,17 @@ def restore(conn: sqlite3.Connection, prepared, stats) -> None:
         existing = conn.execute("SELECT * FROM enrichment WHERE bookmark_id=?", (bid,)).fetchone()
         derived = record.derived
         if derived and derived.summary and not (existing and existing["summary"]):
-            expected = body["body_hash"] if body and body["body_hash"] else conn.execute(
+            current_hash = body["body_hash"] if body else None
+            title_hash = conn.execute(
                 "SELECT fm_title_hash(?,?)", (bookmark["title"], bookmark["url"])).fetchone()[0]
-            if derived.source_hash != expected and derived.basis != "karakeep":
+            expected = title_hash if derived.basis == "title" else current_hash or title_hash
+            retained = (
+                derived.basis in {"body", "description"}
+                and derived.retained_for_url == bookmark["url_hash"]
+                and len(derived.source_hash) == 64 and all(c in "0123456789abcdef" for c in derived.source_hash)
+                and incoming is not None and incoming.body_text and current_hash == body_hash(incoming.body_text)
+            )
+            if derived.source_hash != expected and not retained and derived.basis != "karakeep":
                 stats.warnings.append("Saved summary skipped because its source differs from the current page")
             else:
                 from .library import retire_derived
@@ -177,12 +190,15 @@ def restore(conn: sqlite3.Connection, prepared, stats) -> None:
                 conn.execute("INSERT OR REPLACE INTO enrichment(bookmark_id,summary,key_points,entities,topics,utility,"
                              "content_type,source_hash,model,created_at,basis,ai_title,language,prompt_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                              (bid, derived.summary, jdump(derived.key_points), jdump(derived.entities), jdump(derived.topics),
-                              derived.utility, derived.content_type, expected, derived.model, derived.created_at or now(),
+                              derived.utility, derived.content_type,
+                              "karakeep" if derived.basis == "karakeep" else derived.source_hash,
+                              derived.model, derived.created_at or now(),
                               derived.basis or ("body" if body and body["body_text"] else "title"), derived.ai_title,
                               derived.summary_language, derived.prompt_hash))
                 conn.execute("DELETE FROM enrichment_failure WHERE bookmark_id=?", (bid,))
-                conn.executemany("INSERT INTO intent_query(bookmark_id,text,kept,created_at) VALUES(?,?,0,?)",
-                                 [(bid, text, now()) for text in dict.fromkeys(derived.intent_queries)])
+                if derived.source_hash == (current_hash or title_hash):
+                    conn.executemany("INSERT INTO intent_query(bookmark_id,text,kept,created_at) VALUES(?,?,0,?)",
+                                     [(bid, text, now()) for text in dict.fromkeys(derived.intent_queries)])
                 stats.restored_summaries += 1
         sync_stored_fts(conn, bid)
     for record in conversations:

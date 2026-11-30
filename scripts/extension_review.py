@@ -257,7 +257,7 @@ def review(context, worker, report: dict):
 
     queued = server("/_test/queue", {})
     options.locator("#drain").click()
-    expect(options.locator("#state")).to_contain_text("已处理 1")
+    expect(options.locator("#state")).to_contain_text("已保存 1 页正文，0 页未读到正文")
     row = saved_row(queued["bookmark_id"])
     assert row["queue_state"] == "done" and "Browser extracted paragraph" in row["body_text"]
     until(options, lambda: not any(tab["url"] == queued["url"] for tab in options.evaluate("chrome.tabs.query({})")), "temporary reading tab left behind")

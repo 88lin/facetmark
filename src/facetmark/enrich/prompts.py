@@ -84,7 +84,7 @@ _TEMPLATE = """Read the page below and return a JSON object with exactly these k
                    in the target language. Keep essential proper names.
   "summary"        string, at most 200 characters, in the target language.
                    What the page IS and what it is FOR. Not a topic list.
-  "key_points"     array of 2-5 short strings in the target language. Concrete claims or steps, not
+  "key_points"     {key_points_requirement} in the target language. Concrete claims or steps, not
                    section headings.
   "entities"       array of 0-10 strings. Product names, library names, people,
                    organisations, standards, file formats, model names.
@@ -120,7 +120,7 @@ Entities remain exact source spellings; utility and content_type remain the enum
 Metadata about the saved page:
   title:  {title}
   url:    {url}
-  folder: {folder}
+  folder: {folder}{source_context}
 
 {marker}
 {body}"""
@@ -135,6 +135,7 @@ def build_user_prompt(
     n_queries: int,
     language: str = "zh",
     custom_prompt: str = "",
+    description_only: bool = False,
 ) -> str:
     language = resolve_summary_language(language)
     return _TEMPLATE.format(
@@ -144,6 +145,10 @@ def build_user_prompt(
         folder=folder or "(none)",
         marker=PAGE_MARKER,
         body=body,
+        key_points_requirement="array of 0-2 short strings" if description_only else "array of 2-5 short strings",
+        source_context=("\n\nOnly the publisher's page description is available. Summarize what it actually says. "
+                        "Do not infer features or steps."
+                        if description_only else ""),
         instructions=effective_summary_prompt(language, custom_prompt),
         language=language,
         language_name="简体中文" if language == "zh" else "English",

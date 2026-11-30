@@ -382,6 +382,25 @@ def _v17_health_runs(conn: sqlite3.Connection) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS ix_health_run_started ON health_run(started_at DESC,request_id DESC)")
 
 
+def _v18_remove_application_configuration(conn: sqlite3.Connection) -> None:
+    from .fetch.extract import CONFIGURATION_ERROR, is_application_configuration
+    from .library import retire_derived
+    from .text import sync_stored_fts
+
+    candidates = conn.execute(
+        """SELECT bookmark_id, substr(body_text,1,2006) FROM content
+           WHERE instr(substr(body_text,1,2006), '"featureFlags"') > 0"""
+    )
+    for bookmark_id, text in candidates:
+        if is_application_configuration(text):
+            retire_derived(conn, bookmark_id, keep_summary=True)
+            conn.execute(
+                "UPDATE content SET body_text=NULL,body_seg=NULL,body_hash=NULL,char_count=0,error=? WHERE bookmark_id=?",
+                (CONFIGURATION_ERROR, bookmark_id),
+            )
+            sync_stored_fts(conn, bookmark_id)
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(2, "browser queue remembers when a retry is allowed", _v2_browser_queue_backoff),
     Migration(3, "content vectors remember what they were built from",
@@ -403,6 +422,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(15, "personal reading notes survive fetches, indexing and portable backups", _v15_reading_notes),
     Migration(16, "browser deliveries retain original leases and accepted save receipts", _v16_browser_delivery),
     Migration(17, "link checks retain their accepted run and result across navigation and restart", _v17_health_runs),
+    Migration(18, "remove web application startup configuration from reading copies", _v18_remove_application_configuration),
 )
 
 #: What this build writes into a new database. Derived from the migration list

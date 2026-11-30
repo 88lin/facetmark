@@ -206,6 +206,30 @@ def test_title_only_summary_restores_against_current_title_hash(libraries, setti
     assert derived["intent_queries"] == INTENTS
 
 
+@pytest.mark.parametrize("original_body", [None, BODY])
+def test_retained_summary_survives_full_backup_after_a_body_change(libraries, settings, original_body):
+    source, destination = libraries
+    bid = seed_page(source, settings, body=original_body)
+    original_hash = source.execute("SELECT source_hash FROM enrichment").fetchone()[0]
+    updated = "The saved text has since been replaced with this updated source."
+    library.retire_derived(source, bid, keep_summary=True)
+    fetchstore.store_body(source, bid, body=updated)
+    payload = service.export_bookmarks(source, full=True)
+
+    stats = service.import_content(destination, json.dumps(payload), settings=settings)
+    assert stats["restored_bodies"] == 1 and stats["restored_summaries"] == 1
+    restored = service.bookmark_record(destination, bookmark_id(destination))
+    assert restored["summary"] == SUMMARY
+    assert restored["summary_stale"] is bool(original_body)
+    assert destination.execute("SELECT source_hash FROM enrichment").fetchone()[0] == original_hash
+    assert destination.execute("SELECT count(*) FROM intent_query").fetchone()[0] == 0
+
+    seed_page(destination, settings, url=PAGE + "/other", body=updated, summary=None)
+    other = payload["bookmarks"][0]
+    other["url"] += "/other"
+    assert service.import_content(destination, json.dumps(payload), settings=settings)["restored_summaries"] == 0
+
+
 @pytest.mark.parametrize("source_hash", ["different-page-fingerprint", ""])
 def test_stale_saved_summary_is_skipped_while_saved_body_is_restored(libraries, settings, source_hash):
     source, destination = libraries

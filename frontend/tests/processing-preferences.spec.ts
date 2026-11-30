@@ -62,7 +62,7 @@ test.afterEach(async ({ page }) => {
 test("Fake-IP compatibility is an explicit opt-in and can be switched off again", async ({ page }) => {
   const { writes } = await processingFixture(page, { fetch_fake_ip_dns: false });
   await page.goto("/app#settings");
-  const optIn = page.getByRole("checkbox", { name: "兼容 FlClash Fake-IP", exact: true });
+  const optIn = page.getByRole("checkbox", { name: "通过系统代理抓取网页", exact: true });
   const save = page.getByRole("button", { name: "保存处理设置", exact: true });
   await expect(optIn).not.toBeChecked();
   await expect(save).toBeDisabled();
