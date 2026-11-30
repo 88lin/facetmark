@@ -70,7 +70,7 @@ SMALL_DOC_BYTES = 8_000
 class Verdict(str, Enum):
     OK = "ok"
     EMPTY = "empty"                # 200, but nothing worth indexing
-    WALL = "wall"                  # 200, but a bot check or login gate
+    WALL = "wall"                  # 200, but the static page is only a shell
     VERIFICATION_REQUIRED = "verification_required"
     REFUSED = "refused"            # 401 / 403 / 429
     NOT_FOUND = "not_found"        # 404 / 410
@@ -282,10 +282,12 @@ async def fetch_one(
             return done(verdict=Verdict.EMPTY, http_status=resp.status_code,
                         final_url=str(resp.url),
                         error=f"extraction failed: {type(exc).__name__}: {exc}")
+        if has_access_gate(html, ex.text):
+            return done(verdict=Verdict.VERIFICATION_REQUIRED, **details, error="Website sign-in or verification required")
         if ex.extractor in {"none", "metadata"} or (not ex.ok and len(html) >= SMALL_DOC_BYTES):
             description = meta_description(html)[:1000].strip()
-            if (len(description) >= 30 and not has_access_gate(html, ex.text)
-                    and not has_access_gate(html, description) and not is_application_configuration(description)):
+            if (len(description) >= 30 and not has_access_gate(html, description)
+                    and not is_application_configuration(description)):
                 return done(verdict=Verdict.OK, **details, title=ex.title,
                             extractor=DESCRIPTION_EXTRACTOR, body=description)
         if looks_like_wall(html, ex.text):
@@ -308,12 +310,11 @@ async def fetch_one(
                     final_url=str(resp.url), body=ex.text, title=ex.title,
                     extractor=ex.extractor)
     result = classify(text)
-    if renderer is not None and result.verdict is Verdict.WALL and has_access_gate(text, result.body):
-        return done(verdict=Verdict.VERIFICATION_REQUIRED, **details, error="Website sign-in or verification required")
     if renderer is None or "<script" not in text.lower():
         return result
+    description = result if result.extractor == DESCRIPTION_EXTRACTOR else None
     placeholder = result.body.strip(" .…\n\t").lower() in {"loading", "loading page", "加载中", "正在加载"}
-    if result.verdict not in {Verdict.EMPTY, Verdict.WALL} and not placeholder:
+    if result.verdict not in {Verdict.EMPTY, Verdict.WALL} and not placeholder and description is None:
         return result
     if robots is not None and not (await robots.allows(client, str(resp.url)))[0]:
         return done(verdict=Verdict.ROBOTS_DENIED, **details, error="robots.txt disallows this path")
@@ -321,18 +322,20 @@ async def fetch_one(
         rendered = await renderer.read(client, str(resp.url), text, resp.headers, policy=pol,
                                        limiter=limiter or _HostLimiter(pol), robots=robots)
     except (asyncio.TimeoutError, BrowserTimeout):
-        return done(verdict=Verdict.EMPTY, **details, error="Background page timed out")
+        error = "Background page timed out"
     except Exception as exc:
-        return done(verdict=Verdict.EMPTY, **details, error=RENDERER_UNAVAILABLE
-                    if str(exc) == RENDERER_UNAVAILABLE else "Background browser could not load the page")
-    if rendered:
-        result = classify(rendered)
-        if result.verdict is Verdict.OK:
-            result.extractor = "rendered-" + result.extractor
-            return result
-        if has_access_gate(rendered, result.body):
-            return done(verdict=Verdict.VERIFICATION_REQUIRED, **details, error="Website verification required")
-    return done(verdict=Verdict.EMPTY, **details, error="Rendered page contained no readable text")
+        error = RENDERER_UNAVAILABLE if str(exc) == RENDERER_UNAVAILABLE else "Background browser could not load the page"
+    else:
+        if rendered:
+            result = classify(rendered)
+            if result.verdict is Verdict.VERIFICATION_REQUIRED:
+                return result
+            if result.verdict is Verdict.OK:
+                if result.extractor != DESCRIPTION_EXTRACTOR:
+                    result.extractor = "rendered-" + result.extractor
+                return result
+        error = "Rendered page contained no readable text"
+    return description or done(verdict=Verdict.EMPTY, **details, error=error)
 
 
 @dataclass(slots=True)

@@ -307,7 +307,8 @@ def test_one_summary_batch_renders_public_pages_and_preserves_specific_failures(
         if path == "/article":
             return httpx.Response(200, html=f"<article><p>{article}</p></article>")
         if path == "/app":
-            return httpx.Response(200, html='<title>Course catalog</title><main></main>'
+            return httpx.Response(200, html='<title>Course catalog</title><meta name="description" '
+                                  'content="The course catalog introduction for visiting students."><main></main>'
                                   '<noscript>Enable JavaScript</noscript><script src="/catalog.js"></script>')
         if path == "/catalog.js":
             return httpx.Response(200, headers={"content-type": "text/javascript"}, text=
