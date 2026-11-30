@@ -10,6 +10,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from playwright.sync_api import Error, expect, sync_playwright
+from release_assets import check_installed_readers
+
+from facetmark import __version__
 
 if os.environ.get('GITHUB_ACTIONS') != 'true' or os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted':
     raise SystemExit('Installed WebView inspection is restricted to GitHub-hosted runners')
@@ -177,6 +180,7 @@ with sync_playwright() as playwright:
         'viewport': page.evaluate('({ width: innerWidth, height: innerHeight })'),
         'real_provider_used': False,
     }, indent=2), encoding='utf-8')
+    check_installed_readers(output, __version__, os.environ['GITHUB_SHA'])
 
     # Inspect actual running frames in the installed WebView, not just final
     # screenshots. These steps use only the synthetic library above and never
