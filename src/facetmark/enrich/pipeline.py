@@ -231,7 +231,7 @@ async def enrich_all(
             description_only=t.description_only,
         )
         payload = await prov.chat_json(SYSTEM, prompt)
-        result = coerce(payload, max_queries=s.intent_generate_n)
+        result = coerce(payload, max_queries=s.intent_generate_n, max_key_points=2 if t.description_only else 5)
         if not result.ai_title or not result.summary:
             raise EnrichmentInvalid("reply must include a generated title and summary")
         return result

@@ -275,7 +275,9 @@ def test_batch_summary_filters_configuration_and_uses_an_official_description(cl
             return await fetch_many(urls, client=transport, **kwargs)
 
     monkeypatch.setattr(fetchstore, "fetch_many", fetch_fixture)
-    instances = configure_chat(client, monkeypatch)
+    instances = configure_chat(client, monkeypatch, payload={
+        "title": "Catalog", "summary": description, "key_points": ["Organize reports", "Find reports", "Extra point"],
+    })
     response = client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True})
     assert response.status_code == 200, response.text
     assert wait_job(client)["state"] == "partial"
@@ -283,6 +285,7 @@ def test_batch_summary_filters_configuration_and_uses_an_official_description(cl
     assert "publisher's page description" in instances[0].prompts[0] and raw not in instances[0].prompts[0]
     good = client.get(f"/bookmark/{usable}?body=true").json()
     assert good["summary"] and good["indexed"]["summary_basis"] == "description"
+    assert good["key_points"] == ["Organize reports", "Find reports"]
     assert good["source_description"] == description and good["body_text"] == ""
     bad = client.get(f"/bookmark/{invalid}?body=true").json()
     assert bad["indexed"]["error"] == CONFIGURATION_ERROR and not bad["body_text"] and not bad["summary"]
