@@ -13,6 +13,14 @@ _NO_CHARGE = r"免[费費]|[无無][偿償]|不收[费費]|[无無][需須]付[�
 _PRICE_CLAIM = re.compile(_NO_CHARGE + r"|\b(?:for free|free (?:of charge|admission|access|entry|service|repairs?)|is free)\b", re.I)
 _PRICE_SOURCE = re.compile(_NO_CHARGE + r"|\bfree\b|免收|不收费|without (?:charge|payment)", re.I)
 _DAILY = re.compile(r"\b(?:daily|every day|each day|per day|times? a day|seven days a week)\b|每[天日]|天天", re.I)
+_CLOCK = re.compile(
+    r"(?<!\d)(?:\d{1,2}[:：][0-5]\d(?::[0-5]\d)?(?:\s*[ap]\.?m\.?)?"
+    r"|(?:\d{1,2}|[零〇一二两三四五六七八九十]+)\s*(?:点(?:钟)?|點(?:鐘)?|时|時)|\d{1,2}\s*[ap]\.?m\.?(?![a-z]))", re.I,
+)
+
+
+def _clock_times(text: str) -> set[str]:
+    return {"".join(value.lower().replace("：", ":").split()) for value in _CLOCK.findall(text)}
 
 
 def needs_fact_review(source: str, *claims: str) -> bool:
@@ -21,6 +29,10 @@ def needs_fact_review(source: str, *claims: str) -> bool:
     text = "\n".join(claims)
     if _PRICE_CLAIM.search(text) and not _PRICE_SOURCE.search(source):
         return True
+    if ":" in source or "：" in source:
+        clocks = _clock_times(source)
+        if clocks and not _clock_times(text).issubset(clocks):
+            return True
     if any(day.search(source) for day in _WEEKDAYS):
         if _DAILY.search(text) and not _DAILY.search(source):
             return True

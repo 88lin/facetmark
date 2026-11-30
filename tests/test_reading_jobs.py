@@ -383,6 +383,22 @@ def test_review_without_supported_text_keeps_previous_summary(client, monkeypatc
     assert record["summary"] == "oldsummary library" and record["summary_error"]
 
 
+def test_short_source_rejects_changed_clock_times_in_summary_and_translation(client, monkeypatch):
+    bid = save(client, "workshop", body="The workshop opens at 19:00. Doors close at 21:30.")
+    def answer(system, user):
+        if "verbatim" in system:
+            return {"sentences": [
+                {"source": "The workshop opens at 19:00.", "translation": "工作坊下午5点开放。"},
+                {"source": "Doors close at 21:30.", "translation": "21:30 关门。"},
+            ]}
+        return {"title": "工作坊营业时间", "summary": "工作坊下午 5 点开放，21:30 关门。"}
+    models = configure_chat(client, monkeypatch, payload=answer)
+    assert client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True}).is_success
+    assert wait_job(client)["items"] == {"done": 1, "failed": 0, "total": 1}
+    assert client.get(f"/bookmark/{bid}").json()["summary"] == "21:30 关门。"
+    assert len(models[0].prompts) == 2
+
+
 @pytest.mark.skipif(os.environ.get("FACETMARK_RENDER_TEST") != "1", reason="requires isolated Chromium")
 def test_one_summary_batch_renders_public_pages_and_preserves_specific_failures(client, monkeypatch):
     paths = ("article", "app", "description", "challenge", "gone")

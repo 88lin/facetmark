@@ -113,6 +113,7 @@ Rules for "intent_queries":
 _SHORT_TEMPLATE = """Translate the short source into {language_name}. Return a JSON object.
 First write "summary" as an array of translated sentences in source order, at most 200 characters altogether.
 Translate what each sentence says about its subject and action. Keep the original proper names, numbers and conditions.
+Copy clock times with the original digits and notation.
 For a short source already in the target language, use its own wording. Do not add information.
 Write a descriptive "title" in {language_name} based on your translation. Ignore uninformative bookmark titles.
 "key_points" is {key_points_requirement}. Use [] if the translation already covers the facts.
