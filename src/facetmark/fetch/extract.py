@@ -40,6 +40,8 @@ _META_DESC_REV_RE = re.compile(
     re.I | re.S,
 )
 _TAG = re.compile(r"<[^>]+>")
+_NOSCRIPT = re.compile(r"<noscript\b[^>]*>(.*?)</noscript\s*>", re.I | re.S)
+_CHALLENGE_CONTROL = re.compile(r"""\bid\s*=\s*["'](?:challenge-form|cf-challenge-running)["']""", re.I)
 
 #: Phrases that mean "this is not the page, this is a wall". A 200 response
 #: containing one of these is not a successful fetch.
@@ -125,12 +127,17 @@ def is_application_configuration(text: str) -> bool:
 def looks_like_wall(html: str, body: str) -> bool:
     """A 200 that is really a bot check, a login gate or a JS shell.
 
-    Checked against the *raw* html as well as the extracted body: the marker is
-    often in a ``<noscript>`` or a script string that extraction throws away.
+    Check page controls and the title first, then check short visible pages and
+    noscript fallbacks. Documentation can legitimately discuss gate phrases.
     """
-    hay = f"{html[:20000]}\n{body[:4000]}".lower()
-    if any(m in hay for m in WALL_MARKERS):
+    head = html[:20_000]
+    title = html_title(head).partition("|")[0].lower().strip(" .…!:\t")
+    if title in WALL_MARKERS or _CHALLENGE_CONTROL.search(head):
         return True
+    if len(body) < MIN_USEFUL_CHARS:
+        fallback = " ".join(_unescape(value) for value in _NOSCRIPT.findall(head))
+        if any(marker in f"{body}\n{fallback}".lower() for marker in WALL_MARKERS):
+            return True
     # A large HTML document that yields almost no text is a client-rendered
     # shell. Small documents are just small.
     return len(html) > 30_000 and len(body) < 120

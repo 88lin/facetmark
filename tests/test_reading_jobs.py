@@ -818,7 +818,8 @@ def test_preview_rejects_changed_library_without_reprocessing_valid_summary(clie
     save(client, "before", body="Existing text.", enriched=True)
     configure_chat(client, monkeypatch)
     assert client.post("/admin/jobs/preview", json={"mode": "summarize"}).json()["total"] == 0
-    save(client, "legacy", enriched=True)
+    legacy = save(client, "legacy", enriched=True)
+    fetchstore.record_failure(client.app.state.fm.conn, legacy, verdict=Verdict.DNS_FAIL)
     save(client, "new bookmark without a summary")
     preview = client.post("/admin/jobs/preview", json={"mode": "summarize"}).json()
     assert preview["total"] == 2

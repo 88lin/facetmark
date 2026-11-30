@@ -186,11 +186,16 @@ class TestWallDetection:
     def test_a_wall_marker_only_in_noscript_still_counts(self):
         # Extraction throws <noscript> away, so checking the body alone would
         # miss exactly the pages this is meant to catch.
-        html = "<html><body><noscript>Please enable JavaScript</noscript>" + \
-               f"<article><p>{PROSE}</p></article></body></html>"
-        ex = extract(html, url="https://example.com/n")
-        assert "enable javascript" not in ex.text.lower()
-        assert looks_like_wall(html, ex.text)
+        html = "<html><body><noscript>Please enable JavaScript</noscript><div id='root'></div></body></html>"
+        assert looks_like_wall(html, "")
+
+        article = html.replace("<div id='root'></div>", f"<article><p>{PROSE}</p></article>")
+        assert not looks_like_wall(article, PROSE)
+
+    def test_a_reference_can_discuss_captcha_and_access_denied(self):
+        body = "A troubleshooting guide for access denied responses and verification codes. " + PROSE
+        html = f"<title>Authorization guide</title><article><p>{body}</p></article>"
+        assert not looks_like_wall(html, body)
 
 
 # ---------------------------------------------------------------------------

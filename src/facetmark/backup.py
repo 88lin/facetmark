@@ -20,7 +20,7 @@ Stamp = Annotated[int, Field(ge=0, le=2**63 - 1)]
 
 
 class SavedBody(BaseModel):
-    body_text: str | None = Field(default=None, max_length=2_000_000)
+    body_text: str | None = None
     fetched_at: Stamp | None = None
     extractor: Short | None = None
     fetch_channel: Short | None = None

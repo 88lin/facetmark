@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from facetmark import db, library, service
 from facetmark.api import create_app
+from facetmark.backup import prepare
 from facetmark.configfile import update_config
 from facetmark.fetch import store as fetchstore
 from facetmark.importers import import_bookmarks
@@ -18,6 +19,12 @@ PAGE = "https://portable.test/saved-page"
 BODY = "保存的正文。Portablebackup evidence survives a move to a new library."
 SUMMARY = "目标语言摘要 portablebackupsummary"
 INTENTS = ["如何恢复保存的收藏正文", "portable backup recovery"]
+
+
+def test_backup_accepts_source_text_within_the_page_fetch_limit():
+    text = "x" * 2_100_000
+    reading, _ = prepare([{"url": PAGE, "content": {"body_text": text}}], [])
+    assert reading[0].content.body_text == text
 
 
 @pytest.fixture
