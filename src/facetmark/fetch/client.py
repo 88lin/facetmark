@@ -34,7 +34,7 @@ from .extract import (
     looks_like_wall,
     meta_description,
 )
-from .render import RENDERER_UNAVAILABLE, PublicPageRenderer
+from .render import PublicPageRenderer, RendererUnavailable
 from .response import PLAIN_TEXT_TYPES, media_type, read_text, requires_verification, stream_page
 from .robots import DEFAULT_ROBOTS_TOKEN, RobotsCache
 from .safety import PublicFetchTransport
@@ -323,8 +323,10 @@ async def fetch_one(
                                        limiter=limiter or _HostLimiter(pol), robots=robots)
     except (asyncio.TimeoutError, BrowserTimeout):
         error = "Background page timed out"
-    except Exception as exc:
-        error = RENDERER_UNAVAILABLE if str(exc) == RENDERER_UNAVAILABLE else "Background browser could not load the page"
+    except RendererUnavailable as exc:
+        error = str(exc)
+    except Exception:
+        error = "Background browser could not load the page"
     else:
         if rendered:
             result = classify(rendered)

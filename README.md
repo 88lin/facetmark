@@ -70,6 +70,8 @@ The same React assets ship in CI-built Python wheels and Docker images. Source
 contributors build `frontend/` before packaging; Python end users do not run Node.
 For a standalone Python installation, install the matching background browser once with
 `python -m playwright install --with-deps --only-shell chromium`. Linux rendering requires a working Chromium sandbox.
+On Docker hosts that block it, static pages and publisher descriptions still work. Pair the extension and enable
+**Allow browser page reading** once to process queued JavaScript pages automatically.
 
 ![React workbench with synthetic bookmarks](docs/landing/assets/workbench-en-light.png)
 

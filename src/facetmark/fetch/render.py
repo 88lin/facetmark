@@ -13,6 +13,11 @@ from ..normalize import host_excluded
 from .response import requires_verification
 
 RENDERER_UNAVAILABLE = "Background browser unavailable"
+SANDBOX_UNAVAILABLE = "Background browser sandbox unavailable"
+
+
+class RendererUnavailable(RuntimeError):
+    """An isolated browser could not start on this host."""
 
 
 class PublicPageRenderer:
@@ -21,7 +26,7 @@ class PublicPageRenderer:
         self._launch_lock = asyncio.Lock()
         self._slots = asyncio.Semaphore(2)
         self._driver = self._browser = None
-        self._unavailable = False
+        self._unavailable = ""
 
     async def aclose(self):
         await self._resources.aclose()
@@ -29,7 +34,7 @@ class PublicPageRenderer:
     async def _get_browser(self):
         async with self._launch_lock:
             if self._unavailable:
-                raise RuntimeError(RENDERER_UNAVAILABLE)
+                raise RendererUnavailable(self._unavailable)
             if self._browser and self._browser.is_connected():
                 return self._browser
             try:
@@ -43,8 +48,10 @@ class PublicPageRenderer:
                           "--host-resolver-rules=MAP * ~NOTFOUND"],
                 )
             except (BrowserError, OSError, NotImplementedError) as exc:
-                self._unavailable = True
-                raise RuntimeError(RENDERER_UNAVAILABLE) from exc
+                message = str(exc).lower()
+                self._unavailable = (SANDBOX_UNAVAILABLE if "no usable sandbox" in message
+                                     or "chromium sandboxing failed" in message else RENDERER_UNAVAILABLE)
+                raise RendererUnavailable(self._unavailable) from exc
             self._resources.push_async_callback(self._browser.close)
             return self._browser
 

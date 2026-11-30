@@ -618,6 +618,10 @@ class TestCoerce:
     def test_the_summary_is_capped_not_rejected(self):
         assert len(coerce({"summary": "x" * 500}).summary) == SUMMARY_MAX
 
+    def test_translated_sentences_never_print_a_provider_object_as_prose(self):
+        summary = ["预约后借阅。", {"internal": "metadata"}, "周二领取。"]
+        assert coerce({"summary": summary}).summary == "预约后借阅。 周二领取。"
+
     def test_a_string_where_a_list_was_asked_for_is_split(self):
         e = coerce({"summary": "s", "topics": "python; kubernetes; devops"})
         assert e.topics == ["python", "kubernetes", "devops"]

@@ -241,7 +241,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t facetmark:ci .
+      - run: docker build -t facetmark:ci -t facetmark:local .
+      - name: Read pages with the shipping Compose settings
+        run: docker compose run --rm -T --no-deps facetmark python - < scripts/container_reader_smoke.py
       - name: it starts, and it answers
         # Started under the same constraints compose.yml imposes -- read-only
         # root, a tmpfs /tmp, one writable volume -- because "the image builds"

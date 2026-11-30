@@ -227,6 +227,7 @@ export default function Reader({
     "empty": t("网页响应里没有可提取的正文。", "The response contains no readable text."),
     "Rendered page contained no readable text": t("已在后台加载网页，仍未读到正文。", "The page loaded in the background reader without readable text."),
     "Background browser unavailable": t("后台浏览器未能启动。", "The background browser could not start."),
+    "Background browser sandbox unavailable": t("当前环境无法启动 Chromium 沙箱。", "This host cannot start the Chromium sandbox."),
     "Background page timed out": t("等待网页加载正文超时。", "Timed out waiting for the page text to load."),
     "Background browser could not load the page": t("后台浏览器未能加载此页。", "The background browser could not load this page."),
     "HTTP 404": t("网页不存在（HTTP 404）。", "Page not found (HTTP 404)."),

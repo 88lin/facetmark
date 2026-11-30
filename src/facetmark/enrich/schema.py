@@ -59,10 +59,10 @@ def _as_list(value: object, *, limit: int) -> list[str]:
 
 
 def _as_text(value: object, *, limit: int) -> str:
-    if value is None:
+    if value is None or isinstance(value, dict):
         return ""
     if isinstance(value, (list, tuple)):
-        value = " ".join(str(v) for v in value)
+        value = " ".join(part for part in value if isinstance(part, str))
     s = _WS.sub(" ", str(value)).strip()
     return s[:limit]
 

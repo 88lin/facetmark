@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import hashlib
 
+from .grounding import SHORT_SOURCE_CHARS
+
 PAGE_MARKER = "<<<PAGE>>>"
 
 DEFAULT_SUMMARY_PROMPTS = {
@@ -94,11 +96,8 @@ _TEMPLATE = """Read the page below and return a JSON object with exactly these k
                    capitalisation and spelling, do not translate them, do not
                    expand abbreviations, do not add explanations.
   "topics"         array of 2-6 short subject labels in the target language.
-  "utility"        one of: reference | tutorial | tool | news | opinion |
-                   documentation | paper | dataset | product | entertainment |
-                   other. What the reader would USE this for.
-  "content_type"   one of: article | docs | repo | video | thread | pdf |
-                   slides | landing | forum | other.
+  "utility"        what the reader would use this for; choose a label below.
+  "content_type"   the format of the saved page; choose a label below.
   "intent_queries" array of exactly {n} strings.
 
 Rules for "intent_queries":
@@ -109,8 +108,18 @@ Rules for "intent_queries":
   * Cover different angles: the problem it solves, the situation that leads
     someone here, the comparison it settles, the mistake it prevents.
   * Write all queries in the target language. Proper names may retain their spelling.
-  * Phrase them as questions or as things to look up, not as titles.
+  * Phrase them as questions or as things to look up, not as titles."""
 
+_SHORT_TEMPLATE = """Translate the short source into {language_name}. Return a JSON object.
+First write "summary" as an array of translated sentences in source order, at most 200 characters altogether.
+Translate what each sentence says about its subject and action. Keep the original proper names, numbers and conditions.
+For a short source already in the target language, use its own wording. Do not add information.
+Write a descriptive "title" in {language_name} based on your translation. Ignore uninformative bookmark titles.
+"key_points" is {key_points_requirement}. Use [] if the translation already covers the facts.
+For search, return "entities" (exact original names), "topics" (short labels), "utility" and "content_type" (one label each),
+and "intent_queries" ({n} natural searches someone who forgot the title might type)."""
+
+_SOURCE = """
 Writing instructions:
 {instructions}
 
@@ -118,7 +127,9 @@ OUTPUT_LANGUAGE: {language}
 Required target language: {language_name}. Write the title, summary, key points,
 topics and intent queries in this language even when the source is in another language.
 Use fewer key points when the source supplies fewer facts. Never add a claim to fill the list.
-Entities remain exact source spellings; utility and content_type remain the enum values above.
+Entities keep their exact source spellings. Choose one label for each field:
+utility: reference | tutorial | tool | news | opinion | documentation | paper | dataset | product | entertainment | other
+content_type: article | docs | repo | video | thread | pdf | slides | landing | forum | other
 
 Metadata about the saved page:
   title:  {title}
@@ -141,7 +152,16 @@ def build_user_prompt(
     description_only: bool = False,
 ) -> str:
     language = resolve_summary_language(language)
-    return _TEMPLATE.format(
+    source_context = ""
+    if description_only:
+        source_context = ("\n\nOnly the publisher's page description is available. Summarize what it actually says. "
+                          "Do not infer features or steps.")
+    short = len(body) <= SHORT_SOURCE_CHARS
+    instructions = effective_summary_prompt(language, custom_prompt)
+    if short and instructions == DEFAULT_SUMMARY_PROMPTS[language]:
+        instructions = ("逐句转述原文。专名保留原拼写。只写明确给出的事实，摘要已说全时要点留空。"
+                        if language == "zh" else "Translate the stated facts. Keep original names. Omit redundant points.")
+    return ((_SHORT_TEMPLATE if short else _TEMPLATE) + _SOURCE).format(
         n=n_queries,
         title=title or "(none)",
         url=url,
@@ -149,10 +169,8 @@ def build_user_prompt(
         marker=PAGE_MARKER,
         body=body,
         key_points_requirement="array of 0-2 short strings" if description_only else "array of 0-5 short strings",
-        source_context=("\n\nOnly the publisher's page description is available. Summarize what it actually says. "
-                        "Do not infer features or steps."
-                        if description_only else ""),
-        instructions=effective_summary_prompt(language, custom_prompt),
+        source_context=source_context,
+        instructions=instructions,
         language=language,
         language_name="简体中文" if language == "zh" else "English",
     )

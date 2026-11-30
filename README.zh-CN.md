@@ -62,6 +62,7 @@ HTTP 向量端点；Python 可选安装进程内 SentenceTransformer。
 CI 构建的 Python wheel 与 Docker 镜像共享同一套 React 静态资源。
 源码开发者在打包前构建 `frontend/`；Python 包用户无需自行运行 Node。
 单独安装 Python 包时，可用 `python -m playwright install --with-deps --only-shell chromium` 安装配套浏览器。Linux 的动态读取需要可用的 Chromium 沙箱。
+如果 Docker 宿主限制沙箱，静态正文和网页简介仍可使用。配对扩展并开启一次「允许浏览器读取排队页面」，扩展就会批量处理排队的动态网页。
 
 ![React 三栏工作台，使用合成演示书签](docs/landing/assets/workbench-zh-light.png)
 

@@ -127,6 +127,8 @@ def configure_chat(client, monkeypatch, *, fail=False, payload=None):
             self.prompts.append(user)
             if fail and (fail is True or fail in user):
                 raise ProviderError("failure synthetic-secret")
+            if callable(payload):
+                return payload(system, user)
             if payload is not None:
                 return payload
             return {"title": "Generated reading title", "summary": "A fresh reading summary.", "topics": ["reading"],
@@ -289,6 +291,30 @@ def test_batch_summary_filters_configuration_and_uses_an_official_description(cl
     assert good["source_description"] == description and good["body_text"] == ""
     bad = client.get(f"/bookmark/{invalid}?body=true").json()
     assert bad["indexed"]["error"] == CONFIGURATION_ERROR and not bad["body_text"] and not bad["summary"]
+
+
+def test_short_source_reviews_new_price_and_weekday_claims_once(client, monkeypatch):
+    ticket = save(client, "tickets", body="The theater sells tickets on Mondays. Collect them at the box office.")
+    free = save(client, "entry", body="Admission at the gallery is free on Sundays.")
+
+    def answer(system, user):
+        if "Proofread a translation" in system:
+            request = json.loads(user)
+            assert request["language"] == "zh" and "box office" in request["source"]
+            assert "price" in request["check"] and "weekdays" in request["check"]
+            return {"title": "剧院售票", "summary": ["周一售票。", "在票房领取。"], "key_points": []}
+        if "theater sells" in user:
+            return {"title": "剧院售票", "summary": "周一免费领票，周六截止。", "topics": ["戏剧"],
+                    "intent_queries": ["剧院在哪领票"]}
+        return {"title": "画廊开放", "summary": "画廊周日免费入场。"}
+
+    instances = configure_chat(client, monkeypatch, payload=answer)
+    assert client.post("/admin/jobs/start", json={"mode": "summarize", "summary_language": "zh", "confirmed": True}).is_success
+    assert wait_job(client)["items"] == {"done": 2, "failed": 0, "total": 2}
+    assert len(instances[0].prompts) == 3
+    ready = {row["bookmark_id"]: row for row in client.get("/bookmarks?status=done").json()["items"]}
+    assert ready[ticket]["summary"] == "周一售票。 在票房领取。"
+    assert ready[free]["summary"] == "画廊周日免费入场。"
 
 
 @pytest.mark.skipif(os.environ.get("FACETMARK_RENDER_TEST") != "1", reason="requires isolated Chromium")
