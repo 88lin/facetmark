@@ -409,6 +409,11 @@ def _v19_summary_continuation(conn: sqlite3.Connection) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS ix_summary_ready ON summary_continuation(job_id,bookmark_id) WHERE ready=1")
 
 
+def _v20_source_title(conn: sqlite3.Connection) -> None:
+    if "source_title" not in _columns(conn, "content"):
+        conn.execute("ALTER TABLE content ADD COLUMN source_title TEXT NOT NULL DEFAULT ''")
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(2, "browser queue remembers when a retry is allowed", _v2_browser_queue_backoff),
     Migration(3, "content vectors remember what they were built from",
@@ -432,6 +437,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(17, "link checks retain their accepted run and result across navigation and restart", _v17_health_runs),
     Migration(18, "remove web application startup configuration from reading copies", _v18_remove_application_configuration),
     Migration(19, "continue accepted summaries when their source arrives", _v19_summary_continuation),
+    Migration(20, "keep the publisher's page title with the saved text", _v20_source_title),
 )
 
 #: What this build writes into a new database. Derived from the migration list

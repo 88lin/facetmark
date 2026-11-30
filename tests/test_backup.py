@@ -41,7 +41,7 @@ def seed_page(conn, settings, *, url=PAGE, body=BODY, summary=SUMMARY, basis=Non
     bid = service.save_bookmark(conn, url, title="原始收藏标题", folder="阅读",
         tags=["备份"], date_added=STAMP, settings=settings)["bookmark_id"]
     if body is not None:
-        saved = fetchstore.store_body(conn, bid, body=body, extractor="synthetic-extractor",
+        saved = fetchstore.store_body(conn, bid, body=body, title="Publisher's page", extractor="synthetic-extractor",
             channel="extension", http_status=200, final_url=url + "?canonical=1")
         source_hash = saved.body_hash
         conn.execute("UPDATE content SET fetched_at=? WHERE bookmark_id=?", (STAMP + 2, bid))
@@ -126,6 +126,7 @@ def test_full_round_trip_restores_reading_language_intents_and_remaps_chat_ids(l
     reading = service.export_reading_data(destination, [local_id])[local_id]
     original = payload["bookmarks"][0]
     assert reading["content"] == original["content"]
+    assert reading["content"]["source_title"] == "Publisher's page"
     for key in ("ai_title", "summary", "summary_language", "prompt_hash", "topics", "entities",
                 "key_points", "utility", "content_type", "basis", "model", "source_hash", "created_at"):
         assert reading["derived"][key] == original["derived"][key]

@@ -21,6 +21,7 @@ Stamp = Annotated[int, Field(ge=0, le=2**63 - 1)]
 
 class SavedBody(BaseModel):
     body_text: str | None = None
+    source_title: Short = ""
     fetched_at: Stamp | None = None
     extractor: Short | None = None
     fetch_channel: Short | None = None
@@ -161,7 +162,7 @@ def restore(conn: sqlite3.Connection, prepared, stats) -> None:
             stats.warnings.append(CONFIGURATION_ERROR)
             incoming = None
         if incoming and incoming.body_text and not (body and body["body_text"]):
-            store_body(conn, bid, body=incoming.body_text, extractor=incoming.extractor or "backup",
+            store_body(conn, bid, body=incoming.body_text, title=incoming.source_title, extractor=incoming.extractor or "backup",
                        channel=incoming.fetch_channel or "backup", http_status=incoming.http_status,
                        final_url=incoming.final_url or bookmark["url"])
             if incoming.fetched_at is not None:

@@ -132,7 +132,7 @@ utility: reference | tutorial | tool | news | opinion | documentation | paper | 
 content_type: article | docs | repo | video | thread | pdf | slides | landing | forum | other
 
 Metadata about the saved page:
-  title:  {title}
+  title:  {title}{publisher_title}
   url:    {url}
   folder: {folder}{source_context}
 
@@ -150,6 +150,7 @@ def build_user_prompt(
     language: str = "zh",
     custom_prompt: str = "",
     description_only: bool = False,
+    source_title: str = "",
 ) -> str:
     language = resolve_summary_language(language)
     source_context = ""
@@ -164,6 +165,8 @@ def build_user_prompt(
     return ((_SHORT_TEMPLATE if short else _TEMPLATE) + _SOURCE).format(
         n=n_queries,
         title=title or "(none)",
+        publisher_title=(f"\n  Publisher's page title (preserve product names as written): {source_title}"
+                         if source_title and source_title != title else ""),
         url=url,
         folder=folder or "(none)",
         marker=PAGE_MARKER,

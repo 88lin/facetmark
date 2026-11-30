@@ -907,7 +907,7 @@ def export_reading_data(conn: sqlite3.Connection, ids: Sequence[int]) -> dict[in
         for row in conn.execute(
             "SELECT b.id, b.source, b.url_hash, e.ai_title, e.summary, e.topics, e.entities, e.key_points, e.utility,"
             " e.content_type, e.basis, e.model, e.source_hash, e.created_at, e.language, e.prompt_hash,"
-            " c.bookmark_id AS content_id, c.body_text, c.body_hash, c.char_count, c.lang,"
+            " c.bookmark_id AS content_id, c.body_text, c.body_hash, c.char_count, c.lang, c.source_title,"
             " c.extractor, c.fetch_channel, c.http_status, c.final_url, c.fetched_at,n.note,n.revision,n.legacy_extra,"
             " (SELECT json_group_array(i.text) FROM intent_query i WHERE i.bookmark_id=b.id"
             " AND e.source_hash=COALESCE(c.body_hash,fm_title_hash(b.title,b.url))) AS intent_queries"
@@ -937,7 +937,7 @@ def export_reading_data(conn: sqlite3.Connection, ids: Sequence[int]) -> dict[in
             }}
             if row["content_id"] is not None:
                 reading["content"] = {key: row[key] for key in (
-                    "body_text", "body_hash", "char_count", "lang", "extractor",
+                    "body_text", "body_hash", "char_count", "lang", "extractor", "source_title",
                     "fetch_channel", "http_status", "final_url", "fetched_at",
                 )}
                 if row["basis"] in {"body", "description"} and row["body_hash"] and row["source_hash"] != row["body_hash"]:

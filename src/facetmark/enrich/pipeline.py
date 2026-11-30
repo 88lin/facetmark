@@ -35,6 +35,7 @@ class Target:
     body: str
     source_hash: str
     description_only: bool = False
+    source_title: str = ""
 
 
 @dataclass(slots=True)
@@ -100,7 +101,7 @@ def iter_targets(
         body_sql = (f"CASE WHEN length(c.body_text)<={body_chars} THEN c.body_text ELSE "
                     f"substr(c.body_text,1,{head})||' … '||substr(c.body_text,-{tail},{tail}) END") if body_chars else "''"
     sql = (
-        f"SELECT b.id, b.url, b.title, b.folder, {body_sql} AS body_text, c.body_hash, c.extractor, e.source_hash, e.summary, e.prompt_hash, e.basis, "
+        f"SELECT b.id, b.url, b.title, b.folder, {body_sql} AS body_text, c.body_hash, c.extractor, c.source_title, e.source_hash, e.summary, e.prompt_hash, e.basis, "
         "EXISTS(SELECT 1 FROM enrichment_failure ef WHERE ef.bookmark_id=b.id) AS failed "
         "FROM bookmark b "
         "LEFT JOIN content c    ON c.bookmark_id = b.id "
@@ -114,7 +115,7 @@ def iter_targets(
                 and (prompt_hash is None or r["prompt_hash"] == prompt_hash)):
             continue
         yield Target(r["id"], r["url"], r["title"] or "", r["folder"] or "",
-                     r["body_text"] or "", sh, r["extractor"] == DESCRIPTION_EXTRACTOR)
+                     r["body_text"] or "", sh, r["extractor"] == DESCRIPTION_EXTRACTOR, r["source_title"] or "")
         count += 1
         if limit is not None and count >= limit:
             break
@@ -229,7 +230,7 @@ async def enrich_all(
             body=truncate_head_tail(t.body, budget),
             n_queries=s.intent_generate_n,
             language=language, custom_prompt=s.summary_prompt,
-            description_only=t.description_only,
+            description_only=t.description_only, source_title=t.source_title,
         )
         payload = await prov.chat_json(SYSTEM, prompt)
         result = coerce(payload, max_queries=s.intent_generate_n, max_key_points=2 if t.description_only else 5)

@@ -320,6 +320,21 @@ def test_short_source_reviews_new_price_and_weekday_claims_once(client, monkeypa
     assert ready[free]["summary"] == "画廊周日免费入场。"
 
 
+def test_publisher_title_reaches_model_separately_from_saved_name_and_body(client, monkeypatch):
+    bid = save(client, "My shortcut")
+    body = "Focused. A self-hosted bookmark manager with a REST API and multi-user sharing."
+    conn = client.app.state.fm.conn
+    fetchstore.store_body(conn, bid, body=body, title="CedarShelf", extractor="trafilatura")
+    conn.commit()
+    models = configure_chat(client, monkeypatch)
+    assert client.post("/admin/jobs/start", json={"mode": "summarize", "confirmed": True}).is_success
+    assert wait_job(client)["items"]["failed"] == 0
+    metadata, source = models[0].prompts[0].split("<<<PAGE>>>\n", 1)
+    assert "CedarShelf" in metadata and "My shortcut" in metadata and source == body
+    record = client.get(f"/bookmark/{bid}?body=true").json()
+    assert record["title"] == "My shortcut" and record["body_text"] == body
+
+
 def test_review_rejects_repeated_price_claim_and_unmatched_quote(client, monkeypatch):
     source = "Volunteers meet every Thursday at 19:00. Visitors may bring a damaged umbrella without an appointment."
     bid = save(client, "repair", body=source)

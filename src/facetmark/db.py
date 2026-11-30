@@ -111,7 +111,8 @@ CREATE TABLE IF NOT EXISTS content (
     http_status  INTEGER,
     final_url    TEXT,
     fetched_at   INTEGER,
-    error        TEXT
+    error        TEXT,
+    source_title TEXT NOT NULL DEFAULT ''
 );
 
 -- LLM output. Regenerated when the source or summary instructions change.

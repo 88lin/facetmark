@@ -104,18 +104,18 @@ def store_body(
         """
         INSERT INTO content(bookmark_id, body_text, body_seg, body_hash, char_count,
                             lang, extractor, fetch_channel, http_status, final_url,
-                            fetched_at, error)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+                            fetched_at, error, source_title)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(bookmark_id) DO UPDATE SET
             body_text=excluded.body_text, body_seg=excluded.body_seg,
             body_hash=excluded.body_hash, char_count=excluded.char_count,
             lang=excluded.lang, extractor=excluded.extractor,
             fetch_channel=excluded.fetch_channel, http_status=excluded.http_status,
             final_url=excluded.final_url, fetched_at=excluded.fetched_at,
-            error=excluded.error
+            error=excluded.error, source_title=excluded.source_title
         """,
         (bookmark_id, body, seg, bh, len(body), detect_lang(body), extractor,
-         channel, http_status, final_url, now(), error),
+         channel, http_status, final_url, now(), error, " ".join(title.split())[:2048]),
     )
     sync_stored_fts(conn, bookmark_id)
     return SaveOutcome(bookmark_id, stored=True, changed=changed, body_hash=bh)
