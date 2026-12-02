@@ -76,7 +76,7 @@ jobs:
           path: |
             desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
             .desktop-build/evidence/*
-          retention-days: 14
+          retention-days: 1
       - name: Upload dependency locks
         if: always()
         uses: actions/upload-artifact@v4
