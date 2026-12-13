@@ -4,6 +4,20 @@
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-14
+
+### 修复与可靠性
+
+- 修复双栈 Fake-IP（IPv4 `198.18.0.0/15` + IPv6 `fc00::/7`）下 Clash/Mihomo/FlClash 批量抓取误报 `Public-page fetch blocked a non-public destination` 的问题；`system_proxy_endpoint()` 遇到 `socks5://` 时自动跳过并继续匹配回环 HTTP 代理。
+- 修复批量移动文件夹（含 MCP `organize_bookmarks` 与 `manage_taxonomy`）未刷新 FTS 索引的问题；修复粘贴正文或修改标题/URL 后仍残留旧 `enrichment_failure` 标红状态的问题。
+- 加固后台自动续接摘要协程（判空保护与异常容错）、收紧动态渲染器回退匹配并保护崩溃清理；MCP 整理工具捕获 Pydantic `ValidationError` 返回简洁错误信息。
+
+### 前端 UI 与 UX 打磨
+
+- 修复模型/文件夹选择器搜索输入框的双层焦点蓝框与宽度不满问题，以及暗色模式下原生 `<select>` 下拉选项刺眼白底问题。
+- 补齐 `.danger` 危险按钮样式、`[data-pending="true"]` 加载态、对话删除确认红色危险按钮与弹窗关闭胶囊按钮；为排序、显示选项与检索方式下拉补齐边框底色。
+- 持久化排序方式（`fm-collection-sort`）与摘要/原文显示偏好（`fm-summary-display`），重启自动恢复；扩大书签卡片勾选框与操作按钮点击热区；修复网站导入勾选框与 `ModelPicker` `Escape` 关闭。
+
 ## [2.4.0] - 2026-12-13
 
 ### 检索、代理抓取与 MCP 整理
