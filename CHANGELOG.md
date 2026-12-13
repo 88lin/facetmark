@@ -4,6 +4,20 @@
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-13
+
+### 检索、代理抓取与 MCP 整理
+
+- MCP Server 升级至 13 个工具，新增 `list_taxonomy`、`update_bookmark`、`organize_bookmarks` 与 `manage_taxonomy`，支持 Agent 批量归类、打标与重命名分类，坚守永不静默删除书签原则。
+- 代理抓取兼容 Windows 无 `http://` 前缀的回环代理格式，并在 Cloudflare DoH 失败时自动回退至 Google DoH；正文提取与摘要生成双端拦截 QuickSuite JSON 启动配置。
+- 检索引擎升级 Contextual Preamble 嵌入策略（`CONTENT_RECIPE = "2"`），将文件夹、域名、内容类型与用途纳入内容向量。
+
+### 视觉体系、连续阅读与桌面安装包瘦身
+
+- 确立全新 **Porcelain（浅色光感柔彩瓷釉）& Obsidian Glass（深色黑曜镜面玻璃）** 双主题规范，统一 React 工作台、Tauri 启动页/托盘与浏览器扩展四端质感，彻底移除 HeroUI 与 React Aria 混搭依赖。
+- 新增 `J` / `K` 与 `Alt + ↓ / ↑` 无缝连续切换书签预览，并在关联书签中展示 5 类关系图边类型。
+- 动态网页渲染支持自动复用系统 Edge/Chrome，Windows 安装包移除 124 MB 捆绑 Playwright Chromium；仅正式 `v*` 标签构建上传安装包产物。
+
 ## [2.3.0] - 2026-11-30
 
 ### 批量摘要和阅读
