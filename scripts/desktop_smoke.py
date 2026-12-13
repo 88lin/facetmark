@@ -62,7 +62,7 @@ def mcp_check(port, pairing_token):
     tools = rpc(token, 'tools/list')['tools']
     resources = rpc(token, 'resources/list')['resources']
     templates = rpc(token, 'resources/templates/list')['resourceTemplates']
-    assert len(tools) == 9 and len(resources) == 1 and len(templates) == 2
+    assert len(tools) == 13 and len(resources) == 1 and len(templates) == 2
     assert any(tool['name'] == 'save_bookmark' for tool in tools)
     created = rpc(token, 'tools/call', {'name': 'save_bookmark', 'arguments': {
         'url': 'https://synthetic.example/frozen-mcp', 'title': 'Frozen MCP synthetic bookmark'}})
