@@ -1,5 +1,5 @@
 /* BookmarkCard owns record typography, material, selection and local light feedback. */
-.result-row { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 15px 16px; border: 1px solid var(--rule); border-radius: 20px; background: var(--face); box-shadow: var(--lit), var(--card-shadow); cursor: pointer; transition: transform 220ms var(--ease), border-color 220ms ease, box-shadow 300ms var(--ease), background 220ms ease; }
+.result-row { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 15px 16px; border: 1px solid var(--rule); border-radius: 20px; background: var(--face); box-shadow: var(--lit), var(--card-shadow); cursor: pointer; transition: border-color 220ms ease, box-shadow 300ms var(--ease), background 220ms ease; }
 .result-row::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; background: radial-gradient(360px circle at var(--glint-x, 50%) var(--glint-y, 0%), color-mix(in srgb, var(--brand-detail) 15%, transparent), transparent 75%); transition: opacity 280ms ease; }
 .result-row:hover { border-color: var(--selected-edge); box-shadow: var(--lit), var(--card-shadow-lift); }
 .result-row:hover::before { opacity: 1; }

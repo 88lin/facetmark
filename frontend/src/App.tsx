@@ -897,16 +897,6 @@ function Workbench({
             <SelectionPill active={view === "chat"} group="app-navigation" />
             <MessageCircle size={22} aria-hidden="true"/><span className="chat-nav-label">{t("AI 对话", "AI chat")}</span>
           </CapsuleButton>
-          <CapsuleButton
-            className={view === "settings" && settingsSection === "mcp" ? "active" : ""}
-            aria-label={t("MCP 中心", "MCP hub")}
-            aria-current={view === "settings" && settingsSection === "mcp" ? "page" : undefined}
-            onClick={() => { setFocusReading(false); openView("settings", "mcp"); }}
-          >
-            <SelectionPill active={view === "settings" && settingsSection === "mcp"} group="app-navigation" />
-            <Layers3 size={22} aria-hidden="true" />
-            <span>{t("MCP", "MCP")}</span>
-          </CapsuleButton>
         </nav>
         {paired && view === "library" && <div className="workspace-search">
           <div className="search-box">
