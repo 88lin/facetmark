@@ -118,7 +118,13 @@ def meta_description(html: str) -> str:
 
 def is_application_configuration(text: str) -> bool:
     start = text.lstrip("\ufeff \r\n\t")[:2000]
-    return (start.startswith("{") and '"pageType"' in start and '"featureFlags"' in start
+    if not start.startswith("{"):
+        return False
+    if '"pageType"' in start and any(
+        key in start for key in ('"embeddingType"', '"featureFlags"', '"initialState"')
+    ):
+        return True
+    return ('"pageType"' in start and '"featureFlags"' in start
             and any(key in start for key in ('"sessionToken"', '"accessToken"', '"csrf"')))
 
 

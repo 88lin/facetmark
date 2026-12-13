@@ -259,3 +259,27 @@ async def test_owned_fetch_client_rejects_loopback_without_socket_or_proxy(monke
     assert result.results[0].verdict is Verdict.UNREACHABLE
     assert not result.results[0].should_defer_to_browser
     assert sockets == []
+
+
+def test_system_proxy_endpoint_accepts_schemeless_loopback_proxy(monkeypatch):
+    monkeypatch.setattr(safety, "getproxies", lambda: {"https": "127.0.0.1:7897"})
+    proxy = safety.system_proxy_endpoint()
+    assert proxy == httpx.URL("http://127.0.0.1:7897")
+
+
+async def test_resolve_fake_ip_falls_back_when_primary_doh_fails():
+    seen = []
+
+    def handler(request):
+        seen.append(str(request.url))
+        if "cloudflare-dns.com" in str(request.url):
+            return httpx.Response(503)
+        kind = request.url.params["type"]
+        if kind == "A":
+            return httpx.Response(200, json={"Status": 0, "Answer": [{"type": 1, "data": "93.184.216.34"}]})
+        return httpx.Response(200, json={"Status": 0, "Answer": []})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler), trust_env=False) as client:
+        addresses = await safety.resolve_fake_ip(client, "example.com")
+    assert addresses == ["93.184.216.34"]
+    assert any("dns.google" in u for u in seen)

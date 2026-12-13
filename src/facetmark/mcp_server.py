@@ -1,4 +1,4 @@
-"""MCP server: nine tools and three resource shapes over the local index.
+"""MCP server: thirteen tools and three resource shapes over the local index.
 
 Why an agent-facing surface at all. A bookmark library is the one corpus an
 assistant cannot get from the web: it is the set of pages *this person* decided
@@ -29,11 +29,12 @@ from collections.abc import Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from functools import wraps
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
+from fastapi import HTTPException
 from pydantic import Field
 
-from . import __version__, service
+from . import __version__, library, service, workbench
 from . import health as healthmod
 from .config import Settings, get_settings
 from .db import open_db
@@ -74,6 +75,10 @@ Guidance:
   `same_domain`, `anchor_sibling`, `semantic`.
 * Link health is advisory. A `gone` verdict does not mean the bookmark was
   removed; nothing is ever removed.
+* Organization tools (`list_taxonomy`, `update_bookmark`, `organize_bookmarks`,
+  `manage_taxonomy`) let you curate large libraries safely. Call `list_taxonomy`
+  first to inspect existing folders and tags before moving or tagging bookmarks.
+  Organization tools never delete bookmarks.
 """
 
 
@@ -153,7 +158,9 @@ def create_server(  # noqa: C901 - a tool table, not a branchy function
     def guarded(function):
         @wraps(function)
         async def run(*args, **kwargs):
-            writing = function.__name__ == "save_bookmark" or (
+            writing = function.__name__ in {
+                "save_bookmark", "update_bookmark", "organize_bookmarks", "manage_taxonomy",
+            } or (
                 function.__name__ == "check_link_health" and kwargs.get("probe", False)
             )
             state = ctx.state_getter() if ctx.state_getter is not None else None
@@ -414,6 +421,110 @@ def create_server(  # noqa: C901 - a tool table, not a branchy function
             ctx.conn, url, title=title, folder=folder, tags=tags,
             settings=ctx.settings,
         )
+
+    # ---- 10 ---------------------------------------------------------------
+    @mcp.tool
+    @guarded
+    async def list_taxonomy(
+        group: Annotated[Literal["folders", "tags", "domains"],
+                         Field(description="Which taxonomy facet to inspect: "
+                               "folders, tags, or domains.")] = "folders",
+        q: Annotated[str, Field(description="Optional substring filter over "
+                                "folder, tag, or domain names.")] = "",
+        limit: Annotated[int, Field(ge=1, le=200)] = 50,
+        offset: Annotated[int, Field(ge=0)] = 0,
+    ) -> dict:
+        """List existing folders, tags, or domains with bookmark counts.
+
+        Call this before organizing bookmarks so you can reuse existing folder
+        paths and tag conventions instead of inventing duplicate categories.
+        """
+        return workbench.browse_facets(ctx.conn, group, q=q, limit=limit, offset=offset)
+
+    # ---- 11 ---------------------------------------------------------------
+    @mcp.tool
+    @guarded
+    async def update_bookmark(
+        bookmark_id: Annotated[int, Field(ge=1)],
+        title: Annotated[str | None, Field(description="New bookmark title. "
+                                           "Omit to keep unchanged.")] = None,
+        folder: Annotated[str | None, Field(description="Target folder path "
+                                            "(use '' to unfile). Omit to keep unchanged.")] = None,
+        tags: Annotated[list[str] | None, Field(description="Complete replacement tag list "
+                                                "(use [] to clear). Omit to keep unchanged.")] = None,
+    ) -> dict:
+        """Update a single bookmark's title, folder, or tags without deleting it.
+
+        Omitted fields stay untouched. Changing folder or tags preserves existing
+        summaries and fetched content; changing title retires stale derived text.
+        """
+        payload: dict[str, Any] = {}
+        if title is not None:
+            payload["title"] = title
+        if folder is not None:
+            payload["folder"] = folder
+        if tags is not None:
+            payload["tags"] = tags
+        try:
+            body = library.EditBookmark(**payload)
+            result = library.update_bookmark(ctx.conn, bookmark_id, body, settings=ctx.settings)
+            ctx.conn.commit()
+            return result
+        except HTTPException as exc:
+            raise ValueError(str(exc.detail)) from exc
+
+    # ---- 12 ---------------------------------------------------------------
+    @mcp.tool
+    @guarded
+    async def organize_bookmarks(
+        bookmark_ids: Annotated[list[int], Field(min_length=1, max_length=library.MAX_IDS,
+                                                 description="Bookmark IDs to organize (up to 1000).")],
+        action: Annotated[Literal["move", "tag-add", "tag-remove"],
+                          Field(description="Batch organization action: move to a folder, "
+                                "add tags, or remove tags. Never deletes bookmarks.")],
+        folder: Annotated[str | None, Field(description="Destination folder when action='move' "
+                                            "(use '' to unfile).")] = None,
+        tags: Annotated[list[str] | None, Field(description="Tags to add or remove when "
+                                                "action is 'tag-add' or 'tag-remove'.")] = None,
+    ) -> dict:
+        """Batch-organize bookmarks by moving them to a folder or adding/removing tags.
+
+        Designed for curating large libraries safely. Preserves summaries and
+        reading notes, updates the lexical index, and never deletes bookmarks.
+        """
+        try:
+            body = library.BulkRequest(ids=bookmark_ids, action=action, folder=folder, tags=tags)
+            result = library.bulk_edit(ctx.conn, body, settings=ctx.settings)
+            ctx.conn.commit()
+            return result
+        except HTTPException as exc:
+            raise ValueError(str(exc.detail)) from exc
+
+    # ---- 13 ---------------------------------------------------------------
+    @mcp.tool
+    @guarded
+    async def manage_taxonomy(
+        kind: Annotated[Literal["folder", "tag"],
+                        Field(description="Whether to edit a folder or a tag.")],
+        action: Annotated[Literal["rename", "delete"],
+                          Field(description="Rename/merge into `new_name`, or remove the "
+                                "folder/tag from bookmarks (bookmarks themselves are kept).")],
+        name: Annotated[str, Field(min_length=1, description="Existing folder or tag name.")],
+        new_name: Annotated[str | None, Field(description="Target name when action='rename'. "
+                                              "Renaming to an existing name merges them.")] = None,
+    ) -> dict:
+        """Rename, merge, or clear a folder or tag across the entire bookmark library.
+
+        Removing a folder moves its bookmarks to unfiled; removing a tag strips
+        that tag from matching bookmarks. Bookmarks are never deleted.
+        """
+        try:
+            body = library.TaxonomyRequest(kind=kind, action=action, name=name, new_name=new_name)
+            result = library.edit_taxonomy(ctx.conn, body, settings=ctx.settings)
+            ctx.conn.commit()
+            return result
+        except HTTPException as exc:
+            raise ValueError(str(exc.detail)) from exc
 
     # ---- resources --------------------------------------------------------
 

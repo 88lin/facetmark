@@ -455,13 +455,41 @@ class TestMcpServer:
         yield server
         conn.close()
 
-    async def test_it_exposes_exactly_the_nine_documented_tools(self, srv):
+    async def test_it_exposes_exactly_the_documented_tools(self, srv):
         names = sorted(t.name for t in await srv.list_tools())
         assert names == [
             "check_link_health", "find_related", "get_bookmark", "get_session",
-            "list_sessions", "save_bookmark", "search_bookmarks",
-            "suggest_from_context", "synthesize",
+            "list_sessions", "list_taxonomy", "manage_taxonomy", "organize_bookmarks",
+            "save_bookmark", "search_bookmarks", "suggest_from_context",
+            "synthesize", "update_bookmark",
         ]
+
+    async def test_organization_tools_curate_without_deleting(self, srv):
+        a = await srv.call_tool("save_bookmark", {"url": "https://org.example/1", "title": "Alpha", "folder": "Inbox"})
+        b = await srv.call_tool("save_bookmark", {"url": "https://org.example/2", "title": "Beta", "folder": "Inbox"})
+        aid = a.structured_content["bookmark_id"]
+        bid = b.structured_content["bookmark_id"]
+        tax = await srv.call_tool("list_taxonomy", {"group": "folders"})
+        assert any(item["value"] == "Inbox" and item["count"] == 2 for item in tax.structured_content["items"])
+        upd = await srv.call_tool("update_bookmark", {"bookmark_id": aid, "tags": ["reading"]})
+        assert upd.structured_content["updated"] is True
+        assert upd.structured_content["tags"] == ["reading"]
+        moved = await srv.call_tool("organize_bookmarks", {
+            "bookmark_ids": [aid, bid], "action": "move", "folder": "Research/AI",
+        })
+        assert moved.structured_content["updated"] == 2
+        assert moved.structured_content["deleted"] == 0
+        tagged = await srv.call_tool("organize_bookmarks", {
+            "bookmark_ids": [aid, bid], "action": "tag-add", "tags": ["curated"],
+        })
+        assert tagged.structured_content["updated"] == 2
+        renamed = await srv.call_tool("manage_taxonomy", {
+            "kind": "folder", "action": "rename", "name": "Research/AI", "new_name": "AI",
+        })
+        assert renamed.structured_content["updated"] == 2
+        rec = await srv.call_tool("get_bookmark", {"bookmark_id": bid})
+        assert rec.structured_content["folder"] == "AI"
+        assert "curated" in rec.structured_content["tags"]
 
     async def test_every_tool_carries_a_description_an_agent_can_act_on(self, srv):
         for t in await srv.list_tools():

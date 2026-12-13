@@ -16,7 +16,7 @@ from itertools import islice
 
 from ..config import Settings, get_settings
 from ..db import jdump, now
-from ..fetch.extract import DESCRIPTION_EXTRACTOR
+from ..fetch.extract import CONFIGURATION_ERROR, DESCRIPTION_EXTRACTOR, is_application_configuration
 from ..providers import Provider, ProviderError, get_provider
 from ..text import sync_fts, truncate_head_tail
 from .grounding import SHORT_SOURCE_CHARS, checked_translation, needs_fact_review, numbered_source
@@ -251,6 +251,8 @@ async def enrich_all(
     async def one(t: Target) -> tuple[Target, Enrichment | None, str, bool]:
         if not t.body.strip():
             return t, None, MISSING_SOURCE, False
+        if is_application_configuration(t.body):
+            return t, None, CONFIGURATION_ERROR, False
         async with gate:
             shortened = False
             try:

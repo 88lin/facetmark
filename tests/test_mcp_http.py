@@ -83,8 +83,12 @@ def test_http_protocol_catalog_write_read_and_resource_match_stdio_capabilities(
         json={"jsonrpc": "2.0", "method": "notifications/initialized"})
     assert notified.status_code == 202
     tools = result(rpc(client, token, "tools/list"))["tools"]
-    assert {row["name"] for row in tools} == {"search_bookmarks", "get_bookmark", "list_sessions",
-        "get_session", "find_related", "synthesize", "suggest_from_context", "check_link_health", "save_bookmark"}
+    assert {row["name"] for row in tools} == {
+        "search_bookmarks", "get_bookmark", "list_sessions", "get_session",
+        "find_related", "synthesize", "suggest_from_context", "check_link_health",
+        "save_bookmark", "list_taxonomy", "update_bookmark", "organize_bookmarks",
+        "manage_taxonomy",
+    }
     resources = result(rpc(client, token, "resources/list"))["resources"]
     assert [row["uri"] for row in resources] == ["facetmark://stats"]
     templates = result(rpc(client, token, "resources/templates/list"))["resourceTemplates"]
@@ -97,7 +101,7 @@ def test_http_protocol_catalog_write_read_and_resource_match_stdio_capabilities(
     content = result(rpc(client, token, "resources/read", {"uri": "facetmark://stats"}))["contents"]
     assert json.loads(content[0]["text"])["bookmarks"] >= 1
     checked = configure(client, probe=True)
-    assert checked["probe"] == {"ok": True, "server": "facetmark", "tools": 9,
+    assert checked["probe"] == {"ok": True, "server": "facetmark", "tools": 13,
         "resources": 1, "templates": 2, "transport": "streamable-http"}
     assert checked["last_request_at"] is not None
 
