@@ -257,7 +257,7 @@ def retire_derived(conn: sqlite3.Connection, bookmark_id: int, *, discard_conten
     if _table_exists(conn, "vec_intent"):
         conn.execute("DELETE FROM vec_intent WHERE intent_id IN "
                      "(SELECT id FROM intent_query WHERE bookmark_id=?)", (bookmark_id,))
-    for table in ("vec_content_meta", "intent_query"):
+    for table in ("vec_content_meta", "intent_query", "enrichment_failure"):
         conn.execute(f"DELETE FROM {table} WHERE bookmark_id=?", (bookmark_id,))
     if not keep_summary:
         conn.execute("DELETE FROM enrichment WHERE bookmark_id=?", (bookmark_id,))
@@ -461,6 +461,8 @@ def _move_ids(conn: sqlite3.Connection, ids: Sequence[int], folder: str) -> int:
             f"UPDATE bookmark SET folder=?,folder_depth=?,date_modified=?,updated_at=? "
             f"WHERE id IN ({marks})", [folder, depth, now, now, *chunk],
         )
+        for bid in chunk:
+            service.sync_fts_tag_refresh(conn, bid)
     return updated
 
 

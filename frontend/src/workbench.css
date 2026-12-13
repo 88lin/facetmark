@@ -207,8 +207,8 @@
   .page-jump { gap: 4px; }
   .page-jump input { width: 44px; min-height: 44px; }
   .page-jump .fm-button { min-width: 44px; min-height: 44px; padding: 4px; }
-  .results-footer .fm-button.button:focus-visible,
-  .results-footer .fm-button.button[data-focus-visible="true"],
+  .results-footer .fm-button:focus-visible,
+  .results-footer .fm-button[data-focus-visible="true"],
   .page-jump input:focus-visible { outline-offset: -3px; }
   .page-scroll { padding: 12px 6px 20px; }
   .focus-mode .preview-pane { inset: 8px; }

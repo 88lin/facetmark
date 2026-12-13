@@ -617,7 +617,7 @@ export function ChatWorkspace({ active, launch, setup, language, onPreview, onSe
         <Dialog.Description id="chat-delete-description">{deleteTarget?.title}</Dialog.Description>
         {deleteError && <p className="error" role="alert">{deleteError}</p>}
         <div><CapsuleButton type="button" className="secondary" disabled={deleteBusy} onClick={() => setDeleteTarget(null)}>{t("取消", "Cancel")}</CapsuleButton>
-          <CapsuleButton type="button" className="primary" disabled={deleteBusy} onClick={() => void deleteConversation()}>{t("删除对话", "Delete chat")}</CapsuleButton></div>
+          <CapsuleButton type="button" className="danger" disabled={deleteBusy} isPending={deleteBusy} onClick={() => void deleteConversation()}>{deleteBusy ? t("正在删除…", "Deleting…") : t("删除对话", "Delete chat")}</CapsuleButton></div>
       </Dialog.Content>
     </Dialog.Portal></Dialog.Root>
   </section>;

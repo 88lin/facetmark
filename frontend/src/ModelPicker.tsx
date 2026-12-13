@@ -104,7 +104,11 @@ export function ModelPicker({ name, value, onChange, payload, identity, agent, d
         {busy ? t("读取模型…", "Loading models…") : t("刷新模型", "Refresh models")}
       </Button>
     </div>
-    <div className="model-picker-anchor" ref={anchor}>
+    <div className="model-picker-anchor" ref={anchor} onKeyDown={event => {
+      if (open && event.key === "Escape" && !event.nativeEvent.isComposing) {
+        event.preventDefault(); event.stopPropagation(); setOpen(false); trigger.current?.focus({ preventScroll: true });
+      }
+    }}>
     <div className={`model-picker-control ${!agent ? "is-editable" : ""}`}>
     {!agent && <input id={`${id}-input`} name={name} value={value} aria-label={t("自定义模型名称", "Custom model name")}
       disabled={disabled} spellCheck={false} autoComplete="off" placeholder={t("输入模型名称，或从右侧目录选择", "Enter a model name or browse the catalog")}

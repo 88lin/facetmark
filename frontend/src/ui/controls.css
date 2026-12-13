@@ -32,6 +32,7 @@
   background-color: var(--button-bg-pressed);
 }
 .fm-button:disabled { opacity: 0.48; cursor: not-allowed; }
+.fm-button[data-pending="true"] { opacity: 0.68; cursor: wait; }
 .fm-button:focus-visible,
 .fm-button[data-focus-visible="true"] {
   outline: 2px solid var(--accent);
@@ -55,7 +56,8 @@
 }
 
 .primary,
-.secondary {
+.secondary,
+.danger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -66,7 +68,18 @@
   line-height: 1.5;
 }
 .primary > svg,
-.secondary > svg { width: 16px; height: 16px; }
+.secondary > svg,
+.danger > svg { width: 16px; height: 16px; }
+
+.danger {
+  --button-bg: var(--danger-soft);
+  --button-fg: var(--danger);
+  --button-bg-hover: color-mix(in srgb, var(--danger) 18%, var(--canvas));
+  --button-bg-pressed: color-mix(in srgb, var(--danger) 24%, var(--canvas));
+  padding: 8px 18px;
+  border: 1px solid color-mix(in srgb, var(--danger) 32%, transparent);
+  box-shadow: var(--lit), var(--card-shadow);
+}
 
 .primary {
   --button-bg: var(--accent);

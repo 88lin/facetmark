@@ -124,7 +124,7 @@ export function SiteImport({ refresh, onDone, disabled = false, onActiveChange }
             setOptions(value => ({ ...value, max_pages }));
           }}/>
       </label>
-      <label className="check-row site-import-scope"><input type="checkbox" checked={options.same_domain}
+      <label className="check site-import-scope"><input type="checkbox" checked={options.same_domain}
         disabled={disabled || running || Boolean(busy)} onChange={event => {
           const same_domain = event.currentTarget.checked;
           setOptions(value => ({ ...value, same_domain }));

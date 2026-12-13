@@ -57,7 +57,6 @@ class PublicPageRenderer:
                     missing = isinstance(first_exc, FileNotFoundError) or any(
                         token in first_msg for token in (
                             "executable doesn't exist",
-                            "browserType.launch".lower(),
                             "not found",
                             "no such file",
                         )
@@ -93,7 +92,8 @@ class PublicPageRenderer:
                     timeout=max(2, policy.timeout_s),
                 )
             finally:
-                await context.close()
+                with contextlib.suppress(BrowserError):
+                    await context.close()
 
     async def _read(self, context, client, url, html, headers, policy, limiter, robots):
         page = await context.new_page()
@@ -179,7 +179,8 @@ class PublicPageRenderer:
                 return doc.documentElement.outerHTML;
             }""", policy.max_bytes)
         finally:
-            await context.unroute("**/*", handle)
+            with contextlib.suppress(BrowserError):
+                await context.unroute("**/*", handle)
             for task in list(active):
                 task.cancel()
             await asyncio.gather(*list(active), return_exceptions=True)
