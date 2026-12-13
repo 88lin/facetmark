@@ -47,7 +47,7 @@ CONTENT_BODY_CHARS = 2000
 #: mixed into the fingerprint, so the change alone marks every stored vector
 #: stale -- otherwise a recipe change would leave the old vectors in place and
 #: only new bookmarks would get the new one.
-CONTENT_RECIPE = "1"
+CONTENT_RECIPE = "2"
 
 
 @dataclass(slots=True)
@@ -70,16 +70,37 @@ class VectorReport:
 
 
 def content_text(
-    *, title: str, summary: str, topics: Sequence[str], entities: Sequence[str], body: str
+    *,
+    title: str,
+    summary: str,
+    topics: Sequence[str],
+    entities: Sequence[str],
+    body: str,
+    folder: str = "",
+    domain: str = "",
+    content_type: str = "",
+    utility: str = "",
 ) -> str:
     """What actually gets embedded for facet 1.
 
-    Title first because it is short and high-signal; summary next; topics and
-    entities as a compact keyword line; then a bounded slice of the body.
+    Title first because it is short and high-signal; summary next; compact
+    contextual metadata (folder, domain, type, utility) inspired by Contextual
+    Retrieval; topics and entities as a keyword line; then a bounded body slice.
     """
     parts = [title.strip()]
     if summary:
         parts.append(summary.strip())
+    ctx_bits = []
+    if folder and folder.strip():
+        ctx_bits.append(f"folder: {folder.strip()}")
+    if domain and domain.strip():
+        ctx_bits.append(f"domain: {domain.strip()}")
+    if content_type and content_type.strip() and content_type.strip() != "other":
+        ctx_bits.append(f"type: {content_type.strip()}")
+    if utility and utility.strip() and utility.strip() != "other":
+        ctx_bits.append(f"utility: {utility.strip()}")
+    if ctx_bits:
+        parts.append(" · ".join(ctx_bits))
     kw = " · ".join([*topics, *entities][:12])
     if kw:
         parts.append(kw)
@@ -106,7 +127,8 @@ def _content_rows(conn: sqlite3.Connection, ids: Sequence[int] | None):
         where.append(f"b.id IN ({','.join('?' * len(ids))})")
         params.extend(ids)
     sql = (
-        "SELECT b.id, b.title, c.body_text, e.summary, e.topics, e.entities "
+        "SELECT b.id, b.title, b.folder, b.domain, c.body_text, "
+        "e.summary, e.topics, e.entities, e.content_type, e.utility "
         "FROM bookmark b "
         "LEFT JOIN content c    ON c.bookmark_id = b.id "
         "LEFT JOIN enrichment e ON e.bookmark_id = b.id "
@@ -136,6 +158,8 @@ def content_work(
             title=r["title"] or "", summary=r["summary"] or "",
             topics=jload(r["topics"], []), entities=jload(r["entities"], []),
             body=r["body_text"] or "",
+            folder=r["folder"] or "", domain=r["domain"] or "",
+            content_type=r["content_type"] or "", utility=r["utility"] or "",
         )
         if not text.strip():
             empty += 1

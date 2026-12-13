@@ -84,8 +84,9 @@ PAGES: list[tuple[str, str, str, int, str]] = [
 
 TOOLS = [
     "check_link_health", "find_related", "get_bookmark", "get_session",
-    "list_sessions", "save_bookmark", "search_bookmarks", "suggest_from_context",
-    "synthesize",
+    "list_sessions", "list_taxonomy", "manage_taxonomy", "organize_bookmarks",
+    "save_bookmark", "search_bookmarks", "suggest_from_context", "synthesize",
+    "update_bookmark",
 ]
 
 

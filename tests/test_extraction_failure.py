@@ -103,6 +103,12 @@ class TestTheExtractorNamesItsFailures:
         assert Extraction("x", "t", "trafilatura").failures == ()
         assert not Extraction("", "t", "none").parse_failed
 
+    def test_quicksuite_application_configuration_json_is_rejected(self):
+        from facetmark.fetch.extract import is_application_configuration
+
+        sample = '{"pageType":"QuickSuiteLanding","embeddingType":null,"locale":"en-US"}'
+        assert is_application_configuration(sample)
+
 
 class TestTheHealthCheckerRefusesToVerdictOnACrash:
     @respx.mock

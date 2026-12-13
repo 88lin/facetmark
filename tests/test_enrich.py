@@ -855,6 +855,14 @@ class TestVectors:
         assert t.startswith("T\nS\n")
         assert "a · B" in t
 
+    def test_embedded_text_includes_contextual_metadata_when_present(self):
+        t = content_text(
+            title="T", summary="S", topics=["a"], entities=["B"], body="body text",
+            folder="Reading/DB", domain="postgres.org", content_type="docs", utility="reference",
+        )
+        assert t.startswith("T\nS\n")
+        assert "folder: Reading/DB · domain: postgres.org · type: docs · utility: reference" in t
+
     async def test_content_vectors_are_written_once_per_bookmark(self, loaded, mock_settings):
         await enrich_all(loaded, settings=mock_settings)
         rep = await embed_content(loaded, settings=mock_settings)

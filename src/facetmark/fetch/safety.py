@@ -24,6 +24,7 @@ from ..normalize import host_excluded
 _PLATFORM_ADDRESSES = frozenset({"168.63.129.16"})
 _FAKE_IP_RANGE = ipaddress.ip_network("198.18.0.0/15")
 _PUBLIC_DNS_ENDPOINT = "https://cloudflare-dns.com/dns-query"
+_FALLBACK_DNS_ENDPOINT = "https://dns.google/resolve"
 _LOCAL_SUFFIXES = ("local", "localhost", "lan", "internal", "home.arpa", "test", "invalid", "example", "onion")
 
 
@@ -54,9 +55,11 @@ async def resolve_addresses(host: str, port: int) -> list[str]:
 
 def system_proxy_endpoint() -> httpx.URL | None:
     proxies = getproxies()
-    value = proxies.get("https") or proxies.get("http") or proxies.get("all")
+    value = (proxies.get("https") or proxies.get("http") or proxies.get("all") or "").strip()
     if not value:
         return None
+    if "://" not in value:
+        value = f"http://{value}"
     try:
         proxy = httpx.URL(value)
         if (proxy.scheme != "http" or proxy.userinfo or proxy.path not in ("", "/")
@@ -77,11 +80,15 @@ def system_proxy_dns_client() -> httpx.AsyncClient | None:
 
 
 async def resolve_fake_ip(client: httpx.AsyncClient, host: str) -> list[str]:
-    replies = await asyncio.gather(
-        doh_query(client, host, _PUBLIC_DNS_ENDPOINT, record_type="A"),
-        doh_query(client, host, _PUBLIC_DNS_ENDPOINT, record_type="AAAA"),
-    )
-    return list(dict.fromkeys(address for reply in replies for address in reply.addresses))
+    for endpoint in (_PUBLIC_DNS_ENDPOINT, _FALLBACK_DNS_ENDPOINT):
+        replies = await asyncio.gather(
+            doh_query(client, host, endpoint, record_type="A"),
+            doh_query(client, host, endpoint, record_type="AAAA"),
+        )
+        addresses = list(dict.fromkeys(address for reply in replies for address in reply.addresses))
+        if addresses or not all(reply.error for reply in replies):
+            return addresses
+    return []
 
 
 class PublicNetworkBackend(httpcore.AsyncNetworkBackend):
