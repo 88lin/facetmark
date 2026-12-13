@@ -147,6 +147,10 @@ input {
   min-width: 0;
   caret-color: var(--accent);
 }
+select option {
+  background-color: var(--canvas);
+  color: var(--ink);
+}
 ::selection {
   background: var(--soft);
   color: var(--accent);

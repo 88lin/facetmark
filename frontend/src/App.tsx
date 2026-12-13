@@ -185,8 +185,13 @@ function Workbench({
   const [batchMode, setBatchMode] = useState(false);
   const [summaryStatus, setSummaryStatus] = useState<CollectionScope["status"]>("all");
   const [searchMode, setSearchMode] = useState("keyword");
-  const [collectionSort, setCollectionSort] = useState("newest");
-  const [summaryDisplay, setSummaryDisplay] = useState<"summary" | "original">("summary");
+  const [collectionSort, setCollectionSort] = useState(() => {
+    const saved = remember("fm-collection-sort");
+    return saved === "oldest" || saved === "title" ? saved : "newest";
+  });
+  const [summaryDisplay, setSummaryDisplay] = useState<"summary" | "original">(() =>
+    remember("fm-summary-display") === "original" ? "original" : "summary",
+  );
   const [allMatching, setAllMatching] = useState(false);
   const [excludedIds, setExcludedIds] = useState<number[]>([]);
   const collectionScope: CollectionScope = { ...filters, q: search, status: summaryStatus, exclude_ids: excludedIds };
@@ -1263,8 +1268,8 @@ function Workbench({
                         : semanticSelection ? { ids: items.map(item => item.bookmark_id), reprocess: false }
                           : { scope: collectionScope }) })}
                 />}
-                {showCollectionControls && !semanticSelection && <CollectionTools scope={collectionScope} page={page} display={summaryDisplay} onDisplay={setSummaryDisplay}
-                  sort={collectionSort} onSort={value => { setCollectionSort(value); setOffset(0); }}
+                {showCollectionControls && !semanticSelection && <CollectionTools scope={collectionScope} page={page} display={summaryDisplay} onDisplay={value => { setSummaryDisplay(value); remember("fm-summary-display", value); }}
+                  sort={collectionSort} onSort={value => { setCollectionSort(value); remember("fm-collection-sort", value); setOffset(0); }}
                   onStatus={value => { setSummaryStatus(value); setOffset(0); }} disabled={scopePending}
                   layout={collectionLayout} onLayout={value => { setCollectionLayout(value); remember("fm-collection-layout", value); }}
                   job={job} onTask={taskOperations.run} taskBusy={processingBusy} admin={adminAvailable}/>}
