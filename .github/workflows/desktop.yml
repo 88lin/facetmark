@@ -65,7 +65,7 @@ jobs:
         shell: pwsh
         run: ./scripts/desktop_install_smoke.ps1
       - name: Upload installer and verification
-        if: always()
+        if: always() && startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v4
         with:
           name: facetmark-windows-x64-preview
