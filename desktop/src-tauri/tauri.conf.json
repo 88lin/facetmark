@@ -15,7 +15,7 @@
     "resources": { "binaries/_internal/": "_internal/" },
     "icon": ["icons/icon.ico", "icons/icon.png"],
     "windows": {
-      "webviewInstallMode": { "type": "offlineInstaller" },
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
       "nsis": {
         "installMode": "currentUser",
         "languages": ["SimpChinese", "English"],

@@ -12,7 +12,7 @@
 .model-catalog-note { margin: 2px 0 0; }
 .folder-picker .folder-picker-trigger,
 .model-picker .model-picker-trigger,
-.model-picker > .input {
+.model-picker > input {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -77,9 +77,9 @@
   background: var(--canvas);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
 }
-.folder-picker .folder-picker-search .input,
-.library-dialog .folder-picker .folder-picker-search .input,
-.model-picker .model-picker-search .input {
+.folder-picker .folder-picker-search input,
+.library-dialog .folder-picker .folder-picker-search input,
+.model-picker .model-picker-search input {
   flex: 1;
   width: 100%;
   min-width: 0;
@@ -95,6 +95,13 @@
   outline: none;
   box-shadow: none;
   caret-color: var(--accent);
+}
+.folder-picker .folder-picker-search input:focus,
+.folder-picker .folder-picker-search input:focus-visible,
+.model-picker .model-picker-search input:focus,
+.model-picker .model-picker-search input:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 .folder-picker-search input::placeholder,
 .model-picker-search input::placeholder { color: var(--muted); opacity: 1; }
@@ -164,7 +171,7 @@
 .folder-picker-note { margin: 10px 12px 6px; color: var(--muted); font-size: 0.8125rem; font-weight: 400; line-height: 1.6; }
 .model-picker .model-picker-control.is-editable { gap: 4px; padding: 3px; border-radius: var(--radius-control); background: var(--canvas); }
 .model-picker .model-picker-control.is-editable:focus-within { border-color: var(--accent); }
-.model-picker .model-picker-control.is-editable > .input { height: 44px; min-height: 44px; padding: 10px 14px; border: 0; border-radius: var(--radius-control); background: transparent; font-size: 1rem; }
+.model-picker .model-picker-control.is-editable > input { height: 44px; min-height: 44px; padding: 10px 14px; border: 0; border-radius: var(--radius-control); background: transparent; font-size: 1rem; outline: none; box-shadow: none; }
 .model-picker .model-picker-control.is-editable > .model-picker-trigger { width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: var(--radius-control); background: var(--inset); }
 .model-picker .model-picker-label .text-button,
 .model-picker .model-manual { height: auto; min-height: 36px; padding: 6px 12px; border-radius: var(--radius-control); font-size: 0.8125rem; font-weight: 500; }
