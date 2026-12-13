@@ -776,6 +776,35 @@ function Workbench({
       select(next.bookmark_id, button);
     }
   };
+  useEffect(() => {
+    const onStepKey = (event: KeyboardEvent) => {
+      if (view !== "library" || libraryAction || navOpen || event.defaultPrevented ||
+          event.isComposing || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (document.querySelector('[role="dialog"], .task-recovery:popover-open')) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" || target.isContentEditable)) {
+        return;
+      }
+      const key = event.key.toLowerCase();
+      const nextStep = (key === "j" && !event.altKey) || (event.altKey && event.key === "ArrowDown");
+      const prevStep = (key === "k" && !event.altKey) || (event.altKey && event.key === "ArrowUp");
+      if (!nextStep && !prevStep) return;
+      if (!items.length) return;
+      event.preventDefault();
+      if (selectedPosition < 0) {
+        select(items[0].bookmark_id);
+        list.current?.querySelector<HTMLElement>(".result-row")?.scrollIntoView({ block: "nearest" });
+      } else {
+        const nextIndex = selectedPosition + (nextStep ? 1 : -1);
+        if (nextIndex < 0 || nextIndex >= items.length) return;
+        moveSelection(nextStep ? 1 : -1);
+        list.current?.querySelectorAll<HTMLElement>(".result-row")[nextIndex]?.scrollIntoView({ block: "nearest" });
+      }
+    };
+    window.addEventListener("keydown", onStepKey);
+    return () => window.removeEventListener("keydown", onStepKey);
+  }, [view, libraryAction, navOpen, items, selectedPosition]);
   const previewContent = (
     <Reader
       record={preview}

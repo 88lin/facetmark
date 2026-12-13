@@ -16,40 +16,40 @@
 }
 :root {
   color-scheme: light dark;
-  --desk: #e9eff5;
+  --desk: #fafbff;
   --surface: #ffffff;
-  --inset: #f3f7fc;
-  --ink: #162b43;
-  --muted: #526379;
-  --rule: #d9e3ef;
-  --field-edge: #8a9bb0;
-  --accent: #235fe5;
-  --accent-hover: #164bc2;
-  --accent-soft: #e8f0ff;
+  --inset: #f4f7ff;
+  --ink: #161c33;
+  --muted: #444e6b;
+  --rule: rgba(28, 43, 89, 0.09);
+  --field-edge: rgba(28, 43, 89, 0.18);
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: #eaf2ff;
   --on-accent: #ffffff;
-  --danger: #b73754;
-  --danger-soft: #fff0f3;
-  --success: #235fe5;
-  --shadow: 0 6px 20px #2946690f;
+  --danger: #d13456;
+  --danger-soft: #ffeaf0;
+  --success: #2563eb;
+  --shadow: 0 1px 2px rgba(28, 43, 89, 0.04), 0 8px 20px rgba(37, 99, 235, 0.05);
   --font: "Facetmark Latin", "Facetmark CJK", "Segoe UI", "Microsoft YaHei UI", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --desk: #0c1420;
-    --surface: #152236;
-    --inset: #1c2e46;
-    --ink: #eff6ff;
-    --muted: #b7c8df;
-    --rule: #304561;
-    --field-edge: #68809e;
-    --accent: #92bcff;
-    --accent-hover: #b3d1ff;
-    --accent-soft: #213c61;
-    --on-accent: #10223d;
-    --danger: #ffa6bc;
-    --danger-soft: #412635;
-    --success: #92bcff;
-    --shadow: 0 6px 20px #02071029;
+    --desk: #07090f;
+    --surface: #0f141f;
+    --inset: #151c2b;
+    --ink: #f3f6fc;
+    --muted: #b4c0d4;
+    --rule: rgba(255, 255, 255, 0.08);
+    --field-edge: rgba(255, 255, 255, 0.16);
+    --accent: #3b82f6;
+    --accent-hover: #60a5fa;
+    --accent-soft: rgba(59, 130, 246, 0.16);
+    --on-accent: #ffffff;
+    --danger: #fb7185;
+    --danger-soft: rgba(251, 113, 133, 0.14);
+    --success: #60a5fa;
+    --shadow: 0 8px 24px rgba(4, 10, 24, 0.55);
   }
 }
 * { box-sizing: border-box; }

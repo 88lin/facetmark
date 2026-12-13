@@ -40,13 +40,40 @@ class PublicPageRenderer:
             try:
                 if self._driver is None:
                     self._driver = await self._resources.enter_async_context(async_playwright())
-                # Chromium has no direct network path. Only fulfilled requests
-                # can load bytes, using the same checked transport as static pages.
-                self._browser = await self._driver.chromium.launch(
-                    chromium_sandbox=True, proxy={"server": "http://127.0.0.1:0", "bypass": "<-loopback>"},
-                    args=["--disable-quic", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-                          "--host-resolver-rules=MAP * ~NOTFOUND"],
-                )
+                # Prefer bundled Playwright Chromium when installed; only when its
+                # executable is missing, fall back to system Edge/Chrome so lean
+                # desktop builds can omit the 124 MB Chromium shell without losing
+                # dynamic public-page reading or masking sandbox errors.
+                launch_kwargs = {
+                    "chromium_sandbox": True,
+                    "proxy": {"server": "http://127.0.0.1:0", "bypass": "<-loopback>"},
+                    "args": ["--disable-quic", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+                             "--host-resolver-rules=MAP * ~NOTFOUND"],
+                }
+                try:
+                    self._browser = await self._driver.chromium.launch(**launch_kwargs)
+                except (BrowserError, OSError, NotImplementedError) as first_exc:
+                    first_msg = str(first_exc).lower()
+                    missing = isinstance(first_exc, FileNotFoundError) or any(
+                        token in first_msg for token in (
+                            "executable doesn't exist",
+                            "browserType.launch".lower(),
+                            "not found",
+                            "no such file",
+                        )
+                    )
+                    if not missing or "sandbox" in first_msg:
+                        raise
+                    for channel in ("msedge", "chrome"):
+                        try:
+                            self._browser = await self._driver.chromium.launch(
+                                **launch_kwargs, channel=channel,
+                            )
+                            break
+                        except (BrowserError, OSError, NotImplementedError):
+                            continue
+                    if self._browser is None:
+                        raise first_exc
             except (BrowserError, OSError, NotImplementedError) as exc:
                 message = str(exc).lower()
                 self._unavailable = (SANDBOX_UNAVAILABLE if "no usable sandbox" in message

@@ -1,5 +1,6 @@
 /* Reading surfaces; collection and navigation live in workbench.css. */
-.reader-summary, .reading-empty { padding: 18px 20px; border: 1px solid var(--rule); border-radius: 20px; background: linear-gradient(135deg, var(--inset), var(--canvas)); }
+.reader-summary, .reading-empty { padding: 20px 22px; border: 1px solid var(--selected-edge); border-radius: 20px; background: linear-gradient(155deg, var(--canvas) 18%, var(--soft) 100%); box-shadow: var(--lit), var(--card-shadow); }
+.reading-empty { border-color: var(--rule); background: var(--face); }
 .reader-summary { margin-bottom: 28px; }
 .reading-empty { color: var(--secondary-ink); font-size: var(--type-ui); line-height: 1.7; }
 .reading-empty h3 { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--ink); font-size: 1.125rem; }
