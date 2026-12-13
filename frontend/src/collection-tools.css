@@ -32,7 +32,8 @@
 .summary-display { display: flex; gap: 3px; padding: 3px; background: var(--inset); border-radius: var(--radius-pill); }
 .summary-display .fm-button { min-height: 34px; padding: 6px 12px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--secondary-ink); font-size: 0.8125rem; }
 .summary-display .fm-button[aria-pressed="true"] { background: var(--canvas); color: var(--accent); }
-.search-mode-select { width: auto; max-width: 150px; border: 0; background: transparent; color: var(--secondary-ink); padding: 3px; font-size: 0.8125rem; }
+.search-mode-select { width: auto; max-width: 150px; min-height: 36px; border: 1px solid var(--rule); border-radius: var(--radius-pill); background: var(--canvas); color: var(--ink); padding: 6px 12px; font-size: 0.8125rem; cursor: pointer; transition: border-color 180ms ease; }
+.search-mode-select:hover { border-color: var(--selected-edge); }
 .collection-job-control { flex: none; min-width: 44px; max-width: calc(100% - 50px); }
 .collection-job-control .fm-button { display: flex; align-items: center; gap: 5px; min-width: 44px; max-width: 100%; min-height: 37px; padding: 6px 9px; border: 1px solid var(--selected-edge); border-radius: var(--radius-pill); background: var(--soft); color: var(--accent); font-size: .75rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .collection-job-control .fm-button:hover { background: var(--selected); }

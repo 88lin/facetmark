@@ -32,7 +32,7 @@ from functools import wraps
 from typing import Annotated, Any, Literal
 
 from fastapi import HTTPException
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from . import __version__, library, service, workbench
 from . import health as healthmod
@@ -472,6 +472,8 @@ def create_server(  # noqa: C901 - a tool table, not a branchy function
             return result
         except HTTPException as exc:
             raise ValueError(str(exc.detail)) from exc
+        except ValidationError as exc:
+            raise ValueError(exc.errors()[0]["msg"]) from exc
 
     # ---- 12 ---------------------------------------------------------------
     @mcp.tool
@@ -499,6 +501,8 @@ def create_server(  # noqa: C901 - a tool table, not a branchy function
             return result
         except HTTPException as exc:
             raise ValueError(str(exc.detail)) from exc
+        except ValidationError as exc:
+            raise ValueError(exc.errors()[0]["msg"]) from exc
 
     # ---- 13 ---------------------------------------------------------------
     @mcp.tool
@@ -525,6 +529,8 @@ def create_server(  # noqa: C901 - a tool table, not a branchy function
             return result
         except HTTPException as exc:
             raise ValueError(str(exc.detail)) from exc
+        except ValidationError as exc:
+            raise ValueError(exc.errors()[0]["msg"]) from exc
 
     # ---- resources --------------------------------------------------------
 

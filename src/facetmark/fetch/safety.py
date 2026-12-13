@@ -23,6 +23,7 @@ from ..normalize import host_excluded
 # Azure's platform virtual IP is globally numbered but serves host metadata.
 _PLATFORM_ADDRESSES = frozenset({"168.63.129.16"})
 _FAKE_IP_RANGE = ipaddress.ip_network("198.18.0.0/15")
+_FAKE_IP_V6_RANGE = ipaddress.ip_network("fc00::/7")
 _PUBLIC_DNS_ENDPOINT = "https://cloudflare-dns.com/dns-query"
 _FALLBACK_DNS_ENDPOINT = "https://dns.google/resolve"
 _LOCAL_SUFFIXES = ("local", "localhost", "lan", "internal", "home.arpa", "test", "invalid", "example", "onion")
@@ -55,23 +56,25 @@ async def resolve_addresses(host: str, port: int) -> list[str]:
 
 def system_proxy_endpoint() -> httpx.URL | None:
     proxies = getproxies()
-    value = (proxies.get("https") or proxies.get("http") or proxies.get("all") or "").strip()
-    if not value:
-        return None
-    if "://" not in value:
-        value = f"http://{value}"
-    try:
-        proxy = httpx.URL(value)
-        if (proxy.scheme != "http" or proxy.userinfo or proxy.path not in ("", "/")
-                or proxy.query or proxy.fragment):
-            return None
-        if proxy.host == "localhost":
-            proxy = proxy.copy_with(host="127.0.0.1")
-        if not ipaddress.ip_address(proxy.host).is_loopback:
-            return None
-    except (ValueError, httpx.InvalidURL):
-        return None
-    return proxy
+    for key in ("https", "http", "all"):
+        value = (proxies.get(key) or "").strip()
+        if not value:
+            continue
+        if "://" not in value:
+            value = f"http://{value}"
+        try:
+            proxy = httpx.URL(value)
+            if (proxy.scheme != "http" or proxy.userinfo or proxy.path not in ("", "/")
+                    or proxy.query or proxy.fragment):
+                continue
+            if proxy.host == "localhost":
+                proxy = proxy.copy_with(host="127.0.0.1")
+            if not ipaddress.ip_address(proxy.host).is_loopback:
+                continue
+            return proxy
+        except (ValueError, httpx.InvalidURL):
+            continue
+    return None
 
 
 def system_proxy_dns_client() -> httpx.AsyncClient | None:
@@ -149,7 +152,12 @@ class PublicNetworkBackend(httpcore.AsyncNetworkBackend):
                 if not proxy_dns:
                     raise
                 addresses = []
-            fake = public_name and addresses and all(ipaddress.ip_address(a) in _FAKE_IP_RANGE for a in addresses)
+            parsed_addrs = [ipaddress.ip_address(a) for a in addresses]
+            fake = public_name and bool(parsed_addrs) and any(
+                a in _FAKE_IP_RANGE for a in parsed_addrs
+            ) and all(
+                a in _FAKE_IP_RANGE or a in _FAKE_IP_V6_RANGE for a in parsed_addrs
+            )
             if fake or (proxy_dns and not addresses):
                 reason = "DNS lookup returned a Fake-IP (198.18.0.0/15)" if fake else "Fetch destination DNS lookup failed"
                 if self.dns_client is None:

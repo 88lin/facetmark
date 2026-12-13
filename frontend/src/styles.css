@@ -1087,7 +1087,6 @@ pre {
   --overlay: var(--canvas); --overlay-foreground: var(--ink); --backdrop: var(--scrim);
   --default: var(--inset); --default-foreground: var(--ink);
   --default-hover: var(--soft);
-  --accent-hover: color-mix(in srgb, var(--accent) 88%, var(--ink));
   --accent-foreground: var(--on-accent); --accent-soft: var(--soft);
   --accent-soft-foreground: var(--accent); --field-background: var(--inset);
   --field-foreground: var(--ink); --field-placeholder: var(--muted);

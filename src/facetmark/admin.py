@@ -1080,33 +1080,38 @@ async def continue_captured_summaries(state):
     while True:
         await state.source_available.wait()
         state.source_available.clear()
-        async with state.lock:
-            if not state.conn.execute("SELECT 1 FROM summary_continuation WHERE ready=1 LIMIT 1").fetchone():
-                continue
-            if not (state.jobs.running or state.crawls.running or state.health_running or state.model_users
-                    or any(not task.done() for task in state.chat_runs.values())):
-                st = state.settings
-                if not st.admin_api or (not st.use_mock_provider and not matching_probe(st, "chat", state.probe_results)):
+        try:
+            async with state.lock:
+                if not state.conn.execute("SELECT 1 FROM summary_continuation WHERE ready=1 LIMIT 1").fetchone():
                     continue
-                ready = processing.ready_summaries(state.conn, probe_fingerprint(st, "chat"))
-                if ready is None:
-                    continue
-                job_id, ids = ready
-                previous = job_operations.saved_run(state.conn, job_id=job_id)
-                params = previous["params"]
+                if not (state.jobs.running or state.crawls.running or state.health_running or state.model_users
+                        or any(not task.done() for task in state.chat_runs.values())):
+                    st = state.settings
+                    if not st.admin_api or (not st.use_mock_provider and not matching_probe(st, "chat", state.probe_results)):
+                        continue
+                    ready = processing.ready_summaries(state.conn, probe_fingerprint(st, "chat"))
+                    if ready is None:
+                        continue
+                    job_id, ids = ready
+                    previous = job_operations.saved_run(state.conn, job_id=job_id)
+                    if previous is None:
+                        continue
+                    params = previous["params"]
 
-                def claim(job, bookmark_ids=ids):
-                    with job_operations.atomic(state.conn):
-                        state.conn.executemany("UPDATE processing_item SET state='pending',error=NULL "
-                                               "WHERE job_id=? AND bookmark_id=?", [(job.id, bid) for bid in bookmark_ids])
-                        processing.update_counts(state.conn, job)
-                        job_operations.save_run(state.conn, job, create=True)
+                    def claim(job, bookmark_ids=ids):
+                        with job_operations.atomic(state.conn):
+                            state.conn.executemany("UPDATE processing_item SET state='pending',error=NULL "
+                                                   "WHERE job_id=? AND bookmark_id=?", [(job.id, bid) for bid in bookmark_ids])
+                            processing.update_counts(state.conn, job)
+                            job_operations.save_run(state.conn, job, create=True)
 
-                state.jobs.start(st, fetch=True, mode="summarize", force=params["force"],
-                                 scope=params.get("scope"), bookmark_ids=params.get("bookmark_ids"),
-                                 limit=params.get("limit"), resume_id=job_id, snapshot_ready=True,
-                                 summary_prompt=params["summary_prompt"], summary_language=params["summary_language"],
-                                 before_schedule=claim)
+                    state.jobs.start(st, fetch=True, mode="summarize", force=params["force"],
+                                     scope=params.get("scope"), bookmark_ids=params.get("bookmark_ids"),
+                                     limit=params.get("limit"), resume_id=job_id, snapshot_ready=True,
+                                     summary_prompt=params["summary_prompt"], summary_language=params["summary_language"],
+                                     before_schedule=claim)
+        except Exception:  # noqa: BLE001 - background continuation loop must not die silently
+            pass
         await asyncio.sleep(1)
         state.source_available.set()
 
