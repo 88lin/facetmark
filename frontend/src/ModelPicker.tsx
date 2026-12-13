@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Input } from "@heroui/react";
 import { Check, ChevronDown, LoaderCircle, RefreshCw, Search } from "lucide-react";
 import { post } from "./api";
 import { useText } from "./locale";
@@ -107,7 +106,7 @@ export function ModelPicker({ name, value, onChange, payload, identity, agent, d
     </div>
     <div className="model-picker-anchor" ref={anchor}>
     <div className={`model-picker-control ${!agent ? "is-editable" : ""}`}>
-    {!agent && <Input id={`${id}-input`} name={name} value={value} aria-label={t("自定义模型名称", "Custom model name")}
+    {!agent && <input id={`${id}-input`} name={name} value={value} aria-label={t("自定义模型名称", "Custom model name")}
       disabled={disabled} spellCheck={false} autoComplete="off" placeholder={t("输入模型名称，或从右侧目录选择", "Enter a model name or browse the catalog")}
       onChange={event => onChange(event.target.value)}/>}
     <Button data-overlay-motion ref={trigger} id={`${id}-trigger`} type="button" className="model-picker-trigger" disabled={disabled}
@@ -132,7 +131,7 @@ export function ModelPicker({ name, value, onChange, payload, identity, agent, d
         if (shown[active]) choose(shown[active].id);
       }
     }}>
-      <div className="model-picker-search"><Search size={16} aria-hidden="true"/><Input ref={filter} type="search" value={search}
+      <div className="model-picker-search"><Search size={16} aria-hidden="true"/><input ref={filter} type="search" value={search}
         role="combobox" aria-expanded="true" aria-controls={`${id}-list`} aria-autocomplete="list"
         aria-activedescendant={shown[active] ? `${id}-option-${active}` : undefined}
         aria-label={t("搜索模型", "Search models")} placeholder={t("搜索模型名称…", "Search model names…")}
@@ -159,7 +158,7 @@ export function ModelPicker({ name, value, onChange, payload, identity, agent, d
     </AnchoredMenu>}
     </AnimatePresence>
     </div>
-    {manual && agent && <Input id={`${id}-input`} name={name} value={value} aria-label={t("自定义模型名称", "Custom model name")}
+    {manual && agent && <input id={`${id}-input`} name={name} value={value} aria-label={t("自定义模型名称", "Custom model name")}
       disabled={disabled} spellCheck={false} autoComplete="off" placeholder={agent === "opencode" ? "provider/model" : t("输入完整模型名称", "Enter the full model name")}
       onChange={event => onChange(event.target.value)}/>}
     {agent && !manual && <Button className="text-button model-manual" type="button" disabled={disabled}

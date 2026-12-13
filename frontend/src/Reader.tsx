@@ -391,17 +391,26 @@ export default function Reader({
       </div>
     ) : related.length ? (
       <div className="related-list">
-        {related.map((r) => (
+        {related.map((r) => {
+          const edgeKind = (r as { kind?: string }).kind;
+          const edgeLabel = edgeKind === "session" ? t("同次保存", "Same session")
+            : edgeKind === "semantic" ? t("语义关联", "Semantic")
+            : edgeKind === "supersession" ? t("新旧版本", "Supersession")
+            : edgeKind === "same_domain" ? t("同域名", "Same domain")
+            : edgeKind === "anchor_sibling" ? t("同页线索", "Sibling")
+            : "";
+          return (
           <button type="button"
             className="related-item"
             key={r.bookmark_id}
             onClick={() => onSelect(r.bookmark_id)}
           >
-            <small>{r.domain}</small>
+            <small>{r.domain}{edgeLabel ? ` · ${edgeLabel}` : ""}</small>
             <span>{r.ai_title || r.title || r.url}</span>
             <ArrowUpRight size={14} />
           </button>
-        ))}
+          );
+        })}
       </div>
     ) : (
       <div className="reading-empty">

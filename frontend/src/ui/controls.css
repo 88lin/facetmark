@@ -1,25 +1,151 @@
-/* HeroUI owns input state; this adapter's visual states use Facetmark tokens.
-   Pressing changes the material rather than moving or scaling the hit area. */
-.fm-button { --button-bg: transparent; --button-bg-hover: var(--inset); --button-bg-pressed: var(--soft); --button-fg: var(--ink); position: relative; isolation: isolate; height: auto; min-width: 0; white-space: normal; border-radius: var(--radius-pill); transition: background-color 160ms ease, color 160ms ease, border-color 180ms ease, box-shadow 220ms var(--ease); }
-.fm-button.button:active, .fm-button.button[data-pressed="true"] { transform: none; background-color: var(--button-bg-pressed); }
-.fm-button.button:focus-visible, .fm-button.button[data-focus-visible="true"] { outline: 2px solid var(--accent); outline-offset: 3px; }
-.fm-button.button svg { margin: 0; }
-.icon-button { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; flex-shrink: 0; }
+/* Facetmark-owned button & capsule primitives (Porcelain & Obsidian Glass).
+   Zero third-party UI kit overrides; clean native focus, hover and active feedback. */
+.fm-button {
+  --button-bg: transparent;
+  --button-bg-hover: var(--inset);
+  --button-bg-pressed: var(--soft);
+  --button-fg: var(--ink);
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background-color: var(--button-bg);
+  color: var(--button-fg);
+  font: inherit;
+  text-decoration: none;
+  white-space: normal;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 160ms ease, color 160ms ease, border-color 180ms ease, box-shadow 220ms var(--ease);
+}
+.fm-button.fm-full-width { width: 100%; }
+.fm-button:hover:not(:disabled) { background-color: var(--button-bg-hover); }
+.fm-button:active:not(:disabled),
+.fm-button[data-pressed="true"]:not(:disabled) {
+  transform: none;
+  background-color: var(--button-bg-pressed);
+}
+.fm-button:disabled { opacity: 0.48; cursor: not-allowed; }
+.fm-button:focus-visible,
+.fm-button[data-focus-visible="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.fm-button svg { margin: 0; flex-shrink: 0; }
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  flex-shrink: 0;
+}
 .icon-button svg { width: 16px; height: 16px; }
-.icon-button[aria-pressed="true"] { --button-bg: var(--soft); --button-fg: var(--accent); }
-.primary, .secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--control-height); font-size: var(--type-ui); font-weight: 600; line-height: 1.5; }
-.primary > svg, .secondary > svg { width: 16px; height: 16px; }
-.primary { --button-bg: var(--accent); --button-fg: var(--on-accent); --button-bg-hover: var(--accent-hover); --button-bg-pressed: var(--accent-hover); padding: 9px 20px; border: 1px solid rgba(255, 255, 255, 0.16); background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 68%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 2px 4px rgba(37, 99, 235, 0.18), 0 10px 24px -8px rgba(37, 99, 235, 0.34); }
-.primary:active, .primary[data-pressed="true"] { box-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.25), 0 2px 6px -2px rgba(37, 99, 235, 0.26); }
-.secondary { --button-bg: var(--canvas); --button-fg: var(--ink); --button-bg-hover: var(--inset); --button-bg-pressed: var(--soft); padding: 8px 18px; border: 1px solid var(--rule); background-image: var(--face); box-shadow: var(--lit), var(--card-shadow); }
-.secondary:hover { border-color: var(--selected-edge); color: var(--accent); }
-:root[data-theme="dark"] .secondary { --button-bg: rgba(255, 255, 255, 0.045); --button-bg-hover: rgba(255, 255, 255, 0.085); background-image: none; border-color: rgba(255, 255, 255, 0.10); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 8px rgba(4, 10, 24, 0.42); }
-.secondary:active, .secondary[data-pressed="true"] { box-shadow: inset 0 2px 4px rgba(28, 43, 89, 0.10); }
-.primary::after, .secondary::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: linear-gradient(115deg, transparent 20%, #ffffff26 45%, transparent 65%); background-size: 240% 100%; background-position: 100% 0; opacity: 0; transition: background-position 650ms var(--ease), opacity 180ms ease; }
-.primary:hover::after, .secondary:hover::after { background-position: 0 0; opacity: 1; }
-.text-button { --button-fg: var(--accent); --button-bg-hover: var(--soft); --button-bg-pressed: var(--selected); display: inline-flex; align-items: center; gap: 7px; font-size: var(--type-ui); font-weight: 550; min-height: 32px; padding: 5px 10px; }
+.icon-button[aria-pressed="true"] {
+  --button-bg: var(--soft);
+  --button-fg: var(--accent);
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--control-height);
+  font-size: var(--type-ui);
+  font-weight: 600;
+  line-height: 1.5;
+}
+.primary > svg,
+.secondary > svg { width: 16px; height: 16px; }
+
+.primary {
+  --button-bg: var(--accent);
+  --button-fg: var(--on-accent);
+  --button-bg-hover: var(--accent-hover);
+  --button-bg-pressed: var(--accent-hover);
+  padding: 9px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 68%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 2px 4px rgba(37, 99, 235, 0.18), 0 10px 24px -8px rgba(37, 99, 235, 0.34);
+}
+.primary:active:not(:disabled),
+.primary[data-pressed="true"]:not(:disabled) {
+  box-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.25), 0 2px 6px -2px rgba(37, 99, 235, 0.26);
+}
+
+.secondary {
+  --button-bg: var(--canvas);
+  --button-fg: var(--ink);
+  --button-bg-hover: var(--inset);
+  --button-bg-pressed: var(--soft);
+  padding: 8px 18px;
+  border: 1px solid var(--rule);
+  background-image: var(--face);
+  box-shadow: var(--lit), var(--card-shadow);
+}
+.secondary:hover:not(:disabled) {
+  border-color: var(--selected-edge);
+  color: var(--accent);
+}
+:root[data-theme="dark"] .secondary {
+  --button-bg: rgba(255, 255, 255, 0.045);
+  --button-bg-hover: rgba(255, 255, 255, 0.085);
+  background-image: none;
+  border-color: rgba(255, 255, 255, 0.10);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 8px rgba(4, 10, 24, 0.42);
+}
+.secondary:active:not(:disabled),
+.secondary[data-pressed="true"]:not(:disabled) {
+  box-shadow: inset 0 2px 4px rgba(28, 43, 89, 0.10);
+}
+
+.primary::after,
+.secondary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.15) 45%, transparent 65%);
+  background-size: 240% 100%;
+  background-position: 100% 0;
+  opacity: 0;
+  transition: background-position 650ms var(--ease), opacity 180ms ease;
+}
+.primary:hover:not(:disabled)::after,
+.secondary:hover:not(:disabled)::after {
+  background-position: 0 0;
+  opacity: 1;
+}
+
+.text-button {
+  --button-fg: var(--accent);
+  --button-bg-hover: var(--soft);
+  --button-bg-pressed: var(--selected);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--type-ui);
+  font-weight: 550;
+  min-height: 32px;
+  padding: 5px 10px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fm-button { transition: none; }
-  .fm-button.button:active, .fm-button.button[data-pressed="true"] { transform: none; }
-  .primary::after, .secondary::after { transition: none; }
+  .fm-button:active,
+  .fm-button[data-pressed="true"] { transform: none; }
+  .primary::after,
+  .secondary::after { transition: none; }
 }
