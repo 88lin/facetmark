@@ -44,12 +44,12 @@ class PublicPageRenderer:
                 # executable is missing, fall back to system Edge/Chrome so lean
                 # desktop builds can omit the 124 MB Chromium shell without losing
                 # dynamic public-page reading or masking sandbox errors.
-                launch_kwargs = dict(
-                    chromium_sandbox=True,
-                    proxy={"server": "http://127.0.0.1:0", "bypass": "<-loopback>"},
-                    args=["--disable-quic", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-                          "--host-resolver-rules=MAP * ~NOTFOUND"],
-                )
+                launch_kwargs = {
+                    "chromium_sandbox": True,
+                    "proxy": {"server": "http://127.0.0.1:0", "bypass": "<-loopback>"},
+                    "args": ["--disable-quic", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+                             "--host-resolver-rules=MAP * ~NOTFOUND"],
+                }
                 try:
                     self._browser = await self._driver.chromium.launch(**launch_kwargs)
                 except (BrowserError, OSError, NotImplementedError) as first_exc:
