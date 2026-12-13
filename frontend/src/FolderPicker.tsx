@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Input } from "@heroui/react";
 import { Check, ChevronDown, FolderPlus, Inbox, LoaderCircle, Search } from "lucide-react";
 import { api, query } from "./api";
 import { useText } from "./locale";
@@ -115,7 +114,7 @@ export function FolderPicker({ value, onChange, label, allowCreate = true, allow
     <AnimatePresence>
     {open && <AnchoredMenu anchor={trigger} onDismiss={() => setOpen(false)} key="folder-menu" id={`${id}-panel`} className="folder-picker-panel" role="region" aria-labelledby={`${id}-label`}>
       <label className="folder-picker-search"><Search size={17} aria-hidden="true" />
-        <Input ref={search} value={request.q} aria-label={t("搜索文件夹", "Search folders")}
+        <input ref={search} value={request.q} aria-label={t("搜索文件夹", "Search folders")}
           maxLength={2048} placeholder={allowCreate ? t("搜索或输入新文件夹名称…", "Search or enter a new folder name…") : t("搜索文件夹…", "Search folders…")}
           onChange={event => { setRequest({ q: event.target.value, offset: 0 }); setPage({ items: [], total: 0, has_more: false }); setLoading(true); setError(false); }} />
       </label>

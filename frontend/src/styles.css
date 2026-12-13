@@ -1,10 +1,4 @@
 @import "tailwindcss";
-@import "@heroui/styles/base" layer(base);
-@import "@heroui/styles/themes/default" layer(theme);
-@import "@heroui/styles/utilities";
-@import "@heroui/styles/variants";
-@import "@heroui/styles/components/button.css" layer(components);
-@import "@heroui/styles/components/input.css" layer(components);
 
 @font-face {
   font-family: "Facetmark CJK";
