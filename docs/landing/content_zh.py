@@ -460,7 +460,7 @@ ZH["index"] = {
         (
             "cli",
             "\u547d\u4ee4\u884c",
-            "21 \u6761\u547d\u4ee4\u3002<code>search</code> \u6709 "
+            "22 \u6761\u547d\u4ee4\u3002<code>search</code> \u6709 "
             "<code>--explain</code> \u53ef\u4ee5\u6253\u5370\u547d\u4e2d\u7684\u662f\u54ea"
             "\u4e2a\u9762\uff0c<code>--config</code> \u53ef\u4ee5\u6309\u540d\u5b57\u8dd1"
             "\u4efb\u4f55\u4e00\u4e2a\u6d88\u878d\u6863\u3002",
@@ -470,7 +470,7 @@ ZH["index"] = {
         (
             "http",
             "HTTP API",
-            "<code>facetmark serve</code> \u76d1\u542c 127.0.0.1:8787\u300229 \u6761\u8def"
+            "<code>facetmark serve</code> \u76d1\u542c 127.0.0.1:8787\u3002106 \u6761\u8def"
             "\u7531\uff0c\u5176\u4e2d\u56db\u6761\u516c\u5f00 \u2014\u2014 \u6839\u8def\u5f84\u3001\u5065\u5eb7\u68c0\u67e5\uff0c\u4ee5\u53ca\u672c\u5730\u9875\u9762\u52a0\u8f7d\u81ea"
             "\u5df1\u9700\u8981\u7684\u90a3\u4e24\u6761\uff1b\u51e1\u662f\u78b0\u5230\u4e66\u7b7e\u5e93\u7684\u90fd\u8981\u914d\u5bf9\u4ee4\u724c\u3002",
             "guide.zh.html#serve",

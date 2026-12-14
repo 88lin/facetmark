@@ -458,7 +458,7 @@ EN = {
             (
                 "cli",
                 "Command line",
-                "Twenty-one commands. <code>search</code> takes "
+                "Twenty-two commands. <code>search</code> takes "
                 "<code>--explain</code> to print which facet matched, and "
                 "<code>--config</code> to run any ablation rung by name.",
                 "guide.html#commands",
@@ -468,7 +468,7 @@ EN = {
                 "http",
                 "HTTP API",
                 "<code>facetmark serve</code> binds 127.0.0.1:8787. "
-                "Twenty-nine routes. Four are open \u2014 the root, health, "
+                "106 routes. Four are open \u2014 the root, health, "
                 "and the two the local page needs to load itself; everything "
                 "that touches the library requires a pairing token.",
                 "guide.html#serve",
