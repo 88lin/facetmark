@@ -1,5 +1,5 @@
-.reader-notes { margin-block: 18px; padding-block: 16px; border-block: 1px solid var(--rule); color: var(--ink); }
-.reader-notes.is-empty { display: flex; justify-content: flex-end; margin-block: 0 12px; padding: 0; border: 0; }
+.reader-notes { margin-block: 18px; padding: 18px 20px; border: 1px solid var(--rule); border-radius: 20px; background: var(--face); box-shadow: var(--lit), var(--card-shadow); color: var(--ink); }
+.reader-notes.is-empty { display: flex; justify-content: flex-end; margin-block: 0 12px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .reader-notes-heading .fm-button { min-height: 40px; }
 .reader-notes-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .reader-notes-heading h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1rem; font-weight: 650; }
