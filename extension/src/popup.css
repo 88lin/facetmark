@@ -43,7 +43,7 @@
     --rule: rgba(255, 255, 255, 0.08);
     --field-edge: rgba(255, 255, 255, 0.16);
     --accent: #3b82f6;
-    --accent-hover: #60a5fa;
+    --accent-hover: #2563eb;
     --accent-soft: rgba(59, 130, 246, 0.16);
     --on-accent: #ffffff;
     --danger: #fb7185;
@@ -121,7 +121,7 @@ body {
 .popup-title { font-size: 15px; font-weight: 700; flex: 1; }
 .popup-search { display: flex; }
 .popup #q { padding-left: 17px; }
-.popup #save { padding-inline: 13px; min-height: 38px; }
+.popup #save, .popup #save-source { padding-inline: 13px; min-height: 38px; }
 .popup-search-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .popup #status, .popup #save-status { min-width: 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .popup #status { min-height: 18px; padding: 0 3px; }
@@ -141,6 +141,7 @@ body {
   scrollbar-width: thin;
   scrollbar-color: var(--field-edge) var(--inset);
 }
+.popup #results li + li { margin-top: 4px; }
 .hit {
   display: block;
   padding: 10px 11px;
@@ -162,7 +163,7 @@ body {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.hit .meta { color: var(--muted); font-size: 11px; margin-top: 3px; display: flex; gap: 4px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.hit .meta { color: var(--muted); font-size: 11px; margin-top: 4px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; overflow-wrap: anywhere; }
 .hit .snippet { color: var(--muted); font-size: 12px; margin-top: 5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .chip, .badge { padding: 1px 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 10px; }
 .chip.tag { background: var(--inset); color: var(--muted); }
@@ -233,6 +234,7 @@ body {
   .empty { min-height: 92px; padding-block: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ext-button, .ext-input, .hit { transition: none; }
+  .ext-button, .ext-input, .popup #results li + li { margin-top: 4px; }
+.hit { transition: none; }
   .ext-button:active:not(:disabled) { transform: none; }
 }

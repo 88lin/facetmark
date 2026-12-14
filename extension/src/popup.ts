@@ -360,7 +360,7 @@ function row(h: Hit, neighbour = false): HTMLLIElement {
     if (!openable) return;
     const query = lastQuery;
     void workerRequest({ type: "open-page", url: h.url, bookmark_id: h.bookmark_id, query, settings: searchSettings }).then(() => {
-      window.close();
+      if (window.innerWidth <= 500) window.close();
     }).catch(error => { status.textContent = describeError(error); });
   });
   li.appendChild(a);

@@ -477,9 +477,9 @@ EN = {
             (
                 "mcp",
                 "MCP server",
-                "<code>facetmark mcp</code> speaks MCP over stdio. Nine tools "
-                "and three resources, so Claude Desktop can search your "
-                "library and read a saving session.",
+                "<code>facetmark mcp</code> speaks MCP over stdio and local HTTP. Thirteen tools "
+                "and three resources, so Agents can search, read saving sessions, and safely "
+                "curate folders and tags without silent deletion.",
                 "guide.html#mcp",
                 "Client config",
             ),
@@ -1987,7 +1987,7 @@ EN["guide"] = {
                     'library, or <code>"--mock"</code> to try it with no key. Environment variables are read the same '
                     "way as for every other command.",
                 ),
-                ("h3", "Nine tools"),
+                ("h3", "Thirteen tools"),
                 (
                     "table",
                     ["Tool", "Does"],
@@ -2010,6 +2010,10 @@ EN["guide"] = {
                         ],
                         ["<code>check_link_health</code>", "Whether a saved URL is still alive."],
                         ["<code>save_bookmark</code>", "Add a URL and queue it for indexing."],
+                        ["<code>list_taxonomy</code>", "Inspect existing folders, tags, and domain counts."],
+                        ["<code>update_bookmark</code>", "Update title, folder, or tags for one bookmark."],
+                        ["<code>organize_bookmarks</code>", "Batch move folders or add/remove tags without deleting bookmarks."],
+                        ["<code>manage_taxonomy</code>", "Rename, merge, or clear a folder or tag across the library."],
                     ],
                 ),
                 ("h3", "Three resources"),

@@ -1338,7 +1338,7 @@ function Workbench({
                 {showCollectionControls && !semanticSelection && <CollectionTools scope={collectionScope} page={page} display={summaryDisplay} onDisplay={value => { setSummaryDisplay(value); remember("fm-summary-display", value); }}
                   sort={collectionSort} onSort={value => { setCollectionSort(value); remember("fm-collection-sort", value); setOffset(0); }}
                   onStatus={value => { setSummaryStatus(value); setOffset(0); }} disabled={scopePending}
-                  layout={collectionLayout} onLayout={value => { setCollectionLayout(value); remember("fm-collection-layout", value); }}
+                  layout={collectionLayout === "list" ? "list" : "grid"} onLayout={value => { setCollectionLayout(value); remember("fm-collection-layout", value); }}
                   job={job} onTask={taskOperations.run} taskBusy={processingBusy} admin={adminAvailable}/>}
                 <div className="search-controls">
                   <div className="search-meta">
@@ -1684,7 +1684,7 @@ function Workbench({
         theme={theme}
         language={language}
         sidebarCollapsed={sidebarCollapsed}
-        layout={collectionLayout}
+        layout={collectionLayout === "list" ? "list" : "grid"}
         onNavigate={(nextView, section) => {
           setFocusReading(false);
           openView(nextView, section);

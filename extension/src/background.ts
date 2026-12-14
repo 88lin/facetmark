@@ -21,10 +21,12 @@ interface ReadCounts { stored: number; failed: number }
 const ALARM = "facetmark-queue";
 
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({
-    id: "facetmark-save",
-    title: "Save to Facetmark",
-    contexts: ["page", "link"],
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: "facetmark-save",
+      title: "Save to Facetmark",
+      contexts: ["page", "link"],
+    });
   });
   chrome.alarms.create(ALARM, { periodInMinutes: 1 });
 });
@@ -480,7 +482,7 @@ function extractFromPage(): Rendered {
   if (!root) return { text: "", title, url };
   const clone = root.cloneNode(true) as HTMLElement;
   clone.querySelectorAll(drop).forEach((n) => n.remove());
-  clone.querySelectorAll("p,h1,h2,h3,li,pre,blockquote,br").forEach((node) => node.after("\n\n"));
+  clone.querySelectorAll("p,h1,h2,h3,h4,h5,h6,li,pre,blockquote,tr,section,article,br").forEach((node) => node.after("\n\n"));
   const text = (clone.innerText || clone.textContent || "").replace(/\n{3,}/g, "\n\n").trim();
   return { text: text.slice(0, 200_000), title, url };
 }
@@ -493,10 +495,13 @@ async function progress(done: number, total: number): Promise<void> {
 async function badge(kind: "ok" | "err", title?: string): Promise<void> {
   await chrome.action.setBadgeText({ text: kind === "ok" ? "+1" : "!" });
   await chrome.action.setBadgeBackgroundColor({
-    color: kind === "ok" ? "#235fe5" : "#b73754",
+    color: kind === "ok" ? "#2563eb" : "#d13456",
   });
   if (title) await chrome.action.setTitle({ title: `Facetmark: ${title}` });
-  setTimeout(() => void chrome.action.setBadgeText({ text: "" }), 2500);
+  setTimeout(() => {
+    void chrome.action.setBadgeText({ text: "" });
+    void chrome.action.setTitle({ title: "Facetmark" });
+  }, 2500);
 }
 
 function escapeXml(s: string): string {
