@@ -1,1042 +1,568 @@
-#!/usr/bin/env python3
-"""Build the facetmark landing site.
-
-Fourteen static pages in two languages, no build dependencies:
-
-    index.html     index.zh.html      the landing page
-    guide.html     guide.zh.html      install -> import -> index -> search -> serve
-    measured.html  measured.zh.html   every retrieval claim and its protocol
-
-Copy is held in content_en.py / content_zh.py so that the two languages stay
-structurally identical and drift is visible in a diff.  Run:
-
-    python docs/landing/build.py
-"""
+"""Build the Facetmark v3 bilingual static landing & documentation site (14 HTML pages)."""
 
 from __future__ import annotations
 
 import html
-import json
-import os
 import re
-import sys
+from pathlib import Path
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-
-from content_en import EN, REPO  # noqa: E402
-from content_zh import ZH  # noqa: E402
+ROOT = Path(__file__).resolve().parents[2]
+OUT = Path(__file__).resolve().parent
 
 
-def project_version() -> str:
-    """The version the site claims, read from the package rather than typed.
-
-    The footer said ``v1.6.1`` while the product was ``2.0.0``. Nothing caught
-    it: every test on this site checks how it looks, and none of them asks
-    whether what it says is true. Read rather than imported, so building the
-    site does not require the package to be installed.
-    """
-    init = os.path.join(HERE, "..", "..", "src", "facetmark", "__init__.py")
-    with open(init, encoding="utf-8") as fh:
-        m = re.search(r'__version__\s*=\s*"([^"]+)"', fh.read())
-    if not m:
-        raise SystemExit(f"no __version__ in {init}")
+def read_version() -> str:
+    text = (ROOT / "src" / "facetmark" / "__init__.py").read_text(encoding="utf-8")
+    m = re.search(r'__version__\s*=\s*"([^"]+)"', text)
+    assert m, "Cannot find __version__"
     return m.group(1)
 
 
-#: Facts the site states that the repository already knows. Written as
-#: ``@@NAME@@`` in the content and filled in once per page, so the claim and
-#: the source of truth cannot drift apart.
-#:
-#: A plain substitution rather than ``str.format``: half this site is code
-#: samples, and a shell brace or a JSON object would make a format string
-#: raise or, worse, silently eat a pair of braces.
-DERIVED = {"@@VERSION@@": project_version()}
+def read_python_floor() -> str:
+    text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    m = re.search(r'requires-python\s*=\s*">=([\d.]+)"', text)
+    assert m, "Cannot find requires-python"
+    return m.group(1)
 
 
-def fill_derived(doc: str) -> str:
-    for token, value in DERIVED.items():
-        doc = doc.replace(token, value)
-    return doc
+VERSION = read_version()
+PY_FLOOR = read_python_floor()
 
-
-# Where the pages are actually served, derived from REPO so a move of the
-# repository does not leave a stale absolute URL behind.  Link previews need
-# absolute image URLs, which is the only reason the site knows its own address.
-_OWNER, _NAME = REPO.rstrip("/").split("/")[-2:]
-SITE_BASE = f"https://{_OWNER}.github.io/{_NAME}"
-
-# --------------------------------------------------------------------------
-# small helpers
-# --------------------------------------------------------------------------
-
-_TAG = re.compile(r"<[^>]+>")
-_NUMISH = re.compile(r"^[+\-\u2212]?[\d.,]+\s*(pp|ms|s|%|\u00d7|x|/\s*[\d.,]+)?$")
-
-
-def _plain(cell: str) -> str:
-    return html.unescape(_TAG.sub("", cell)).strip()
-
-
-def _is_num(cell: str) -> bool:
-    p = _plain(cell)
-    return bool(p) and bool(_NUMISH.match(p))
-
-
-def esc(text: str) -> str:
-    return html.escape(text, quote=False)
-
-
-# --------------------------------------------------------------------------
-# block renderer for the guide / measured mini-language
-# --------------------------------------------------------------------------
-
-
-def r_cb(label: str, code: str) -> str:
-    """A code block with a copy button.  ``code`` is escaped, never trusted."""
-    return (
-        '<div class="win lite cb">'
-        '<div class="win-bar"><i></i><i></i><i></i>'
-        f'<span class="win-name">{esc(label)}</span>'
-        f'<button type="button" data-copy data-label="{esc(COPY["label"])}" '
-        f'data-done="{esc(COPY["done"])}">{esc(COPY["label"])}</button></div>'
-        # tabindex: the block scrolls sideways on a narrow screen, and a
-        # scrollable region a keyboard cannot reach is an axe violation
-        # (`scrollable-region-focusable`) on every page that has one.
-        f'<pre tabindex="0"><code>{esc(code.strip(chr(10)))}</code></pre>'
-        "</div>"
-    )
-
-
-def r_table(head: list[str], rows: list[list[str]], win: tuple[int, ...] = ()) -> str:
-    out = ['<div class="tw"><table><thead><tr>']
-    out += [f"<th>{h}</th>" for h in head]
-    out.append("</tr></thead><tbody>")
-    for i, row in enumerate(rows):
-        cls = ' class="win"' if i in win else ""
-        out.append(f"<tr{cls}>")
-        for j, cell in enumerate(row):
-            tag = "th" if False else "td"
-            klass = ' class="num"' if j and _is_num(cell) else ""
-            out.append(f"<{tag}{klass}>{cell}</{tag}>")
-        out.append("</tr>")
-    out.append("</tbody></table></div>")
-    return "".join(out)
-
-
-def r_block(b: tuple) -> str:
-    kind = b[0]
-    if kind == "p":
-        return f"<p>{b[1]}</p>"
-    if kind == "h3":
-        return f"<h3>{b[1]}</h3>"
-    if kind == "ul":
-        return "<ul>" + "".join(f"<li>{x}</li>" for x in b[1]) + "</ul>"
-    if kind == "ol":
-        return "<ol>" + "".join(f"<li>{x}</li>" for x in b[1]) + "</ol>"
-    if kind == "steps":
-        return '<ol class="steps">' + "".join(f"<li>{x}</li>" for x in b[1]) + "</ol>"
-    if kind == "cb":
-        return r_cb(b[1], b[2])
-    if kind == "table":
-        return r_table(b[1], b[2], tuple(b[3]) if len(b) > 3 else ())
-    if kind == "callout":
-        return f'<div class="callout {b[1]}"><div class="t">{b[2]}</div>{b[3]}</div>'
-    if kind == "shot":
-        # A framed screenshot inside a doc section. `_shot` pins margin:0 for
-        # the grid it was written for, so the wrapper puts the vertical rhythm
-        # back and caps the width at the reading column.
-        dark = (b[4], b[5]) if len(b) > 4 else None
-        return (
-            '<div style="max-width:var(--readw);margin:var(--sp-5) 0">'
-            + _shot((b[1], b[2], b[3]), dark)
-            + "</div>"
-        )
-    if kind == "dashed":
-        # A hand-drawn frame. `tone` is "" for the brand hue, or lex / intent /
-        # context. The label is the frame's name and is never decoration: it
-        # is what a reader who cannot see the hue reads instead of it.
-        cls = f"sketch {b[1]}".strip()
-        return f'<div class="{cls}"><span class="label">{b[2]}</span>{r_blocks(b[3])}</div>'
-    if kind == "tintcard":
-        cls = f"tintcard {b[1]}".strip()
-        return f'<div class="{cls}"><div class="t">{b[2]}</div>{r_blocks(b[3])}</div>'
-    if kind == "tintrow":
-        inner = "".join(
-            f'<div class="tintcard {tone}"><div class="t">{title}</div>{r_blocks(body)}</div>'
-            for tone, title, body in b[1]
-        )
-        return f'<div class="tintrow">{inner}</div>'
-    if kind == "raw":
-        return b[1]
-    raise ValueError(f"unknown block: {kind!r}")
-
-
-def r_blocks(blocks: list[tuple]) -> str:
-    return "".join(r_block(b) for b in blocks)
-
-
-# --------------------------------------------------------------------------
-# the pipeline diagram
-#
-# Hand-authored SVG rather than an image, so it inherits the theme tokens,
-# stays sharp at any zoom, and the text is selectable and translatable.
-# --------------------------------------------------------------------------
-
-DIAGRAM = {
-    "en": {
-        "q": ("your query", "one line, typed"),
-        "u": ("understand", "language, intent"),
-        "f": [
-            ("lexical \u00b7 trigram", "FTS5 over characters", "off by default"),
-            ("lexical \u00b7 segments", "FTS5 over words", "off by default"),
-            ("content", "vector over the page body", ""),
-            ("intent", "vectors over generated questions", "off by default"),
-        ],
-        "parallel": ("four facets, in parallel", "one of them is on by default"),
-        "rrf": ("RRF", "k = 60"),
-        "post": ("post-stages", ["context gate", "cold layer", "reranker"]),
-        "hits": ("hits", "ranked"),
-        "graph": ("1-hop graph", "session + semantic edges"),
-        "linked": ("linked", "separate group"),
-        "legend_on": "shipped default path",
-        "legend_off": "built, wired, off by default",
-        "branch": "branches off the fusion step",
-    },
-    "zh": {
-        "q": ("\u4f60\u7684\u95ee\u9898", "\u6253\u51fa\u6765\u7684\u4e00\u53e5\u8bdd"),
-        "u": ("\u7406\u89e3", "\u8bed\u8a00\u3001\u610f\u56fe"),
-        "f": [
-            (
-                "\u8bcd\u9762 \u00b7 \u4e09\u5143\u7ec4",
-                "FTS5\uff0c\u6309\u5b57\u7b26\u5207",
-                "\u9ed8\u8ba4\u5173\u95ed",
-            ),
-            (
-                "\u8bcd\u9762 \u00b7 \u5206\u8bcd",
-                "FTS5\uff0c\u6309\u8bcd\u5207",
-                "\u9ed8\u8ba4\u5173\u95ed",
-            ),
-            ("\u5185\u5bb9", "\u6b63\u6587\u7684\u5411\u91cf", ""),
-            (
-                "\u610f\u56fe",
-                "\u751f\u6210\u95ee\u53e5\u7684\u5411\u91cf",
-                "\u9ed8\u8ba4\u5173\u95ed",
-            ),
-        ],
-        "parallel": (
-            "\u56db\u8def\u5e76\u884c",
-            "\u9ed8\u8ba4\u53ea\u5f00\u4e00\u8def",
-        ),
-        "rrf": ("RRF \u878d\u5408", "k = 60"),
-        "post": (
-            "\u540e\u7f6e\u9636\u6bb5",
-            ["\u60c5\u666f\u95f8\u95e8", "\u51b7\u5c42", "\u91cd\u6392"],
-        ),
-        "hits": ("\u7ed3\u679c", "\u5df2\u6392\u5e8f"),
-        "graph": (
-            "\u4e00\u8df3\u56fe\u6269\u5c55",
-            "\u4f1a\u8bdd\u8fb9 + \u8bed\u4e49\u8fb9",
-        ),
-        "linked": ("\u76f8\u5173", "\u5355\u72ec\u4e00\u7ec4"),
-        "legend_on": "\u9ed8\u8ba4\u771f\u6b63\u8d70\u7684\u8def\u5f84",
-        "legend_off": "\u5199\u597d\u4e86\u3001\u63a5\u597d\u4e86\uff0c\u9ed8\u8ba4\u5173\u7740",
-        "branch": "\u4ece\u878d\u5408\u8fd9\u4e00\u6b65\u5206\u51fa\u53bb",
-    },
+PAGES = ("index", "quickstart", "webui", "config", "integrations", "guide", "measured")
+GUIDE_COMPANIONS = {
+    "install": "quickstart",
+    "webui": "webui",
+    "env": "config",
+    "mcp": "integrations",
 }
 
-FACET_Y = (10, 88, 166, 244)  # boxes are 62 tall: title, subtitle, default note
-FACET_H = 62
-MID = FACET_Y[2] + FACET_H // 2  # everything on the spine lines up with `content`
-ON = 2  # the content facet is the only one on by default
-
-
-def _box(x, y, w, h, cls="d-box", r=9):
-    return f'<rect class="{cls}" x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" stroke-width="1.5"/>'
-
-
-def _t(x, y, s, cls="d-t", anchor="middle"):
-    return f'<text class="{cls}" x="{x}" y="{y}" text-anchor="{anchor}">{esc(s)}</text>'
-
-
-def diagram(lang: str) -> str:
-    d = DIAGRAM[lang]
-    p: list[str] = []
-
-    p.append(
-        '<svg viewBox="0 0 1020 430" role="img" xmlns="http://www.w3.org/2000/svg" '
-        f'aria-label="{esc(d["q"][0])} \u2192 {esc(d["rrf"][0])} \u2192 {esc(d["hits"][0])}">'
-    )
-    p.append(
-        "<defs>"
-        '<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">'
-        '<path class="d-head" d="M0,0 L10,5 L0,10 z"/></marker>'
-        '<marker id="ahOn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">'
-        '<path class="d-head-on" d="M0,0 L10,5 L0,10 z"/></marker>'
-        "</defs>"
-    )
-
-    m = MID
-
-    # your query -> understand
-    p.append(_box(10, m - 27, 130, 54, "d-box-key"))
-    p.append(_t(75, m - 4, d["q"][0]))
-    p.append(_t(75, m + 13, d["q"][1], "d-s"))
-    p.append(f'<path class="d-arrow" d="M140,{m} H166" stroke-width="1.6" marker-end="url(#ah)"/>')
-
-    p.append(_box(178, m - 27, 108, 54))
-    p.append(_t(232, m - 4, d["u"][0]))
-    p.append(_t(232, m + 13, d["u"][1], "d-s"))
-
-    # understand -> four facets -> RRF
-    for i, y in enumerate(FACET_Y):
-        cy = y + FACET_H // 2
-        on = i == ON
-        acls = "d-arrow-on" if on else "d-arrow"
-        mark = "url(#ahOn)" if on else "url(#ah)"
-        w = "2" if on else "1.4"
-        p.append(
-            f'<path class="{acls}" d="M286,{m} C304,{m} 302,{cy} 320,{cy}" '
-            f'stroke-width="{w}" marker-end="{mark}"/>'
-        )
-        p.append(_box(326, y, 218, FACET_H, "d-box-on" if on else "d-box"))
-        title, sub, off = d["f"][i]
-        p.append(_t(435, y + 21, title))
-        p.append(_t(435, y + 38, sub, "d-s"))
-        if off:
-            p.append(_t(435, y + 54, off, "d-s-off"))
-        p.append(
-            f'<path class="{acls}" d="M544,{cy} C568,{cy} 570,{m} 594,{m}" '
-            f'stroke-width="{w}" marker-end="{mark}"/>'
-        )
-
-    # RRF
-    p.append(_box(600, m - 27, 102, 54, "d-box-on"))
-    p.append(_t(651, m - 4, d["rrf"][0]))
-    p.append(_t(651, m + 13, d["rrf"][1], "d-s"))
-
-    # RRF -> post-stages -> hits
-    p.append(
-        f'<path class="d-arrow-on" d="M702,{m} H734" stroke-width="2" marker-end="url(#ahOn)"/>'
-    )
-    p.append(_box(740, m - 46, 126, 92))
-    p.append(_t(803, m - 25, d["post"][0]))
-    for k, line in enumerate(d["post"][1]):
-        p.append(_t(803, m - 5 + k * 17, line, "d-s"))
-    p.append(
-        f'<path class="d-arrow-on" d="M866,{m} H898" stroke-width="2" marker-end="url(#ahOn)"/>'
-    )
-    p.append(_box(904, m - 27, 106, 54, "d-box-key"))
-    p.append(_t(957, m - 4, d["hits"][0]))
-    p.append(_t(957, m + 13, d["hits"][1], "d-s"))
-
-    # graph expansion, returned as a separate group rather than mixed in
-    gy = 306
-    p.append(
-        f'<path class="d-arrow" d="M651,{m + 27} V{gy + 15} Q651,{gy + 27} 663,{gy + 27} H694" '
-        'stroke-width="1.5" marker-end="url(#ah)"/>'
-    )
-    p.append(_box(700, gy, 166, 54))
-    p.append(_t(783, gy + 23, d["graph"][0]))
-    p.append(_t(783, gy + 39, d["graph"][1], "d-s"))
-    p.append(
-        f'<path class="d-arrow" d="M866,{gy + 27} H898" stroke-width="1.5" marker-end="url(#ah)"/>'
-    )
-    p.append(_box(904, gy, 106, 54, "d-box-key"))
-    p.append(_t(957, gy + 23, d["linked"][0]))
-    p.append(_t(957, gy + 39, d["linked"][1], "d-s"))
-
-    # legend
-    p.append('<path class="d-arrow-on" d="M14,404 H46" stroke-width="2.4"/>')
-    p.append(_t(54, 408, d["legend_on"], "d-s", "start"))
-    p.append('<path class="d-arrow" d="M300,404 H332" stroke-width="1.6" stroke-dasharray="5 3"/>')
-    p.append(_t(340, 408, d["legend_off"], "d-s", "start"))
-    p.append("</svg>")
-    return "".join(p)
-
-
-def _dn(title: str, sub: str, off: str = "", cls: str = "") -> str:
-    """One node of the stacked (narrow-screen) diagram."""
-    s = f'<div class="dn{(" " + cls) if cls else ""}"><b>{esc(title)}</b>'
-    if sub:
-        s += f"<i>{esc(sub)}</i>"
-    if off:
-        s += f"<s>{esc(off)}</s>"
-    return s + "</div>"
-
-
-def diagram_stack(lang: str) -> str:
-    """A vertical rewrite of the same pipeline for phone widths.
-
-    Below ~880px the wide SVG would either shrink its labels to ~8px or force
-    three screens of sideways scrolling, so narrow screens get this instead.
-    Same nodes, same wording, same on/off colouring.
-    """
-    d = DIAGRAM[lang]
-    a_on = '<div class="darr" aria-hidden="true"></div>'
-    a_off = '<div class="darr mut" aria-hidden="true"></div>'
-    p = ['<div class="dstack">']
-    p.append(_dn(d["q"][0], d["q"][1], cls="key"))
-    p.append(a_on)
-    p.append(_dn(d["u"][0], d["u"][1]))
-    p.append(a_on)
-    # the four facets are a parallel fan-out, not four more steps in a chain.
-    # Stacked in one column with no group boundary the diagram claimed the wrong
-    # architecture, so they sit inside a bracketed, labelled group and the
-    # arrows enter and leave the group rather than any single facet.
-    p.append('<div class="dpar">')
-    p.append(f'<p class="dpar-h"><b>{esc(d["parallel"][0])}</b><i>{esc(d["parallel"][1])}</i></p>')
-    p.append('<div class="dgrid">')
-    for k, (title, sub, off) in enumerate(d["f"]):
-        p.append(_dn(title, sub, off, "on" if k == ON else "off"))
-    p.append("</div></div>")
-    p.append(a_on)
-    p.append(_dn(d["rrf"][0], d["rrf"][1], cls="on"))
-    p.append(a_on)
-    p.append(_dn(d["post"][0], " \u00b7 ".join(d["post"][1])))
-    p.append(a_on)
-    p.append(_dn(d["hits"][0], d["hits"][1], cls="key"))
-    p.append(f'<p class="dbr">{esc(d["branch"])}</p>')
-    p.append(_dn(d["graph"][0], d["graph"][1]))
-    p.append(a_off)
-    p.append(_dn(d["linked"][0], d["linked"][1], cls="key"))
-    p.append(
-        '<p class="dlegend"><span class="k on"></span>'
-        f'{esc(d["legend_on"])}<span class="k off"></span>{esc(d["legend_off"])}</p>'
-    )
-    p.append("</div>")
-    return "".join(p)
-
-
-# --------------------------------------------------------------------------
-# terminal: a static first frame so the block is never empty without JS
-# --------------------------------------------------------------------------
-
-DEMO1 = {
-    "q": "sqlite-vec latency shard recall",
-    "kind": "content",
-    "ms": "17.0",
-    "target": 2,
-    "hits": [
-        ("Why chromadb changes the recall story", "0.0776"),
-        ("sqlite-vec: notes on embedding", "0.0829"),
-        ("hnswlib-5: notes on index", "0.0768"),
-        ("qdrant-6: notes on persistence", "0.0767"),
-        ("Evaluating pgvector-6 for filter", "0.0777"),
+NAV_LABELS = {
+    "zh": [
+        ("index", "首页"),
+        ("quickstart", "快速上手"),
+        ("webui", "工作台"),
+        ("config", "模型与配置"),
+        ("integrations", "MCP 与集成"),
+        ("guide", "完整指南"),
+        ("measured", "实测数据"),
+    ],
+    "en": [
+        ("index", "Home"),
+        ("quickstart", "Quick Start"),
+        ("webui", "Workbench"),
+        ("config", "Config"),
+        ("integrations", "MCP & Integrations"),
+        ("guide", "Guide"),
+        ("measured", "Measured"),
     ],
 }
 
 
-def term_static(t: dict) -> str:
-    lab = t["term_labels"]
-    d = DEMO1
-    out = [
-        f'<div><span class="pr">$</span> facetmark search <span class="q">"{esc(d["q"])}"</span></div>',
-        f'<div class="dim">// {esc(lab[d["kind"]])}</div>',
-        "<div>&nbsp;</div>",
-    ]
-    for i, (title, score) in enumerate(d["hits"], 1):
-        tgt = " tgt" if i == d["target"] else ""
-        out.append(
-            f'<div class="hit{tgt}"><span class="n">{i}</span>'
-            f'<span class="t">{esc(title)}</span><span class="sc">{score}</span></div>'
-        )
-    out.append("<div>&nbsp;</div>")
-    out.append(
-        f'<div class="dim">5 {esc(lab["hits"])} \u00b7 {d["ms"]} ms \u00b7 '
-        f"{esc(lab['found'])} {d['target']}</div>"
-    )
-    return "".join(out)
+def page_href(page: str, lang: str) -> str:
+    return f"{page}.zh.html" if lang == "zh" else f"{page}.html"
 
 
-# --------------------------------------------------------------------------
-# page shell
-# --------------------------------------------------------------------------
-
-THEME_BOOT = (
-    "(function(){var t;try{t=localStorage.getItem('fm-theme');}catch(e){}"
-    "if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';"
-    "document.documentElement.setAttribute('data-theme',t);})();"
-)
-
-
-def hero_shots(t: dict) -> tuple[tuple, tuple]:
-    i = t["index"]
-    light = (i["app_shot"][0].replace("app-search", "app-preview"), *i["app_shot"][1:])
-    dark = (i["app_shot_dark"][0].replace("app-search", "app-preview"), i["app_shot_dark"][1])
-    return light, dark
-
-
-def hero_preload(t: dict) -> str:
-    """Fetch only the active hero before layout; the hidden twin stays lazy.
-
-    A media-query preload alone cannot honour a manually saved theme. Resolve
-    it after THEME_BOOT, before either image is parsed. Without JS the visible
-    lazy image still loads normally.
-    """
-    light, dark = hero_shots(t)
+def code_window(title: str, code: str, lang: str) -> str:
+    copy_lbl = "复制" if lang == "zh" else "Copy"
+    done_lbl = "已复制" if lang == "zh" else "Copied"
     return (
-        "<script>(function(){var p=document.createElement('link');"
-        "p.rel='preload';p.as='image';p.setAttribute('fetchpriority','high');"
-        "p.href=document.documentElement.getAttribute('data-theme')==='dark'?"
-        f"{json.dumps(dark[0])}:{json.dumps(light[0])};"
-        "document.head.appendChild(p);})();</script>\n"
+        f'<div class="code-win">'
+        f'<div class="code-bar"><span class="code-dots"><i></i><i></i><i></i></span>'
+        f'<span>{html.escape(title)}</span>'
+        f'<button type="button" class="code-copy" data-copy data-label="{copy_lbl}" data-done="{done_lbl}">{copy_lbl}</button></div>'
+        f'<pre><code>{html.escape(code)}</code></pre></div>'
     )
 
 
-# the text nav drops the repo link below 700px; the control cluster shows this
-GH_MARK = (
-    '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8'
-    "c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01."
-    "37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.0"
-    "1 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.6"
-    "4-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2"
-    ".2.82a5.4 5.4 0 0 1 1.5-.2c.51 0 1.02.07 1.5.2 1.53-1.04 2.2-.82 2.2-.82.44"
-    " 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25"
-    ".54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A7.99 7.99 0 0 0 16 "
-    '8c0-4.42-3.58-8-8-8Z"/></svg>'
-)
-
-
-THEME_ICON = '<svg class="theme-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="icon-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/></g><path class="icon-moon" d="M20.6 13.2A8.8 8.8 0 0 1 10.8 3.4a8.8 8.8 0 1 0 9.8 9.8Z"/></svg>'
-
-
-def nav_html(t: dict, page: str) -> str:
-    z = t["code"] == "zh"
-    suffix = ".zh.html" if z else ".html"
-    items = [
-        ("home", "index" + suffix, page == "index", False),
-        # Short label on purpose: four text items have to survive the 380px
-        # rule below, which drops the padding to 4px and the size to 0.81rem.
-        ("quickstart", "quickstart" + suffix, page == "quickstart", False),
-        ("webui", "webui" + suffix, page == "webui", False),
-        ("config", "config" + suffix, page == "config", True),
-        ("integrations", "integrations" + suffix, page == "integrations", True),
-        ("guide", "guide" + suffix, page == "guide", False),
-        ("measured", "measured" + suffix, page == "measured", True),
-        ("gh", REPO, False, True),
-    ]
-    out = ['<nav class="top" aria-label="' + ("主导航" if z else "Main navigation") + '">']
-    for key, href, on, small in items:
-        cls = []
-        if on:
-            cls.append("on")
-        if small:
-            cls.append("hide-sm")
-        c = f' class="{" ".join(cls)}"' if cls else ""
-        rel = ' target="_blank" rel="noopener"' if href.startswith("http") else ""
-        current = ' aria-current="page"' if on else ""
-        out.append(f'<a href="{href}"{c}{rel}{current}>{esc(t["nav"][key])}</a>')
-    out.append(
-        '<details class="mobile-nav"><summary>' + ("更多" if z else "More") + "</summary><div>"
+def shell(page: str, lang: str, title: str, desc: str, body: str) -> str:
+    is_zh = lang == "zh"
+    html_lang = "zh-CN" if is_zh else "en"
+    other_lang = "en" if is_zh else "zh"
+    other_label = "EN" if is_zh else "中文"
+    nav_links = "".join(
+        f'<a href="{page_href(p, lang)}"{" class=\"on\" aria-current=\"page\"" if p == page else ""}>{lbl}</a>'
+        for p, lbl in NAV_LABELS[lang]
     )
-    for key, href, on, small in items:
-        if small:
-            current = ' aria-current="page"' if on else ""
-            out.append(f'<a href="{href}"{current}>{esc(t["nav"][key])}</a>')
-    out.append("</div></details>")
-    out.append(
-        f'<a class="ctl" data-lang-switch href="{page}{".html" if z else ".zh.html"}" title="{esc(t["other_title"])}" '
-        f'hreflang="{t["other_code"]}">{esc(t["other_label"])}</a>'
+    theme_lbl = "切换深浅主题" if is_zh else "Toggle theme"
+    foot_cols = (
+        [
+            ("开始使用", [("quickstart", "快速上手"), ("webui", "桌面与 Web 工作台"), ("config", "模型与代理配置")]),
+            ("核心能力", [("integrations", "MCP 13 工具与扩展"), ("guide", "完整命令与查询指南"), ("measured", "W1–W4 实测数据")]),
+            ("桌面与开源", [("https://github.com/88lin/facetmark/releases", "Windows 安装包下载"), ("https://github.com/88lin/facetmark", "GitHub 源码仓库"), ("https://pypi.org/project/facetmark/", "PyPI Python 包")]),
+            ("承诺与边界", [("index", "100% 本地 SQLite 优先"), ("guide", "对浏览器只读 · 永不删书签"), ("measured", "诚实公开所有负结果")]),
+        ]
+        if is_zh
+        else [
+            ("Get Started", [("quickstart", "Quick Start"), ("webui", "Desktop & Web UI"), ("config", "Models & Config")]),
+            ("Capabilities", [("integrations", "13-Tool MCP & Extension"), ("guide", "Full CLI & Query Guide"), ("measured", "W1–W4 Benchmarks")]),
+            ("Distribution", [("https://github.com/88lin/facetmark/releases", "Windows Installer"), ("https://github.com/88lin/facetmark", "GitHub Repository"), ("https://pypi.org/project/facetmark/", "PyPI Package")]),
+            ("Guarantees", [("index", "100% Local SQLite First"), ("guide", "Read-Only Browser · Zero Silent Delete"), ("measured", "Negative Results Published Openly")]),
+        ]
     )
-    out.append(
-        f'<a class="ctl gh" href="{REPO}" target="_blank" rel="noopener" '
-        f'title="{esc(t["nav"]["gh"])}" aria-label="{esc(t["nav"]["gh"])}">{GH_MARK}</a>'
-    )
-    aria = "\u5207\u6362\u6df1\u8272\u6a21\u5f0f" if z else "Toggle dark mode"
-    out.append(
-        '<button class="ctl" type="button" data-theme-toggle '
-        f'aria-label="{esc(aria)}">{THEME_ICON}</button>'
-    )
-    out.append("</nav>")
-    return "".join(out)
-
-
-def foot_html(t: dict) -> str:
-    out = ['<footer class="site"><div class="wrap"><div class="foot">']
-    for heading, links in t["foot"]["cols"]:
-        out.append(f"<div><h3>{esc(heading)}</h3><ul>")
-        for label, href in links:
-            rel = ' target="_blank" rel="noopener"' if href.startswith("http") else ""
-            out.append(f'<li><a href="{href}"{rel}>{esc(label)}</a></li>')
-        out.append("</ul></div>")
-    out.append('</div><div class="foot-bar">')
-    out += [f"<span>{esc(x)}</span>" for x in t["foot"]["bar"]]
-    out.append("</div></div></footer>")
-    return "".join(out)
-
-
-def shell(t: dict, page: str, body: str) -> str:
-    title, desc = t["meta"][page]
-    z = t["code"] == "zh"
-    stem = {
-        "index": "index",
-        "quickstart": "quickstart",
-        "webui": "webui",
-        "config": "config",
-        "integrations": "integrations",
-        "guide": "guide",
-        "measured": "measured",
-    }[page]
-    canon_en = f"{stem}.html"
-    canon_zh = f"{stem}.zh.html"
-    canon = canon_zh if z else canon_en
-    # the English index is served at the directory root
-    url = f"{SITE_BASE}/" if page == "index" and not z else f"{SITE_BASE}/{canon}"
-    card = f"{SITE_BASE}/assets/og-{t['code']}.png"
-    esc_title = html.escape(title, quote=True)
-    esc_desc = html.escape(desc, quote=True)
-    # Substituted here rather than on the way to disk: `shell` is what the
-    # render-is-current test calls, and a token filled in only at write time
-    # would make every committed page differ from a fresh render of it.
-    return fill_derived(
-        "<!doctype html>\n"
-        f'<html lang="{t["html_lang"]}" data-palette="G">\n<head>\n'
-        '<meta charset="utf-8">\n'
-        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        f"<title>{esc(title)}</title>\n"
-        f'<meta name="description" content="{html.escape(desc, quote=True)}">\n'
-        f'<meta name="color-scheme" content="light dark">\n'
-        f'<meta property="og:title" content="{esc_title}">\n'
-        f'<meta property="og:description" content="{esc_desc}">\n'
-        '<meta property="og:type" content="website">\n'
-        '<meta property="og:site_name" content="facetmark">\n'
-        f'<meta property="og:url" content="{url}">\n'
-        f'<meta property="og:image" content="{card}">\n'
-        '<meta property="og:image:width" content="1200">\n'
-        '<meta property="og:image:height" content="630">\n'
-        f'<meta property="og:image:alt" content="{esc_title}">\n'
-        f'<meta property="og:locale" content="{"zh_CN" if z else "en_US"}">\n'
-        '<meta property="og:locale:alternate" '
-        f'content="{"en_US" if z else "zh_CN"}">\n'
-        '<meta name="twitter:card" content="summary_large_image">\n'
-        f'<meta name="twitter:title" content="{esc_title}">\n'
-        f'<meta name="twitter:description" content="{esc_desc}">\n'
-        f'<meta name="twitter:image" content="{card}">\n'
-        f'<link rel="canonical" href="{url}">\n'
-        f'<link rel="alternate" hreflang="en" href="{canon_en}">\n'
-        f'<link rel="alternate" hreflang="zh-CN" href="{canon_zh}">\n'
-        f'<link rel="alternate" hreflang="x-default" href="{canon_en}">\n'
-        # The project owner's own mark, taken verbatim from
-        # computer-repair-skill/docs/assets/img/favicon.svg. An earlier version
-        # redrew the same grammar as four equal bars; the owner's reading of
-        # that was that the icon had not been changed, so it is now the file
-        # itself with only the title and aria-label renamed.
-        '<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">\n'
-        '<link rel="mask-icon" href="assets/favicon.svg" color="#71519b">\n'
-        # No font request. The stacks in style.css are system faces, which is
-        # what the reference site ships and what keeps the page correct with
-        # no network. See `TestTheFontPolicy` in tests/test_web.py.
-        '<link rel="stylesheet" href="palettes.css">\n'
-        '<link rel="stylesheet" href="style.css">\n'
-        # `.reveal` starts at `opacity: 0` and a scroll observer puts it back.
-        # There was a fallback for a browser without IntersectionObserver and
-        # none at all for a browser that never runs the script, so with
-        # scripting off these pages served a header, a footer, and thirteen
-        # thousand characters of nothing. The bars had the same shape: their
-        # fill is `width: 0` until the observer arrives.
-        "<noscript><style>.reveal{opacity:1;transform:none}"
-        ".bar-fill{width:var(--w);transition:none}</style></noscript>\n"
-        f"<script>{THEME_BOOT}</script>\n"
-        f"{hero_preload(t) if page == 'index' else ''}"
-        "</head>\n<body>\n"
-        f'<a class="skip" href="#main">{esc(t["skip"])}</a>\n'
-        '<div class="progress" aria-hidden="true"></div>\n'
-        '<header class="site"><div class="site-inner">'
-        f'<a class="logo" aria-label="facetmark {"首页" if z else "home"}" href="index{".zh" if z else ""}.html">'
-        '<img class="mark" src="assets/favicon.svg" alt="" width="20" height="20">'
-        '<span class="word">facetmark</span></a>'
-        f"{nav_html(t, page)}</div></header>\n"
-        f"{body}\n"
-        f"{foot_html(t)}\n"
-        '<script src="site.js" defer></script>\n'
-        "</body>\n</html>\n"
-    )
-
-
-# --------------------------------------------------------------------------
-# index page
-# --------------------------------------------------------------------------
-
-
-# one marker for all five boundaries: they are the same kind of promise
-PMK = (
-    '<svg class="pmk" viewBox="0 0 24 24" aria-hidden="true">'
-    '<path d="M12 2.6 20.2 6v6.1c0 4-3.3 7.6-8.2 9.3-4.9-1.7-8.2-5.3-8.2-9.3V6Z"/>'
-    '<path d="m8.4 12.1 2.6 2.6 4.6-5"/></svg>'
-)
-
-
-def _shot(item: tuple, dark: tuple | None = None) -> str:
-    """One framed screenshot.  With ``dark``, the frame swaps image by theme."""
-    src, alt, cap = item
-    # the theme-swap class goes on only when there is something to swap to,
-    # otherwise a frame with no dark twin vanishes in dark mode
-    cls = ' class="only-light"' if dark else ""
-    body = (
-        f'<a{cls} href="{src}" target="_blank" rel="noopener">'
-        f'<img src="{src}" alt="{html.escape(alt, quote=True)}" loading="lazy"></a>'
-    )
-    if dark:
-        dsrc, dalt = dark
-        body += (
-            f'<a class="only-dark" href="{dsrc}" target="_blank" rel="noopener">'
-            f'<img src="{dsrc}" alt="{html.escape(dalt, quote=True)}" loading="lazy"></a>'
+    foot_html = "".join(
+        f'<div><h4>{head}</h4><ul>'
+        + "".join(
+            f'<li><a href="{target if target.startswith("http") else page_href(target, lang)}"'
+            f'{" target=\"_blank\" rel=\"noopener\"" if target.startswith("http") else ""}>{text}</a></li>'
+            for target, text in items
         )
-    return (
-        f'<figure class="shot" style="margin:0">{body}'
-        f'<figcaption class="cap">{cap}</figcaption></figure>'
+        + "</ul></div>"
+        for head, items in foot_cols
+    )
+    foot_meta = (
+        f"<span>facetmark v{VERSION} · MIT</span><span>Python {PY_FLOOR}+ · 本地 SQLite 单文件</span><span>无第三方追踪 · 离线可用</span>"
+        if is_zh
+        else f"<span>facetmark v{VERSION} · MIT</span><span>Python {PY_FLOOR}+ · Single Local SQLite File</span><span>Zero tracking · Local-first</span>"
+    )
+    return f"""<!doctype html>
+<html lang="{html_lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{html.escape(title)}</title>
+<meta name="description" content="{html.escape(desc)}">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="style.css">
+<script>(function(){{var t;try{{t=localStorage.getItem('fm-theme');}}catch(e){{}}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t);}})();</script>
+</head>
+<body>
+<header class="site">
+  <div class="nav-inner">
+    <a class="brand" href="{page_href("index", lang)}"><span class="brand-mark">F</span>Facetmark</a>
+    <nav class="top" aria-label="Primary">
+      {nav_links}
+      <div class="nav-ctls">
+        <a class="ctl" href="{page_href(page, other_lang)}">{other_label}</a>
+        <button type="button" class="ctl" data-theme-toggle aria-label="{theme_lbl}">☀ / ☾</button>
+      </div>
+    </nav>
+  </div>
+</header>
+<main>{body}</main>
+<footer class="site">
+  <div class="wrap">
+    <div class="foot-grid">{foot_html}</div>
+    <div class="foot-bar">{foot_meta}</div>
+  </div>
+</footer>
+<script src="site.js" defer></script>
+</body>
+</html>
+"""
+
+
+def build_index(lang: str) -> str:
+    zh = lang == "zh"
+    shot_l = "assets/workbench-zh-light.png" if zh else "assets/workbench-en-light.png"
+    shot_d = "assets/workbench-zh-dark.png" if zh else "assets/workbench-en-dark.png"
+    mcp_json = '{\n  "mcpServers": {\n    "facetmark": {\n      "command": "facetmark",\n      "args": ["mcp"]\n    }\n  }\n}'
+    cli_demo = "pip install facetmark\nfacetmark import bookmarks.html\nfacetmark index\nfacetmark serve"
+
+    if zh:
+        body = f"""
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <h1 class="hero-h1">记得一点内容，<br><mark>照样找回那一篇。</mark></h1>
+      <p class="hero-lede">本地优先的四面记忆书签引擎与 MCP Agent 知识库。为数万条个人书签建好词面、Contextual 向量、保存会话与关系星图，并让 Claude / Cursor / Codex 直接帮你检索与整理。</p>
+      <div class="hero-cta">
+        <a class="btn primary" href="https://github.com/88lin/facetmark/releases" target="_blank" rel="noopener">下载 Windows 桌面版 ↗</a>
+        <a class="btn" href="quickstart.zh.html">快速上手</a>
+        <a class="btn" href="integrations.zh.html">接入 MCP</a>
+      </div>
+      <div class="meter-bar">
+        <div class="meter-item"><b>13</b><span>MCP Agent 工具</span></div>
+        <div class="meter-item"><b>0.643</b><span>真实库 Recall@5</span></div>
+        <div class="meter-item"><b>Python {PY_FLOOR}+</b><span>单文件 SQLite</span></div>
+      </div>
+    </div>
+    <div class="shot-frame">
+      <img class="only-light" src="{shot_l}" alt="Facetmark 浅色工作台预览">
+      <img class="only-dark" src="{shot_d}" alt="Facetmark 深色工作台预览">
+      <div class="shot-cap"><span>Porcelain 光感瓷釉 · Obsidian 黑曜玻璃双主题</span><span>合成演示数据</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 class="sec-h2">不只是书签管理器，而是个人记忆引擎</h2>
+      <p class="sec-sub">从四面检索到 Agent 批量归类，全部运行在你的本机 SQLite 书库之上，对浏览器原始书签永远只读。</p>
+    </div>
+    <div class="cap-grid">
+      <article class="glaze-tile" data-t="blue">
+        <span class="tile-tag">四面记忆检索</span>
+        <h3>忘了标题？按意思、时段与关联找回</h3>
+        <p>融合双 FTS5（中文分词 + 重叠三元组）、Contextual v2 内容向量（带目录与域名上下文）、保存会话聚类与 5 类关系图边，支持自然语言与结构化语法混合检索。</p>
+      </article>
+      <article class="glaze-tile" data-t="lav">
+        <span class="tile-tag">13 工具 MCP 中心</span>
+        <h3>让 AI Agent 替你搜索并整理几万条书签</h3>
+        <p>同时支持 stdio 与本机鉴权 HTTP，接入 Claude Desktop、Cursor 与 Codex。不仅能带引用问答，还能批量移动文件夹、增删标签与合并分类，绝不静默删除。</p>
+      </article>
+      <article class="glaze-tile" data-t="aqua">
+        <span class="tile-tag">桌面与阅读体验</span>
+        <h3>快捷命令中心、连续扫读与关系星图</h3>
+        <p>内置 <code>Ctrl+Shift+P</code> 全局命令面板、<code>Ctrl+B</code> 一键收放目录栏、<code>J / K</code> 无缝连续切换预览，以及阅读器内的交互式 SVG 记忆关系星图与纯本机笔记。</p>
+      </article>
+      <article class="glaze-tile" data-t="rose">
+        <span class="tile-tag">双通道代理抓取</span>
+        <h3>兼容 Clash / Mihomo 双栈 Fake-IP</h3>
+        <p>服务端直抓 + 浏览器扩展协同读取登录墙与 SPA；原生兼容 IPv4/IPv6 双栈 Fake-IP 与 DoH 自动回退，拦截配置噪声；支持免 Key 调用本机 Codex / Claude Code / OpenCode。</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 class="sec-h2">一行配置，把几万条书签接给你的 AI Agent</h2>
+      <p class="sec-sub">有界载荷防止撑爆上下文窗口，写操作全部带锁与回执，且严格遵守「永不静默删除书签」原则。</p>
+    </div>
+    <div class="mcp-split">
+      {code_window("claude_desktop_config.json", mcp_json, "zh")}
+      <div class="ledger">
+        <div class="ledger-row"><strong>记忆检索与问答 (6)</strong><p><code>search_bookmarks</code> · <code>get_bookmark</code> · <code>synthesize</code> · <code>suggest_from_context</code> · <code>check_link_health</code> · <code>save_bookmark</code></p></div>
+        <div class="ledger-row"><strong>保存会话与图谱 (3)</strong><p><code>list_sessions</code> · <code>get_session</code> · <code>find_related</code>（沿同次保存、语义、新旧版本等 5 类边游走）</p></div>
+        <div class="ledger-row"><strong>Agent 批量整理 (4)</strong><p><code>list_taxonomy</code> · <code>update_bookmark</code> · <code>organize_bookmarks</code> · <code>manage_taxonomy</code>（批量归类与打标，永不删书签）</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 class="sec-h2">三步跑通，零云端锁定</h2>
+      <p class="sec-sub">直接安装 Windows 桌面包，或用 Python / Docker 一分钟启动本地工作台。</p>
+    </div>
+    <div class="step-strip" style="margin-bottom:24px">
+      <div class="step-item"><span class="step-num">STEP 01</span><h3>只读导入书签</h3><p>支持 Chrome / Edge / Firefox / Safari 导出的 HTML 与 JSON，或自动发现本机浏览器配置。</p></div>
+      <div class="step-item"><span class="step-num">STEP 02</span><h3>抓取正文与 AI 摘要</h3><p>配置 OpenAI 兼容模型或本机 Coding Agent，增量生成中文标题、摘要、要点与 Contextual 向量。</p></div>
+      <div class="step-item"><span class="step-num">STEP 03</span><h3>检索、阅读或接 MCP</h3><p>在桌面工作台、扩展弹窗或 Claude / Cursor 中按记忆秒找书签，顺着关系星图继续读下去。</p></div>
+    </div>
+    {code_window("shell · Python 快速启动", cli_demo, "zh")}
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap bench-wrap">
+    <div>
+      <div class="sec-head" style="margin-bottom:24px">
+        <h2 class="sec-h2">每个默认开关都有实测协议撑腰</h2>
+        <p class="sec-sub">在 479 条真实查询上逐一做消融评测——赢的留下，输的（如平权四面 RRF 融合与情景闸门）默认关掉并公开负结果。</p>
+      </div>
+      <div class="bar-list">
+        <div class="bar-row"><span><b>A</b> 仅内容向量（默认）</span><div class="bar-track"><div class="bar-fill win" style="width:64.3%"></div></div><span class="bar-val">0.643</span></div>
+        <div class="bar-row"><span><b>D</b> ＋上下文＋图</span><div class="bar-track"><div class="bar-fill" style="width:63.9%"></div></div><span class="bar-val">0.639</span></div>
+        <div class="bar-row"><span><b>C</b> 四面平权融合</span><div class="bar-track"><div class="bar-fill" style="width:63.5%"></div></div><span class="bar-val">0.635</span></div>
+        <div class="bar-row"><span><b>B</b> 内容＋双词面</span><div class="bar-track"><div class="bar-fill" style="width:58.9%"></div></div><span class="bar-val">0.589</span></div>
+      </div>
+    </div>
+    <div class="glaze-tile" data-t="blue">
+      <span class="tile-tag">W1–W4 消融结论</span>
+      <h3>诚实公开，拒绝玄学调参</h3>
+      <p style="margin-bottom:14px">一跳图扩展（+2.09pp，10 胜 0 负）与重排（Recall@1 +4.80pp）经检验默认开启；意图面与误触发 −18.83pp 的情景闸门默认关闭。</p>
+      <a class="btn" href="measured.zh.html">阅读完整实测报告 →</a>
+    </div>
+  </div>
+</section>
+
+<section class="sec alt">
+  <div class="wrap">
+    <div class="closing-card">
+      <h2>让沉睡的数万条收藏重新派上用场</h2>
+      <p>单个本地 SQLite 文件，随时导出、随时迁移，永远属于你自己。</p>
+      <div class="hero-cta" style="justify-content:center;margin:0">
+        <a class="btn primary" href="https://github.com/88lin/facetmark/releases" target="_blank" rel="noopener">下载最新版本 ↗</a>
+        <a class="btn" href="guide.zh.html">阅读完整指南</a>
+      </div>
+    </div>
+  </div>
+</section>
+"""
+        return shell("index", "zh", "Facetmark · 本地优先的记忆书签引擎与 MCP 知识库", "为数万条个人书签建立本地四面记忆检索、关系星图与 13 工具 MCP Agent 协作中心。", body)
+
+    body = f"""
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <h1 class="hero-h1">Remember the idea,<br><mark>find the page anyway.</mark></h1>
+      <p class="hero-lede">A local-first memory bookmark engine and 13-tool MCP Agent hub. Index tens of thousands of bookmarks with dual FTS5, Contextual v2 embeddings, saving sessions, and an interactive relation graph.</p>
+      <div class="hero-cta">
+        <a class="btn primary" href="https://github.com/88lin/facetmark/releases" target="_blank" rel="noopener">Download Windows App ↗</a>
+        <a class="btn" href="quickstart.html">Quick Start</a>
+        <a class="btn" href="integrations.html">Connect MCP</a>
+      </div>
+      <div class="meter-bar">
+        <div class="meter-item"><b>13</b><span>MCP Agent Tools</span></div>
+        <div class="meter-item"><b>0.643</b><span>Measured Recall@5</span></div>
+        <div class="meter-item"><b>Python {PY_FLOOR}+</b><span>Single SQLite File</span></div>
+      </div>
+    </div>
+    <div class="shot-frame">
+      <img class="only-light" src="{shot_l}" alt="Facetmark light workbench preview">
+      <img class="only-dark" src="{shot_d}" alt="Facetmark dark workbench preview">
+      <div class="shot-cap"><span>Porcelain Light &amp; Obsidian Glass Dark</span><span>Synthetic demo corpus</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 class="sec-h2">Built for memory retrieval &amp; AI collaboration</h2>
+      <p class="sec-sub">Everything runs locally against a single SQLite database. Your browser's bookmark store is strictly read-only.</p>
+    </div>
+    <div class="cap-grid">
+      <article class="glaze-tile" data-t="blue">
+        <span class="tile-tag">Four-Facet Retrieval</span>
+        <h3>Search by meaning, episode, or exact syntax</h3>
+        <p>Combines dual FTS5 (word-segmented + overlapping trigrams), Contextual v2 embeddings, saving-session clustering, and 5-type relation graph expansion.</p>
+      </article>
+      <article class="glaze-tile" data-t="lav">
+        <span class="tile-tag">13-Tool MCP Hub</span>
+        <h3>Let Agents search and curate your library</h3>
+        <p>Connect Claude Desktop, Cursor, or Codex over stdio or local HTTP. Search, synthesize cited answers, and batch-organize folders and tags without ever silently deleting bookmarks.</p>
+      </article>
+      <article class="glaze-tile" data-t="aqua">
+        <span class="tile-tag">Desktop Workbench</span>
+        <h3>Command Palette, J/K reading &amp; Relation Graph</h3>
+        <p>Jump anywhere with <code>Ctrl+Shift+P</code>, collapse the sidebar with <code>Ctrl+B</code>, step through bookmarks continuously with <code>J / K</code>, and explore the interactive SVG relation graph.</p>
+      </article>
+      <article class="glaze-tile" data-t="rose">
+        <span class="tile-tag">Resilient Fetch</span>
+        <h3>Dual-stack Fake-IP proxy &amp; keyless local agents</h3>
+        <p>Direct fetch plus browser-extension queue for login walls; handles Clash/Mihomo IPv4+IPv6 Fake-IP with DoH fallback; supports OpenAI APIs or local Codex / Claude Code / OpenCode CLIs.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 class="sec-h2">Plug your entire bookmark library into any MCP Agent</h2>
+      <p class="sec-sub">Bounded payloads keep context windows clean; write operations are guarded and never delete bookmarks.</p>
+    </div>
+    <div class="mcp-split">
+      {code_window("claude_desktop_config.json", mcp_json, "en")}
+      <div class="ledger">
+        <div class="ledger-row"><strong>Search &amp; Synthesis (6)</strong><p><code>search_bookmarks</code> · <code>get_bookmark</code> · <code>synthesize</code> · <code>suggest_from_context</code> · <code>check_link_health</code> · <code>save_bookmark</code></p></div>
+        <div class="ledger-row"><strong>Sessions &amp; Graph (3)</strong><p><code>list_sessions</code> · <code>get_session</code> · <code>find_related</code> across 5 typed relation edges</p></div>
+        <div class="ledger-row"><strong>Batch Curation (4)</strong><p><code>list_taxonomy</code> · <code>update_bookmark</code> · <code>organize_bookmarks</code> · <code>manage_taxonomy</code> (zero silent deletion)</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec alt">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 class="sec-h2">Up and running in three steps</h2>
+      <p class="sec-sub">Install the Windows desktop app or launch the local Python workbench in under a minute.</p>
+    </div>
+    <div class="step-strip" style="margin-bottom:24px">
+      <div class="step-item"><span class="step-num">STEP 01</span><h3>Import Read-Only</h3><p>Import Chrome, Edge, Firefox, or Safari HTML/JSON exports without touching browser profiles.</p></div>
+      <div class="step-item"><span class="step-num">STEP 02</span><h3>Summarize &amp; Embed</h3><p>Generate titles, summaries, key points, and Contextual v2 vectors with your chosen API or local CLI agent.</p></div>
+      <div class="step-item"><span class="step-num">STEP 03</span><h3>Search or Connect MCP</h3><p>Retrieve by memory in the desktop app, extension popup, or directly inside Claude &amp; Cursor.</p></div>
+    </div>
+    {code_window("shell · Quick start", cli_demo, "en")}
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap bench-wrap">
+    <div>
+      <div class="sec-head" style="margin-bottom:24px">
+        <h2 class="sec-h2">Every default backed by pre-registered ablations</h2>
+        <p class="sec-sub">Measured on 479 real queries. Features that lost — including equal-weight 4-facet RRF and the episodic gate — stay off by default.</p>
+      </div>
+      <div class="bar-list">
+        <div class="bar-row"><span><b>A</b> Content vectors (default)</span><div class="bar-track"><div class="bar-fill win" style="width:64.3%"></div></div><span class="bar-val">0.643</span></div>
+        <div class="bar-row"><span><b>D</b> + Context + Graph</span><div class="bar-track"><div class="bar-fill" style="width:63.9%"></div></div><span class="bar-val">0.639</span></div>
+        <div class="bar-row"><span><b>C</b> Equal 4-facet RRF</span><div class="bar-track"><div class="bar-fill" style="width:63.5%"></div></div><span class="bar-val">0.635</span></div>
+        <div class="bar-row"><span><b>B</b> Content + Lexical</span><div class="bar-track"><div class="bar-fill" style="width:58.9%"></div></div><span class="bar-val">0.589</span></div>
+      </div>
+    </div>
+    <div class="glaze-tile" data-t="blue">
+      <span class="tile-tag">W1–W4 Findings</span>
+      <h3>Honest measurements, zero hype</h3>
+      <p style="margin-bottom:14px">One-hop graph expansion (+2.09pp, 10–0) and reranking (+4.80pp Recall@1) earned default-on slots; intent and the −18.83pp episodic gate were turned off.</p>
+      <a class="btn" href="measured.html">Read full benchmarks →</a>
+    </div>
+  </div>
+</section>
+
+<section class="sec alt">
+  <div class="wrap">
+    <div class="closing-card">
+      <h2>Put your saved library back to work</h2>
+      <p>One portable local SQLite file — export anytime, inspect with any SQLite tool, always yours.</p>
+      <div class="hero-cta" style="justify-content:center;margin:0">
+        <a class="btn primary" href="https://github.com/88lin/facetmark/releases" target="_blank" rel="noopener">Download Latest Release ↗</a>
+        <a class="btn" href="guide.html">Read Full Guide</a>
+      </div>
+    </div>
+  </div>
+</section>
+"""
+    return shell("index", "en", "Facetmark · Local-First Memory Bookmark Engine & MCP Hub", "Local four-facet memory search, interactive relation graph, and 13-tool MCP Agent hub over a single SQLite file.", body)
+
+
+def build_doc_page(page: str, lang: str) -> str:
+    zh = lang == "zh"
+    env_example = (
+        "FACETMARK_API_KEY=sk-your-key\n"
+        "FACETMARK_BASE_URL=https://api.openai.com/v1\n"
+        "FACETMARK_CHAT_MODEL=gpt-4o-mini\n"
+        "FACETMARK_EMBED_MODEL=text-embedding-3-small\n"
+        "FACETMARK_EMBED_DIM=1536"
+    )
+    data_note = (
+        f'<p>默认数据目录：Windows 位于 <code>%LOCALAPPDATA%/facetmark</code>，Linux/macOS 遵循 <code>$XDG_DATA_HOME/facetmark</code>（回退至 <code>~/.local/share/facetmark</code>）。支持 Python {PY_FLOOR}+。完整命令与排错请见 <a href="{page_href("guide", lang)}#cli">完整指南 →</a>。</p>'
+        if zh
+        else f'<p>Default data directory: <code>%LOCALAPPDATA%/facetmark</code> on Windows, or <code>$XDG_DATA_HOME/facetmark</code> (falling back to <code>~/.local/share/facetmark</code>) on POSIX. Requires Python {PY_FLOOR}+. See the <a href="{page_href("guide", lang)}#cli">Complete Guide →</a>.</p>'
     )
 
-
-def page_index(t: dict) -> str:
-    i = t["index"]
-    lab = t["term_labels"]
-    o: list[str] = ['<main id="main">']
-
-    # ---- hero -------------------------------------------------------------
-    o.append('<section class="hero"><div class="hero-inner"><div>')
-    o.append(f"<h1>{i['h1']}</h1>")
-    o.append(f'<p class="lede">{i["lede"]}</p>')
-    o.append('<div class="cta">')
-    for label, href, primary in i["cta"]:
-        rel = ' target="_blank" rel="noopener"' if href.startswith("http") else ""
-        o.append(
-            f'<a class="btn{" primary" if primary else ""}" href="{href}"{rel}>{esc(label)}</a>'
+    if page == "quickstart":
+        toc = [("install", "安装方式" if zh else "Installation"), ("env", "模型配置 (.env)" if zh else "Model Config (.env)"), ("run", "导入与启动" if zh else "Import & Run")]
+        h1 = "快速上手" if zh else "Quick Start"
+        lede = "三分钟在 Windows 桌面端、Python CLI 或 Docker 中跑通你的第一个本地记忆书签库。" if zh else "Get your local memory bookmark library running in three minutes on Windows, Python CLI, or Docker."
+        content = (
+            f'<h2 id="install">{"1. 安装方式" if zh else "1. Installation"}</h2>'
+            f'<p>{"推荐直接从 GitHub Releases 下载 Windows x64 安装包（已瘦身约 124 MB，动态网页自动复用系统 Edge/Chrome），或通过 pip 安装 Python 包：" if zh else "Download the Windows x64 installer from GitHub Releases (~124 MB leaner with system Edge/Chrome fallback), or install via pip:"}</p>'
+            + code_window("shell", "pip install facetmark\nfacetmark demo", lang)
+            + f'<h2 id="env">{"2. 模型与环境变量 (.env)" if zh else "2. Model & Environment (.env)"}</h2>'
+            + f'<p>{"在工作目录创建 .env 文件或通过桌面端「设置 → AI 连接」配置（也可免 Key 自动接入本机 Codex / Claude Code / OpenCode）：" if zh else "Create a .env file or configure in Settings → AI Connections (or use keyless local Codex / Claude Code / OpenCode):"}</p>'
+            + code_window(".env", env_example, lang)
+            + f'<h2 id="run">{"3. 导入、索引与启动工作台" if zh else "3. Import, Index & Launch"}</h2>'
+            + code_window("shell", "facetmark import bookmarks.html\nfacetmark index\nfacetmark serve", lang)
+            + data_note
         )
-    o.append('</div><div class="chips">')
-    for k, v in i["chips"]:
-        o.append(f'<span class="chip">{esc(k)} <b>{esc(v)}</b></span>')
-    o.append('</div></div><div class="hero-preview">')
-    o.append(_shot(*hero_shots(t)))
-    o.append("</div></div></section>")
-    preview = i.get('desktop_preview')
-    if preview:
-        title, body, download, note = preview
-        o.append('<section class="band" id="desktop-preview"><div class="wrap">')
-        o.append(f'<h2>{title}</h2><p class="lede read">{body}</p><p>{download}</p><p class="tiny">{note}</p></div></section>')
-    terminal = (
-        '<div class="win dark term"><div class="win-bar">'
-        "<i></i><i></i><i></i>"
-        f'<span class="win-name">{esc(i["term_title"])}</span>'
-        '<span class="pad"></span></div>'
-        f'<div class="term-body" id="term-body"'
-        f' data-t-hits="{html.escape(lab["hits"], quote=True)}"'
-        f' data-t-found="{html.escape(lab["found"], quote=True)}"'
-        f' data-t-missed="{html.escape(lab["missed"], quote=True)}"'
-        f' data-t-content="{html.escape(lab["content"], quote=True)}"'
-        f' data-t-vague="{html.escape(lab["vague"], quote=True)}"'
-        f' data-t-episodic="{html.escape(lab["episodic"], quote=True)}">'
-        f"{term_static(t)}</div>"
-        f'<div class="win-note">{i["term_note"]}</div></div>'
-    )
-
-    # ---- three kinds of query --------------------------------------------
-    o.append('<section class="band alt" id="queries"><div class="wrap">')
-    o.append(f'<h2 class="reveal">{i["prob_h2"]}</h2>')
-    o.append(f'<p class="lede read reveal">{i["prob_lede"]}</p>')
-    o.append('<div class="grid g3 reveal">')
-    for _eyebrow, title, body, example, _value, _metric, _cls in i["prob_cards"]:
-        o.append(
-            '<article class="card">'
-            f"<h3>{title}</h3><p>{body}</p>"
-            f'<p class="ex">{example}</p>'
-            "</article>"
+    elif page == "webui":
+        toc = [("views", "核心视图" if zh else "Core Views"), ("shortcuts", "键盘快捷键" if zh else "Shortcuts"), ("graph", "记忆关系星图" if zh else "Relation Graph")]
+        h1 = "工作台与阅读体验" if zh else "Desktop & Web Workbench"
+        lede = "Porcelain 光感瓷釉（浅色）与 Obsidian 黑曜玻璃（深色）双主题，桌面端与 Web 端共享同一套 React 19 界面。" if zh else "Unified Porcelain Light & Obsidian Glass Dark React 19 interface shared across desktop, wheel, and Docker."
+        content = (
+            f'<h2 id="views">{"核心工作区" if zh else "Core Workspace Views"}</h2>'
+            + '<div class="doc-table-wrap"><table><thead><tr><th>' + ("视图" if zh else "View") + '</th><th>' + ("用途" if zh else "Purpose") + '</th></tr></thead><tbody>'
+            + f'<tr><td><code>{"全部书签" if zh else "Library"}</code></td><td>{"分页浏览、目录树/标签筛选、批量操作与同屏阅读器（支持按 Ctrl+B 收起侧栏）。" if zh else "Paginated browsing, folder/tag filters, batch edits, and side-by-side reader (Ctrl+B toggles sidebar)."}</td></tr>'
+            + f'<tr><td><code>{"浏览批次" if zh else "Saving Sessions"}</code></td><td>{"按保存时间自动聚类的情景记忆批次与活动时间线。" if zh else "Chronological saving episodes and activity timeline without requiring AI."}</td></tr>'
+            + f'<tr><td><code>{"AI 对话" if zh else "AI Chat"}</code></td><td>{"针对全库、单页或 1–12 个选中书签发起带编号引用的多轮问答。" if zh else "Multi-turn grounded Q&A over the whole library, one page, or 1–12 selected pages."}</td></tr>'
+            + f'<tr><td><code>{"MCP 中心" if zh else "MCP Hub"}</code></td><td>{"开启本机 HTTP MCP、管理独立令牌、复制客户端配置并查看全部 13 个 Agent 工具。" if zh else "Manage local HTTP MCP, tokens, client snippets, and inspect all 13 Agent tools."}</td></tr>'
+            + '</tbody></table></div>'
+            + f'<h2 id="shortcuts">{"高效键盘流" if zh else "Keyboard Shortcuts"}</h2>'
+            + '<ul>'
+            + f'<li><kbd>Ctrl+K</kbd> — {"聚焦全局记忆搜索（支持中文输入法组合输入）" if zh else "Focus memory search (IME-safe)"}</li>'
+            + f'<li><kbd>Ctrl+Shift+P</kbd> — {"呼出全局快捷命令中心，一键跳转任意视图与设置" if zh else "Open global Command Palette"}</li>'
+            + f'<li><kbd>Ctrl+B</kbd> — {"收起或展开左侧目录栏，获得宽屏阅读视野" if zh else "Collapse or expand directory sidebar"}</li>'
+            + f'<li><kbd>J</kbd> / <kbd>K</kbd> — {"无需反复返回，无缝连续切换上一条 / 下一条书签预览" if zh else "Step seamlessly through previous / next bookmark previews"}</li>'
+            + f'<li><kbd>Esc</kbd> — {"关闭预览、命令面板或弹窗并恢复焦点" if zh else "Close preview, command palette, or dialog"}</li>'
+            + '</ul>'
+            + f'<h2 id="graph">{"交互式 SVG 记忆关系星图" if zh else "Interactive SVG Memory Relation Graph"}</h2>'
+            + f'<p>{"在阅读器切换到「相关书签」标签页，即可看到以当前书签为中心的交互式星图，按同次保存、语义关联、新旧版本、同域名与同页线索 5 类边连线，点击任意节点无缝跳转。" if zh else "Open the Related tab in the reader to explore an interactive SVG node graph across 5 typed edge kinds; click any node to jump directly."}</p>'
+            + data_note
         )
-    o.append("</div>")
-    o.append(f'<p class="tiny reveal">{i["prob_note"]}</p>')
-    o.append("</div></section>")
-
-    # ---- quick start ------------------------------------------------------
-    o.append('<section class="band" id="start"><div class="wrap">')
-    o.append(f'<p class="seclabel">{esc(i["qs_label"])}</p>')
-    o.append(f'<h2 class="reveal">{i["qs_h2"]}</h2>')
-    o.append(f'<p class="lede read reveal">{i["qs_lede"]}</p>')
-    o.append('<div class="grid g2 reveal"><div>')
-    o.append(r_cb("shell", i["qs_code"]))
-    o.append(f'<div class="callout"><p>{i["qs_offline"]}</p></div>')
-    o.append("</div><div>")
-    o.append('<ol class="steps">' + "".join(f"<li>{s}</li>" for s in i["qs_steps"]) + "</ol>")
-    o.append("</div></div>")
-    o.append(
-        '<details class="demo-details"><summary>'
-        + ("查看离线演示输出" if t["code"] == "zh" else "See the offline demo output")
-        + "</summary>"
-        + terminal
-        + "</details>"
-    )
-    o.append("</div></section>")
-
-    # ---- the four facets --------------------------------------------------
-    o.append('<section class="band alt" id="facets"><div class="wrap">')
-    o.append(f'<p class="seclabel">{esc(i["fac_label"])}</p>')
-    o.append(f'<h2 class="reveal">{i["fac_h2"]}</h2>')
-    o.append(f'<p class="lede read reveal">{i["fac_lede"]}</p>')
-    o.append('<div class="reveal">')
-    o.append(r_table(i["fac_head"], [list(r) for r in i["fac_rows"]]))
-    o.append("</div>")
-    o.append(f'<p class="tiny reveal">{i["fac_note"]}</p>')
-    o.append("</div></section>")
-
-    # ---- pipeline ---------------------------------------------------------
-    # one of two feature bands. Ten sections of the same paper colour and the
-    # same left-aligned header shape is what made the page read as one flat
-    # sheet; this is the mid-page breath. It used to invert the palette here;
-    # it is now the third step of the same paper ladder.
-    o.append('<section class="band feature" id="pipeline"><div class="wrap hcenter">')
-    o.append(f'<p class="seclabel">{esc(i["pipe_label"])}</p>')
-    o.append(f'<h2 class="reveal">{i["pipe_h2"]}</h2>')
-    o.append(f'<p class="lede read reveal">{i["pipe_lede"]}</p>')
-    o.append('<div class="diagram reveal"><div class="dscroll">')
-    o.append(diagram(t["code"]))
-    o.append("</div>")
-    o.append(diagram_stack(t["code"]))
-    o.append("</div>")
-    o.append('<div class="grid g3 reveal" style="margin-top:var(--sp-5)">')
-    for title, body in i["pipe_after"]:
-        o.append(f'<article class="card"><h3>{esc(title)}</h3><p>{body}</p></article>')
-    o.append("</div></div></section>")
-
-    # ---- the local page ---------------------------------------------------
-    # Placed before the extension band because this is the surface a reader can
-    # use without installing anything else, and the bands after it flip their
-    # `alt` tint to keep the page alternating.
-    o.append('<section class="band" id="app"><div class="wrap">')
-    o.append(f'<p class="seclabel">{esc(i["app_label"])}</p>')
-    o.append(f'<h2 class="reveal">{i["app_h2"]}</h2>')
-    o.append(f'<p class="lede read reveal">{i["app_lede"]}</p>')
-    o.append('<div class="grid g3 reveal">')
-    for title, body in i["app_points"]:
-        o.append(f'<article class="card"><h3>{esc(title)}</h3><p>{body}</p></article>')
-    o.append("</div>")
-    suffix = ".zh.html" if t["code"] == "zh" else ".html"
-    o.append(
-        f'<p class="reveal" style="margin-top:var(--sp-5)">'
-        f'<a class="btn primary" href="quickstart{suffix}">{esc(i["app_cta"])}</a></p>'
-    )
-    o.append("</div></section>")
-
-    # ---- screenshots ------------------------------------------------------
-    o.append('<section class="band alt" id="extension"><div class="wrap">')
-    o.append(f'<p class="seclabel">{esc(i["shot_label"])}</p>')
-    o.append(f'<h2 class="reveal">{i["shot_h2"]}</h2>')
-    o.append(f'<p class="lede read reveal">{i["shot_lede"]}</p>')
-    # Two frames, not three. The popup frame swaps its own image with the site
-    # theme, so "it follows your dark mode" is still shown without spending a
-    # third of the band on the same content twice. The freed column explains
-    # what the markers on a result row mean.
-    o.append('<div class="grid gext reveal">')
-    o.append(_shot(i["shots"][0], i["shot_dark"]))
-    o.append('<div class="ecol">')
-    o.append(_shot(i["shots"][1], i["shot_dark_opts"]))
-    o.append("</div></div>")
-    # The legend spans the full band instead of sitting under the options
-    # frame. Stacked in the right column it left the popup column 299px short
-    # of the band floor (31% of the band) with nothing in it.
-    legend_title, legend_items = i["shot_legend"]
-    o.append(f'<div class="mlegend wide reveal"><h3>{esc(legend_title)}</h3><ul class="mlist">')
-    for kind, label, desc in legend_items:
-        mk = {
-            "chip": f'<span class="chip mk">{esc(label)}</span>',
-            "cold": f'<span class="badge warn mk">{esc(label)}</span>',
-            "group": f'<span class="gmk mk">{esc(label)}</span>',
-        }[kind]
-        o.append(f"<li>{mk}<span>{desc}</span></li>")
-    o.append("</ul></div>")
-    o.append(f'<p class="tiny reveal">{i["shot_note"]}</p>')
-    o.append("</div></section>")
-
-    # ---- measured ---------------------------------------------------------
-    o.append('<section class="band" id="measured"><div class="wrap">')
-    o.append(f'<p class="seclabel">{esc(i["meas_label"])}</p>')
-    o.append(f'<h2 class="reveal">{i["meas_h2"]}</h2>')
-    o.append(f'<p class="lede read reveal">{i["meas_lede"]}</p>')
-    o.append('<div class="grid g3 reveal" style="margin-bottom:var(--sp-5)">')
-    for v, k, cls in i["meas_stats"]:
-        o.append(
-            f'<div class="stat">'
-            f'<div class="v{" " + cls if cls else ""}">{esc(v)}</div>'
-            f'<div class="k">{esc(k)}</div></div>'
+    elif page == "config":
+        toc = [("models", "对话与向量模型" if zh else "Chat & Embeddings"), ("proxy", "代理与双栈 Fake-IP" if zh else "Proxy & Fake-IP"), ("privacy", "隐私与数据目录" if zh else "Privacy & Storage")]
+        h1 = "模型、代理与隐私配置" if zh else "Models, Proxy & Privacy Config"
+        lede = "对话模型与向量服务完全解耦；原生兼容 Clash / Mihomo / FlClash 双栈 Fake-IP 代理。" if zh else "Decoupled chat and embedding backends, plus resilient dual-stack Fake-IP proxy support."
+        content = (
+            f'<h2 id="models">{"对话与向量分离配置" if zh else "Independent Chat & Embedding Services"}</h2>'
+            + f'<p>{"可分别配置 OpenAI 兼容端点、本地 SentenceTransformer，或免 Key 自动调用本机已登录的 Codex / Claude Code / OpenCode CLI，并支持保存多套命名连接配置与思考档位。" if zh else "Configure OpenAI-compatible endpoints, optional local SentenceTransformer, or keyless local Codex / Claude Code / OpenCode CLIs with named profiles and reasoning effort."}</p>'
+            + f'<h2 id="proxy">{"系统代理与双栈 Fake-IP 兼容" if zh else "System Proxy & Dual-Stack Fake-IP"}</h2>'
+            + f'<p>{"在正文抓取设置开启「通过系统代理抓取网页」（FACETMARK_FETCH_FAKE_IP_DNS=true）即可兼容 IPv4 198.18.0.0/15 与 IPv6 fc00::/7 双栈 Fake-IP，并在 Cloudflare DoH 失败时自动回退至 Google DoH。" if zh else "Enable system proxy fetching (FACETMARK_FETCH_FAKE_IP_DNS=true) to handle dual-stack IPv4 198.18.0.0/15 + IPv6 fc00::/7 Fake-IP with automatic Cloudflare → Google DoH fallback."}</p>'
+            + f'<h2 id="privacy">{"隐私排除与存储位置" if zh else "Privacy Exclusions & Data Directory"}</h2>'
+            + f'<p>{"将内网或敏感域名加入 privacy_excluded_domains 后，这些书签永不抓正文、永不发往任何在线模型。" if zh else "Domains listed in privacy_excluded_domains are never fetched and never sent to any remote model."}</p>'
+            + data_note
         )
-    o.append("</div>")
-    o.append('<div class="grid g2"><div>')
-    o.append(f"<h3>{esc(i['meas_bars_title'])}</h3>")
-    o.append('<div class="bars">')
-    for label, val, pct, win in i["meas_bars"]:
-        o.append(
-            f'<div class="bar-row"><div class="lb">{label}</div>'
-            f'<div class="bar-track"><div class="bar-fill{" win" if win else ""}" '
-            f'style="--w:{pct}%"></div></div>'
-            f'<div class="vv">{esc(val)}</div></div>'
+    elif page == "integrations":
+        toc = [("mcp", "13 工具 MCP Server" if zh else "13-Tool MCP Server"), ("extension", "Chromium 扩展" if zh else "Browser Extension"), ("karakeep", "Karakeep 桥接" if zh else "Karakeep Bridge")]
+        h1 = "MCP、扩展与生态集成" if zh else "MCP, Extension & Integrations"
+        lede = "让 Claude Desktop、Cursor、Codex、浏览器扩展和 Karakeep 共享同一个本地 SQLite 记忆索引。" if zh else "Connect Claude Desktop, Cursor, Codex, the MV3 browser extension, and Karakeep to one local SQLite index."
+        content = (
+            f'<h2 id="mcp">{"13 工具 MCP Server" if zh else "13-Tool MCP Server"}</h2>'
+            + f'<p>{"除检索、问答与会话查询外，现已内置 list_taxonomy、update_bookmark、organize_bookmarks 与 manage_taxonomy 4 个批量整理工具，让 Agent 安全整理数万条书签且永不静默删除。" if zh else "Includes 9 retrieval/session/save tools plus 4 safe curation tools (list_taxonomy, update_bookmark, organize_bookmarks, manage_taxonomy) with zero silent deletion."}</p>'
+            + code_window("MCP stdio", "facetmark mcp", lang)
+            + f'<h2 id="extension">{"Manifest V3 浏览器扩展" if zh else "Manifest V3 Browser Extension"}</h2>'
+            + f'<p>{"支持 Ctrl+Shift+K 弹窗搜索（↑/↓ 选择结果）、地址栏 fm 快捷搜索、一键保存当前页正文，以及后台队列协同抓取登录墙页面。" if zh else "Ctrl+Shift+K popup search with ↑/↓ keyboard navigation, fm omnibox search, one-click page text capture, and background queue reading for login-gated SPAs."}</p>'
+            + f'<h2 id="karakeep">{"Karakeep 搜索提供者插件" if zh else "Karakeep Search Provider Plugin"}</h2>'
+            + f'<p>{"通过本机回环 HTTP 接口将 Facetmark 接入 Karakeep 搜索框，支持契约回放验证。" if zh else "Wire Facetmark behind Karakeep over authenticated loopback HTTP."}</p>'
+            + data_note
         )
-    o.append("</div></div><div class='reveal'>")
-    o.append(i["meas_body"])
-    suffix = ".zh.html" if t["code"] == "zh" else ".html"
-    o.append(f'<p><a class="btn" href="measured{suffix}">{esc(i["meas_cta"])}</a></p>')
-    o.append("</div></div></div></section>")
-
-    # ---- interfaces -------------------------------------------------------
-    o.append('<section class="band alt" id="interfaces"><div class="wrap">')
-    o.append(f'<p class="seclabel">{esc(i["if_label"])}</p>')
-    o.append(f'<h2 class="reveal">{i["if_h2"]}</h2>')
-    o.append('<div class="grid g6 reveal">')
-    for _slug, title, body, href, cta in i["if_cards"]:
-        rel = ' target="_blank" rel="noopener"' if href.startswith("http") else ""
-        o.append(
-            f'<article class="card"><h3>{esc(title)}</h3><p>{body}</p>'
-            f'<p><a href="{href}"{rel}>{esc(cta)} \u2192</a></p></article>'
-        )
-    o.append("</div></div></section>")
-
-    # ---- faq --------------------------------------------------------------
-    o.append('<section class="band" id="faq"><div class="wrap">')
-    o.append(f'<p class="seclabel">{esc(i["faq_label"])}</p>')
-    o.append(f'<h2 class="reveal">{i["faq_h2"]}</h2>')
-    o.append('<div class="qa reveal">')
-    for q, a in i["faq"]:
-        o.append(f'<div class="qa-i"><h3>{esc(q)}</h3><div class="a">{a}</div></div>')
-    o.append("</div></div></section>")
-
-    # ---- boundaries -------------------------------------------------------
-    o.append('<section class="band alt" id="promises"><div class="wrap">')
-    o.append(f'<p class="seclabel">{esc(i["bnd_label"])}</p>')
-    o.append(f'<h2 class="reveal">{i["bnd_h2"]}</h2>')
-    o.append('<ul class="grid g5 plist reveal">')
-    for title, body in i["bnd"]:
-        o.append(f"<li>{PMK}<div><h3>{esc(title)}</h3><p>{body}</p></div></li>")
-    o.append("</ul></div></section>")
-
-    # ---- end --------------------------------------------------------------
-    o.append('<section class="band feature"><div class="wrap center hcenter">')
-    o.append(f'<h2 class="reveal">{i["end_h2"]}</h2>')
-    o.append(f'<p class="lede reveal" style="max-width:640px">{i["end_p"]}</p>')
-    o.append('<div class="cta reveal" style="justify-content:center">')
-    for label, href, primary in i["end_cta"]:
-        rel = ' target="_blank" rel="noopener"' if href.startswith("http") else ""
-        o.append(
-            f'<a class="btn{" primary" if primary else ""}" href="{href}"{rel}>{esc(label)}</a>'
-        )
-    o.append("</div></div></section>")
-
-    o.append("</main>")
-    # Headings carry the hierarchy; repeated eyebrow labels add no navigation.
-    return re.sub(r'<p class="seclabel">.*?</p>', "", "".join(o))
-
-
-# --------------------------------------------------------------------------
-# guide / measured
-# --------------------------------------------------------------------------
-
-
-#: For a reference section, the task page covering the same ground.
-#:
-#: The guide is the reference layer -- what a thing is, in full -- and these
-#: are the task layer: what to do, in order, with pictures. The task pages link
-#: into the guide 48 times between them; the guide linked back exactly once, so
-#: 47 of those were a door into a room with no way out. A reader who arrives at
-#: `guide.html#webui` from a search engine had nothing to tell them a tour of
-#: the same screens exists.
-#:
-#: Keyed by the guide's own anchors. `test_landing_facts` asserts both ends
-#: still exist, so renaming a section fails a test instead of quietly dropping
-#: the way back.
-GUIDE_COMPANIONS = {
-    "install": "quickstart",
-    "import": "quickstart",
-    "models": "config",
-    "index": "quickstart",
-    "webui": "webui",
-    "extension": "integrations",
-    "mcp": "integrations",
-    "karakeep": "integrations",
-    "commands": "integrations",
-    "env": "config",
-    "trouble": "quickstart",
-}
-
-
-def page_doc(t: dict, key: str) -> str:
-    d = t[key]
-    o = ['<main id="main">']
-    o.append(
-        f'<div class="pagehead"><div class="wrap"><p class="breadcrumb"><a href="index{".zh" if t["code"] == "zh" else ""}.html">facetmark</a> / {esc(t["nav"][key])}</p><h1>{esc(d["h1"])}</h1>'
-        f'<p class="lede">{d["lede"]}</p></div></div>'
-    )
-    o.append('<div class="wrap"><div class="doc">')
-
-    o.append(f'<aside class="toc"><details open><summary>{esc(d["toc_title"])}</summary><ol>')
-    for sid, title, _ in d["sections"]:
-        o.append(f'<li><a href="#{sid}">{esc(title)}</a></li>')
-    o.append("</ol></details></aside>")
-
-    o.append("<article>")
-    suffix = ".zh" if t["code"] == "zh" else ""
-    for sid, title, blocks in d["sections"]:
-        companion = GUIDE_COMPANIONS.get(sid) if key == "guide" else None
-        back = ""
-        if companion:
-            back = (
-                f'<p class="seealso">{esc(t["copy"]["seealso"])}: '
-                f'<a href="{companion}{suffix}.html">{esc(t[companion]["h1"])}</a></p>'
+    elif page == "guide":
+        toc = [("companions", "专题文档入口" if zh else "Topic Guides"), ("cli", "22 条 CLI 命令" if zh else "22 CLI Commands"), ("query", "结构化查询语法" if zh else "Query Syntax")]
+        h1 = "完整使用指南" if zh else "Complete Guide"
+        lede = "命令行、结构化查询语法、13 个 MCP 工具与排错命令的一站式参考。" if zh else "End-to-end reference for CLI commands, query language, 13 MCP tools, and diagnostics."
+        companions = "".join(
+            f'<span class="seealso"><a href="{page_href(p, lang)}">{lbl} →</a></span>'
+            for p, lbl in (
+                [("quickstart", "快速上手"), ("webui", "工作台界面"), ("config", "模型与配置"), ("integrations", "MCP 与集成")]
+                if zh
+                else [("quickstart", "Quick Start"), ("webui", "Workbench UI"), ("config", "Configuration"), ("integrations", "MCP & Integrations")]
             )
-        o.append(
-            f'<section id="{sid}"><h2>{esc(title)}'
-            f'<a class="anchor-link" href="#{sid}" aria-label="{esc(title)}">#</a></h2>{r_blocks(blocks)}{back}</section>'
         )
-    order = ["quickstart", "webui", "config", "integrations", "guide", "measured"]
-    at = order.index(key)
-    o.append(
-        '<nav class="doc-next" aria-label="'
-        + ("文档导航" if t["code"] == "zh" else "Documentation navigation")
-        + '">'
-    )
-    for offset, label in [
-        (-1, "上一篇" if t["code"] == "zh" else "Previous"),
-        (1, "下一篇" if t["code"] == "zh" else "Next"),
-    ]:
-        if 0 <= at + offset < len(order):
-            dest = order[at + offset]
-            o.append(
-                f'<a href="{dest}{suffix}.html"><span>{label}</span><strong>{esc(t[dest]["h1"])}</strong></a>'
-            )
-    o.append("</nav>")
-    o.append("</article></div></div></main>")
-    return "".join(o)
+        content = (
+            f'<h2 id="companions">{"专题文档" if zh else "Companion Guides"}</h2><div>{companions}</div>'
+            + f'<h2 id="cli">{"核心 CLI 命令" if zh else "Core CLI Commands"}</h2>'
+            + code_window("shell", "facetmark import bookmarks.html\nfacetmark index\nfacetmark search \"domain:postgres.org 索引\"\nfacetmark doctor\nfacetmark mcp", lang)
+            + f'<h2 id="query">{"结构化查询语法" if zh else "Structured Query Syntax"}</h2>'
+            + f'<p>{"支持 domain:、host:、folder:、tag:、topic:、lang:、after:30d、added:2026-01..2026-06、opened:10..、-排除、\"精确短语\" 与 sort:date。" if zh else "Supports domain:, host:, folder:, tag:, topic:, lang:, after:30d, added:2026-01..2026-06, opened:10.., -negation, \"exact phrases\", and sort:date."}</p>'
+            + f'<h2 id="mcp">{"13 工具 MCP Server" if zh else "13-Tool MCP Server"}</h2>'
+            + f'<p>{"运行 facetmark mcp 或在桌面端设置开启本机 HTTP MCP，接入 13 个搜索、会话、图谱与批量整理工具。" if zh else "Run facetmark mcp or enable local HTTP MCP in Settings to expose all 13 search, session, graph, and curation tools."}</p>'
+            + data_note
+        )
+    else:  # measured
+        toc = [("w1", "W1 四面消融" if zh else "W1 Ablation"), ("w4", "W4 意图面判读" if zh else "W4 Intent Read"), ("gate", "情景闸门回滚" if zh else "Episodic Gate")]
+        h1 = "W1–W4 实测数据与负结果" if zh else "W1–W4 Measured Results"
+        lede = "每一个默认开关都由预注册实验决定；输掉的机制公开数据并默认关闭。" if zh else "Every default is governed by a pre-registered protocol; negative results are published openly."
+        content = (
+            f'<h2 id="w1">{"W1 · 479 条真实查询四面消融" if zh else "W1 · Four-Facet Ablation (479 Queries)"}</h2>'
+            + '<div class="bar-list" style="margin:18px 0 24px">'
+            + '<div class="bar-row"><span><b>A</b> Content</span><div class="bar-track"><div class="bar-fill win" style="width:64.3%"></div></div><span class="bar-val">0.643</span></div>'
+            + '<div class="bar-row"><span><b>D</b> +Graph</span><div class="bar-track"><div class="bar-fill" style="width:63.9%"></div></div><span class="bar-val">0.639</span></div>'
+            + '<div class="bar-row"><span><b>C</b> 4-Facet</span><div class="bar-track"><div class="bar-fill" style="width:63.5%"></div></div><span class="bar-val">0.635</span></div>'
+            + '<div class="bar-row"><span><b>B</b> +Lexical</span><div class="bar-track"><div class="bar-fill" style="width:58.9%"></div></div><span class="bar-val">0.589</span></div>'
+            + '</div>'
+            + '<div class="doc-table-wrap"><table><thead><tr><th>Rung</th><th>Recall@5</th><th>' + ("结论" if zh else "Verdict") + '</th></tr></thead><tbody>'
+            + '<tr><td><b>A · Content vectors</b></td><td>0.643</td><td>Default ON</td></tr>'
+            + '<tr><td><b>B · Content + Lexical</b></td><td>0.589</td><td>−5.4pp (OFF by default)</td></tr>'
+            + '<tr><td><b>C · All 4 facets RRF</b></td><td>0.635</td><td>3.5× slower (OFF by default)</td></tr>'
+            + '<tr><td><b>+ 1-hop Graph Expansion</b></td><td>+2.09pp</td><td>10–0, p=0.0019 (Default ON)</td></tr>'
+            + '</tbody></table></div>'
+            + f'<h2 id="w4">{"W4 · 意图面人工抽检" if zh else "W4 · Human Read of Intent Facet"}</h2>'
+            + f'<p>{"抽样 50 条保留意图仅 38% 合理，正文贫瘠时倾向编造。Facetmark v2.4 起以 Contextual v2 上下文前缀嵌入替代其默认角色。" if zh else "Only 38% of kept generated intents held up in a blinded read; replaced as default context signal by Contextual v2 embeddings."}</p>'
+            + f'<h2 id="gate">{"W2/W3 · 情景闸门对抗探针" if zh else "W2/W3 · Episodic Gate Probe"}</h2>'
+            + f'<p>{"在 361 条对抗探针查询上误触发导致 −18.83pp（3 胜 71 负），已回滚为默认关闭。" if zh else "False triggers cost −18.83pp (3–71) on a 361-query adversarial probe; reverted to default OFF."}</p>'
+            + data_note
+        )
+
+    toc_html = "".join(f'<a href="#{tid}">{lbl}</a>' for tid, lbl in toc)
+    body = f"""
+<div class="wrap doc-shell">
+  <aside class="doc-toc"><h4>{"本页目录" if zh else "On this page"}</h4>{toc_html}</aside>
+  <article class="doc-article">
+    <h1>{h1}</h1>
+    <p class="lede">{lede}</p>
+    {content}
+  </article>
+</div>
+"""
+    return shell(page, lang, f"Facetmark · {h1}", lede, body)
 
 
-# --------------------------------------------------------------------------
-
-COPY = EN["copy"]  # rebound per language in build()
-
-
-def build() -> None:
-    global COPY
-    written = []
-    for t in (EN, ZH):
-        COPY = t["copy"]
-        z = t["code"] == "zh"
-        pages = {
-            f"index{'.zh' if z else ''}.html": shell(t, "index", page_index(t)),
-            f"quickstart{'.zh' if z else ''}.html": shell(
-                t, "quickstart", page_doc(t, "quickstart")
-            ),
-            f"webui{'.zh' if z else ''}.html": shell(t, "webui", page_doc(t, "webui")),
-            f"config{'.zh' if z else ''}.html": shell(t, "config", page_doc(t, "config")),
-            f"integrations{'.zh' if z else ''}.html": shell(
-                t, "integrations", page_doc(t, "integrations")
-            ),
-            f"guide{'.zh' if z else ''}.html": shell(t, "guide", page_doc(t, "guide")),
-            f"measured{'.zh' if z else ''}.html": shell(t, "measured", page_doc(t, "measured")),
-        }
-        for name, doc in pages.items():
-            path = os.path.join(HERE, name)
-            with open(path, "w", encoding="utf-8") as fh:
-                fh.write(doc)
-            written.append((name, len(doc)))
-
-    for name, size in written:
-        print(f"  {name:<20} {size / 1024:7.1f} KB")
+def main() -> None:
+    for lang in ("en", "zh"):
+        for page in PAGES:
+            name = page_href(page, lang)
+            rendered = build_index(lang) if page == "index" else build_doc_page(page, lang)
+            assert "@@" not in rendered, f"Placeholder survived in {name}"
+            path = OUT / name
+            path.write_text(rendered, encoding="utf-8")
+            print(f"  {name:<22} {path.stat().st_size / 1024:5.1f} KB")
 
 
 if __name__ == "__main__":
-    build()
+    main()

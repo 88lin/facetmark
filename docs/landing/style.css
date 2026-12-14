@@ -1,1279 +1,429 @@
-/* facetmark site — design system shared with the browser extension.
-   Tokens first, components second. One stylesheet for all six pages. */
+/* Facetmark v3 Landing & Docs — Luminous Soft-Aura Porcelain & Obsidian Glass
+   Built from scratch to match dev.88lin.eu.org's approved material & rhythm. */
+
+@font-face {
+  font-family: "Facetmark Display";
+  src: url("assets/fonts/smiley-sans.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Facetmark Latin";
+  src: url("assets/fonts/inter-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
   color-scheme: light;
-  /* Luminous Soft-Aura Porcelain (unified with Facetmark v2.5 workbench) */
-  --cream: #fafbff;
-  --card-bg: #ffffff;
+  --font-display: "Facetmark Display", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  --font-sans: "Facetmark Latin", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Porcelain Light Tokens */
+  --canvas: #fafbff;
+  --surface: #ffffff;
+  --surface-alt: #f4f7ff;
+  --surface-well: #eef3fc;
   --ink: #161c33;
-  --ink-light: #444e6b;
-  --ink-faint: #66708d;
+  --ink-2: #444e6b;
+  --muted: #66708d;
+  --rule: rgba(28, 43, 89, 0.09);
+  --rule-strong: rgba(28, 43, 89, 0.16);
+
   --brand: #2563eb;
   --brand-deep: #1d4ed8;
-  --brand-rgb: 37, 99, 235;
+  --brand-soft: #eaf2ff;
+  --brand-line: #cfe1ff;
   --on-brand: #ffffff;
-  --hairline: #eaf0fa;
-  --surface-2: #f1f5fd;
-  --cream-dark: #eef3fc;
-  --cream-deep: #dce8fc;
-  --border: #d5e1f4;
-  --border-strong: #b6c9ea;
-  --accent-ink: var(--brand-deep);
-  --accent-ink-2: var(--ink);
-  --btn-bg: var(--brand);
-  --btn-bg-h: var(--brand-deep);
-  --btn-fg: var(--on-brand);
-  --info-soft: #eaf2ff;
-  --success: #0369a1;
-  --success-soft: #e0f2fe;
-  --warning: #a62d7b;
-  --win-bar: #e3ecfb;
-  --win-body: #f4f7ff;
-  --win-line: #c7d8f5;
-  --win-dim: var(--ink-light);
-  --shadow-1: 0 1px 2px rgba(28, 43, 89, 0.04), 0 6px 16px rgba(28, 43, 89, 0.045), 0 18px 38px rgba(37, 99, 235, 0.04);
-  --shadow-2: 0 2px 6px rgba(28, 43, 89, 0.05), 0 14px 28px rgba(28, 43, 89, 0.075), 0 28px 54px rgba(37, 99, 235, 0.07);
-  --radius: 12px;
-  --radius-sm: 8px;
-  --maxw: 1120px;
-  --readw: 760px;
-  /* Verbatim from the derived site's `--f-sans` / `--f-display` / `--f-mono`.
-     The previous stack led with "Liberation Sans", Arimo, Arial -- Arial is
-     on the design system's banned list, and no Han face appeared until after
-     three Latin ones. Nothing is downloaded here either: the Google Fonts
-     request that used to load Fraunces, Noto Serif SC and Caveat is gone. */
-  --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei",
-          "Hiragino Sans GB", "Noto Sans SC", sans-serif;
-  --display: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
-          "Microsoft YaHei", sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo,
-          monospace;
 
-  /* ---- type scale ----------------------------------------------------
-     Nine steps, and the sheet is not allowed to name a tenth: `tests/
-     test_landing.py::test_the_type_scale_has_exactly_nine_steps` fails the
-     build if any rule outside this block writes an absolute font-size.
-
-     What this replaces: 33 distinct absolute sizes, including the run
-     0.74 / 0.75 / 0.76 / 0.77 / 0.78 / 0.79 / 0.80 / 0.81 / 0.83rem. Those
-     neighbours are 0.16px apart. Nobody can see 0.16px; what a reader sees
-     is that nothing lines up, which is exactly the complaint.
-
-     Ratio is roughly 1.18 at the small end (where a reader needs steps close
-     enough to still feel like one family) and opens to 1.33 at the top, so a
-     heading is unmistakably a heading -- brand-dna.md:99, "the big ones have
-     to be very big and the small ones really small".
-
-     fs-0 is not for prose. It exists because the pipeline diagram is a
-     fixed-geometry drawing whose labels have to fit between the arrows. */
-  --fs-0: 0.6875rem;                    /* 11px  in-diagram labels only     */
-  --fs-1: 0.75rem;                      /* 12px  eyebrow, badge, caption    */
-  --fs-2: 0.8125rem;                    /* 13px  meta, terminal, code       */
-  --fs-3: 0.9375rem;                    /* 15px  secondary body, nav, btn   */
-  --fs-4: 1.0625rem;                    /* 17px  body                       */
-  --fs-5: 1.25rem;                      /* 20px  card heading, h4           */
-  --fs-6: 1.5rem;                       /* 24px  h3                         */
-  --fs-7: clamp(1.5rem, 3.4vw, 2rem);   /* 24-32px  h2                      */
-  --fs-8: clamp(2rem, 5.2vw, 3.25rem);  /* 32-52px  h1                      */
-
-  /* ---- leading -------------------------------------------------------
-     Five values, down from eight. lh-cjk exists because Han glyphs fill
-     their em box edge to edge: the 1.65 that reads as comfortable in Latin
-     reads as cramped in Chinese, which is half of "squashed together". */
-  --lh-tight: 1.15;                     /* display headings                 */
-  --lh-snug: 1.4;                       /* sub-headings, tight card copy    */
-  --lh-body: 1.65;                      /* Latin prose                      */
-  --lh-cjk: 1.85;                       /* Han prose                        */
-  --lh-code: 1.7;                       /* monospace blocks                 */
-  /* `line-height: 1` is not a sixth step -- it is what a single-line box
-     (a 34px control, a numbered circle) needs to centre its own text, and
-     the test below exempts it for that reason. */
-
-  /* ---- tracking ------------------------------------------------------
-     Four values, down from sixteen, and the negative one is Latin-only.
-     Applying -0.018em to Chinese pushes the glyphs into each other -- there
-     is no sidebearing to take it out of, and the zh rule below zeroes it.
-     Two caps steps, not one: 0.08em is right for a 12px badge, but a hero
-     eyebrow set in the same 12px next to a 52px headline needs the extra
-     air or it reads as a typo rather than a label. */
-  --ls-display: -0.022em;
-  --ls-none: 0;
-  --ls-caps: 0.08em;
-  --ls-caps-wide: 0.14em;
-
-  /* ---- spacing -------------------------------------------------------
-     A 4px grid, eight steps. What it replaces: 24 distinct paddings, 19
-     margins and 15 gaps. Two cards 22px and 24px apart do not read as
-     "slightly different", they read as broken. */
-  --sp-1: 4px;
-  --sp-2: 8px;
-  --sp-3: 12px;
-  --sp-4: 16px;
-  --sp-5: 24px;
-  --sp-6: 32px;
-  --sp-7: 48px;
-  --sp-8: 72px;
-
-  /* extended palette -- every value verbatim from one of the ten palettes in
-     `palettes.css`, which cannot hold them itself: it is pinned byte-for-byte
-     against the app's copy, so the extra hues live in both `:root`s instead.
-
-     What this replaces ran nine hues and three of them are now out of bounds:
-     `--mint: #4f9a6b` (hue 143), `--aqua: #3e9290` (hue 179) and `--peach:
-     #c97845` (hue 26) -- a forest green, a teal and a rust. Removing them
-     left the blue-violet-rose sector to carry every meaning on the page, and
-     that sector cannot hold nine hues apart: the pink-through-purple run in
-     the owner's own palettes is 9 to 12 degrees between neighbours. So this
-     is five families at 18 degrees or more, and the sixth lane borrows a
-     second density of the first rather than a tenth hue nobody could name.
-
-     Three roles per family, and the roles are not interchangeable:
-       --x        display -- fills a shape, draws a border, never sets text
-       --x-ink    the text-safe step of the same hue
-       --x-soft   the wash, a fixed fraction of the display colour on white
-
-     The washes are not a ramp. They were solved together so that no two land
-     within DeltaE 4.8 of each other, and none lands within 3.0 of paper, the
-     card, the band, the well or the preview surface -- because six of them
-     sit side by side in a result list, where a tint that could be any of two
-     things is worse than no tint. Their densities come out uneven for that
-     reason (6% to 29%), and evening them up costs real separation: the tidy
-     ladder 8/12/16/20/24/28% only reaches DeltaE 3.9.
-
-     Every `-ink` clears 4.5:1 on all six washes as well as on this file's
-     surfaces: measured worst cases 7.48, 6.50, 7.06, 7.71 and 5.23. */
-  --indigo: #2563eb;
-  --indigo-ink: #1d4ed8;
-  --indigo-soft: #eaf2ff;
-  --indigo-ink-soft: #dceaff;
-  --iris: #5b3fd1;
-  --iris-ink: #462cb8;
-  --iris-soft: #f1ecff;
-  --orchid: #0284c7;
-  --orchid-ink: #0369a1;
-  --orchid-soft: #e6f6fe;
-  --plum: #a62d7b;
-  --plum-ink: #861f62;
-  --plum-soft: #fff2f8;
-  --rose: #c7366b;
-  --rose-ink: #9f2250;
+  --lav-soft: #f1ecff;
+  --lav-ink: #5b3fd1;
+  --lav-line: #ddd2fe;
+  --aqua-soft: #e6f6fe;
+  --aqua-ink: #0369a1;
+  --aqua-line: #bae6fd;
   --rose-soft: #ffedf3;
-  /* end extended palette */
+  --rose-ink: #be2b62;
+  --rose-line: #fbcfe0;
+  --plum-soft: #fff2f8;
+  --plum-ink: #a62d7b;
+  --plum-line: #f8d0e4;
+
+  --lit: inset 0 1px 0 rgba(255, 255, 255, 0.96), inset 0 -1px 0 rgba(28, 43, 89, 0.03);
+  --face: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
+  --sh-card: 0 1px 2px rgba(28, 43, 89, 0.04), 0 6px 16px rgba(28, 43, 89, 0.045), 0 18px 38px rgba(37, 99, 235, 0.04);
+  --sh-lift: 0 2px 6px rgba(28, 43, 89, 0.05), 0 14px 28px rgba(28, 43, 89, 0.075), 0 28px 54px rgba(37, 99, 235, 0.07);
+  --sh-pill: 0 2px 4px rgba(37, 99, 235, 0.18), 0 10px 24px rgba(37, 99, 235, 0.22);
+  --nav-bg: rgba(250, 251, 255, 0.84);
+  --nav-line: rgba(147, 197, 253, 0.28);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --maxw: 1220px;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --cream: #131b2c;
-  --cream-dark: #182236;
-  --cream-deep: #1d2940;
-  --surface-2: #1f2c45;
-  --card-bg: #263654;
+  --canvas: #0b101b;
+  --surface: #121a2b;
+  --surface-alt: #0f1625;
+  --surface-well: #172136;
   --ink: #f1f5fd;
-  --ink-light: #bfd0ea;
-  --ink-faint: #8ea4c8;
-  --border: #2c3d5e;
-  --hairline: #1d2940;
-  --brand: #93c5fd;
-  --brand-deep: #60a5fa;
-  --accent-ink: #93c5fd;
-  --accent-ink-2: #bfdbfe;
-  --btn-bg: #93c5fd;
-  --btn-bg-h: #bfdbfe;
-  --btn-fg: #0f172a;
-  --success: #7dd3fc;
-  --warning: #f9a8d4;
-  --danger-strong: #fda4af;
-  --info-soft: #172540;
-  --success-soft: #13283d;
-  --warning-soft: #2b1a33;
-  --highlight-soft: #1a243d;
-  --danger-soft: #311a28;
-  --win-bar: #1d2940;
-  --win-body: #151e30;
-  --win-line: #2c3d5e;
-  --win-dim: #bfd0ea;
-  --shadow-1: 0 2px 6px rgba(4, 10, 24, 0.42);
-  --shadow-2: 0 4px 12px rgba(4, 10, 24, 0.48), 0 18px 40px rgba(4, 10, 24, 0.56);
-  --indigo: #93c5fd;
-  --indigo-ink: #bfdbfe;
-  --iris: #c4b5fd;
-  --iris-ink: #ddd6fe;
-  --orchid: #7dd3fc;
-  --orchid-ink: #bae6fd;
-  --plum: #f9a8d4;
-  --plum-ink: #fbcfe8;
-  --rose: #fda4af;
-  --rose-ink: #fecdd3;
-  --indigo-soft: #172540;
-  --indigo-ink-soft: #142038;
-  --iris-soft: #1e1b3c;
-  --orchid-soft: #13283d;
-  --plum-soft: #2b1933;
-  --rose-soft: #311928;
+  --ink-2: #b9c9e2;
+  --muted: #8498b8;
+  --rule: rgba(148, 179, 219, 0.13);
+  --rule-strong: rgba(148, 179, 219, 0.24);
+
+  --brand: #60a5fa;
+  --brand-deep: #93c5fd;
+  --brand-soft: #172540;
+  --brand-line: rgba(96, 165, 250, 0.34);
+  --on-brand: #0b101b;
+
+  --lav-soft: #1d1a38;
+  --lav-ink: #c4b5fd;
+  --lav-line: rgba(167, 139, 250, 0.30);
+  --aqua-soft: #11263a;
+  --aqua-ink: #7dd3fc;
+  --aqua-line: rgba(56, 189, 248, 0.30);
+  --rose-soft: #2e1726;
+  --rose-ink: #fda4af;
+  --rose-line: rgba(251, 113, 133, 0.30);
+  --plum-soft: #291830;
+  --plum-ink: #f9a8d4;
+  --plum-line: rgba(244, 114, 182, 0.30);
+
+  --lit: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(4, 10, 24, 0.36);
+  --face: linear-gradient(180deg, #152035 0%, #101829 100%);
+  --sh-card: 0 2px 6px rgba(4, 10, 24, 0.42), 0 12px 28px rgba(4, 10, 24, 0.36);
+  --sh-lift: 0 4px 12px rgba(4, 10, 24, 0.52), 0 22px 44px rgba(4, 10, 24, 0.48);
+  --sh-pill: 0 4px 16px rgba(59, 130, 246, 0.28);
+  --nav-bg: rgba(11, 16, 27, 0.84);
+  --nav-line: rgba(96, 165, 250, 0.16);
 }
 
-:root[data-theme="dark"] ::selection {
-  background: rgba(96, 165, 250, 0.28);
-  color: #f1f5fd;
-}
-
-/* The band that breaks the rhythm, and the one the owner pointed at. Ten
-   sections of the same paper colour need something that is not paper in the
-   middle of them; what used to do it here was a subtree that inverted the
-   whole palette -- thirty-one tokens re-pointed onto a near-black, in
-   daylight, with the pipeline drawing inside it. Two of those on a
-   documentation site is not a rhythm, it is a light switch.
-
-   It is replaced by the third step of the same paper ladder the rest of the
-   sheet is built from, so there is nothing to invert and nothing to keep in
-   sync: every component below reads the same tokens here as it does anywhere
-   else. Measured on it: 1.63 against paper, 1.41 against the alternating band
-   it has to differ from, 1.66 under a plain card, ink 8.10 / 5.32 / 3.29, and
-   the nearest of the six card washes is DeltaE 3.5 away. */
-.band.feature {
-  background: var(--cream-deep);
-}
-
-* { box-sizing: border-box; }
-
+*, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 84px; }
-
 body {
   margin: 0;
-  background-color: var(--cream);
+  background-color: var(--canvas);
   background-image:
-    radial-gradient(64% 460px at 84% 40px, rgba(147, 197, 253, 0.28) 0%, rgba(250, 251, 255, 0) 72%),
-    radial-gradient(56% 420px at 14% 80px, rgba(251, 207, 232, 0.22) 0%, rgba(250, 251, 255, 0) 70%),
-    radial-gradient(48% 360px at 54% 260px, rgba(167, 243, 208, 0.12) 0%, rgba(250, 251, 255, 0) 68%);
+    radial-gradient(64% 480px at 84% 30px, rgba(147, 197, 253, 0.32) 0%, rgba(250, 251, 255, 0) 72%),
+    radial-gradient(56% 420px at 14% 70px, rgba(251, 207, 232, 0.26) 0%, rgba(250, 251, 255, 0) 70%),
+    radial-gradient(48% 360px at 54% 260px, rgba(167, 243, 208, 0.14) 0%, rgba(250, 251, 255, 0) 68%);
   background-size: 100% 760px;
   background-repeat: no-repeat;
   color: var(--ink);
-  font-family: var(--sans);
-  font-size: var(--fs-4);
-  line-height: var(--lh-body);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.72;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+:root[data-theme="dark"] body {
+  background-image:
+    radial-gradient(64% 460px at 84% 20px, rgba(59, 130, 246, 0.15) 0%, transparent 72%),
+    radial-gradient(56% 420px at 14% 60px, rgba(139, 92, 246, 0.10) 0%, transparent 70%);
 }
 
-/* The Chinese pages are not the English pages in another font. Han glyphs are
-   full-width and square, so the leading that reads as generous in Latin reads
-   as packed, and the negative tracking that tightens a Latin headline has no
-   sidebearing to remove and simply collides the characters. Both are switched
-   off the only place they can be: on the root, keyed on the lang attribute
-   `build.py` already writes. */
-:root:lang(zh) body { line-height: var(--lh-cjk); }
-/* One selector, and deliberately not a list naming the display headings.
-   `:is()` takes the specificity of its heaviest argument, so this lands at
-   (0,3,1) and beats the (0,1,1) those three rules carry, without repeating
-   their selectors -- they are covered by weight, not by enumeration, and a
-   grep for one of them still finds only its own rule. Numerals are left
-   tracked, because `-0.022em` on digits
-   is a fit, not a collision, and a Chinese page still wants its statistics
-   to line up. */
-:root:lang(zh) :is(h1, h2, h3, h4, .logo, .seclabel, .kicker) {
-  letter-spacing: var(--ls-none);
-}
-:root:lang(zh) h1, :root:lang(zh) h2 { line-height: var(--lh-snug); }
-
-a { color: var(--accent-ink); text-decoration-thickness: 1px; text-underline-offset: 2px; }
-a:hover { color: var(--accent-ink-2); }
-
-h1, h2, h3, h4 {
-  line-height: var(--lh-tight);
-  letter-spacing: var(--ls-display);
-  margin: 0 0 var(--sp-3);
-}
-h1 { font-size: var(--fs-8); }
-h2 { font-size: var(--fs-7); }
-/* Display headings are the system sans at 800, the weight and leading the
-   reference site uses. The serif they used to run in was Fraunces, which was
-   a CDN download and is not a face this project's design system names. */
-.hero h1, .wrap > h2, .pagehead h1 {
-  font-family: var(--display);
-  font-weight: 800;
-  line-height: var(--lh-tight);
-  letter-spacing: var(--ls-display);
-}
-h3 { font-size: var(--fs-6); line-height: var(--lh-snug); }
-h4 { font-size: var(--fs-5); line-height: var(--lh-snug); }
-/* A heading owns the paragraph under it: 12px below the rule above, 32px of
-   air above it. The old sheet used a single `0 0 0.5em` on all four levels,
-   which meant an h2 and an h4 pushed their body copy away by different
-   absolute amounts and no two sections started at the same rhythm. */
-h2 + p, h2 + ul, h2 + ol, h3 + p, h3 + ul, h3 + ol, h4 + p { margin-top: 0; }
-p { margin: 0 0 var(--sp-4); }
-ul, ol { margin: 0 0 var(--sp-4); padding-left: 1.35em; }
-li { margin-bottom: var(--sp-1); }
-strong { font-weight: 700; }
-hr { border: 0; border-top: 1px solid var(--border); margin: var(--sp-7) 0; }
-
-.wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 var(--sp-5); }
-.read { max-width: var(--readw); }
-.muted { color: var(--ink-light); }
-.tiny { font-size: var(--fs-2); color: var(--ink-light); }
-/* A note that explains the block above it is a caption, not the next
-   paragraph. The reset zeroes every paragraph's top margin, which left
-   these three pixels under a card grid -- the half-leading, nothing
-   else -- so they read as the grid's own last line. */
-p.tiny { margin-top: var(--sp-3); }
-.center { text-align: center; }
-.nowrap { white-space: nowrap; }
-
-/* ---------- header ---------- */
-
-/* the first thing a keyboard user meets, so it takes the highest contrast pair
-   we have -- 15.63:1 by day and 11.74:1 at night -- rather than the brand
-   tablet's own pair, which is 6.26:1 and 8.98:1 */
-.skip {
-  position: absolute; left: -9999px; top: 0; z-index: 90;
-  background: var(--ink); color: var(--cream); padding: var(--sp-2) var(--sp-4);
-  border-radius: 0 0 var(--radius-sm) 0; font-weight: 600; text-decoration: none;
-}
-.skip:focus { left: 0; outline: 2px solid var(--brand); outline-offset: 2px; }
-
-.progress {
-  position: fixed; top: 0; left: 0; height: 2px; width: 0;
-  background: var(--brand); z-index: 60; transition: width 0.1s linear;
-}
-
-/* A floating pill, not a bar welded to the top of the window.
-
-   The design system's own nav demo (component 9) is a rounded rectangle with
-   underlined links, but the brief here overrides it: "why isn't the nav a
-   pill". So the shell is a pill and every link inside it is a pill too. The
-   gold that component 9 puts under the current page as a 2px rule is not
-   discarded -- it becomes the hover fill, so the signature colour survives
-   the shape change and the current page can take the solid brand tablet. */
-header.site {
-  position: sticky; top: 0; z-index: 50;
-  background: transparent;
-  border-bottom: 0;
-  padding: var(--sp-3) var(--sp-4) var(--sp-2);
-  /* the pill floats over content, so the page needs a strip of paper behind
-     it or ascenders show through the gap either side */
-  -webkit-backdrop-filter: none; backdrop-filter: none;
-}
-.site-inner {
-  max-width: var(--maxw); margin: 0 auto;
-  /* The horizontal padding is geometry, not taste. A 999px radius on a 48px
-     island puts a 24px arc in each corner, and the arc is at its widest where
-     a full-height child's own corner is: 5px down from the top edge it has
-     already cut 24 - sqrt(24² - 19²) = 9.3px inward. The right padding used
-     to be var(--sp-2) -- 8px -- so the island's border ran straight through
-     the theme toggle, which is what a pill inside a pill costs if you pad it
-     like a rectangle. var(--sp-4) clears the arc with 6.7px to spare, and
-     matching left to right is the other half of the fix: 24 against 8 read as
-     a bar whose contents had drifted right. */
-  padding: var(--sp-2) var(--sp-4);
-  display: flex; align-items: center; gap: var(--sp-4);
-  border-radius: 999px;
-  /* Literal rgba rather than color-mix: the design system bans color-mix,
-     and a sticky bar is the one place a fallback-to-nothing is fatal. */
-  background: rgba(253, 251, 249, 0.82);
-  -webkit-backdrop-filter: saturate(1.5) blur(14px);
-  backdrop-filter: saturate(1.5) blur(14px);
-  border: 1px solid var(--hairline);
-  box-shadow: var(--shadow-1);
-}
-/* the literal above is the day paper. Without this line the night page kept a
-   cream header, and the logo -- which is var(--ink) -- went white on cream. */
-:root[data-theme="dark"] .site-inner { background: rgba(26, 14, 30, 0.82); }
-.logo {
-  display: inline-flex; align-items: center; gap: var(--sp-2);
-  font-weight: 700; font-size: var(--fs-4); color: var(--ink); text-decoration: none;
-  letter-spacing: var(--ls-display);
-}
-.logo .mark {
-  width: 20px; height: 20px; border-radius: 8px; flex: none;
-}
-nav.top { margin-left: auto; display: flex; align-items: center; gap: 2px; }
-nav.top a {
-  color: var(--ink-light); text-decoration: none; font-size: var(--fs-3); font-weight: 500;
-  padding: var(--sp-2) var(--sp-3); border-radius: 999px;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-nav.top a:hover { color: var(--ink); background: var(--highlight-soft); }
-/* the current page is a filled tablet. It is the only nav item that can be,
-   which is what makes it findable at a glance */
-nav.top a.on {
-  color: var(--btn-fg); background: var(--btn-bg); font-weight: 600;
-  box-shadow: none;
-}
-nav.top a.on:hover { color: var(--btn-fg); background: var(--btn-bg-h); }
-.ctl {
-  display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1);
-  height: 34px; min-width: 34px; padding: 0 var(--sp-3); margin-left: var(--sp-1);
-  border: 1px solid var(--border); border-radius: 999px;
-  background: var(--card-bg); color: var(--ink-light);
-  font-family: var(--sans); font-size: var(--fs-2); font-weight: 600; line-height: 1;
-  text-decoration: none; cursor: pointer;
-}
-.ctl:hover { color: var(--ink); border-color: var(--ink-faint); }
-.ctl[data-theme-toggle] { width: 34px; padding: 0; }
-.ctl .theme-icon { display: block; width: 18px; height: 18px; flex: none; }
-.theme-icon .icon-sun { display: none; }
-:root[data-theme="dark"] .theme-icon .icon-sun { display: inline; }
-:root[data-theme="dark"] .theme-icon .icon-moon { display: none; }
-/* below 700px the text nav drops the repo link, so the control cluster carries
-   a mark instead: a GitHub project with no way back to GitHub is a dead end */
-.ctl.gh { display: none; }
-.ctl.gh svg { display: block; width: 17px; height: 17px; fill: currentColor; }
-
-/* ---------- hero ---------- */
-
-.hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--border); }
-/* the hero already draws the rule; the band below it must not draw a second */
-.hero + .band.alt { border-top: 0; }
-.hero::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background-image: radial-gradient(var(--border) 1px, transparent 1px);
-  background-size: 22px 22px;
-  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, var(--ink) 20%, transparent 75%);
-  opacity: 0.85;
-}
-.hero-inner {
-  position: relative;
-  max-width: var(--maxw); margin: 0 auto; padding: var(--sp-7) var(--sp-5); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-7); align-items: center;
-}
-.kicker {
-  display: inline-block; margin: 0 0 var(--sp-3);
-  font-size: var(--fs-1); font-weight: 700; letter-spacing: var(--ls-caps-wide); text-transform: uppercase;
-  color: var(--accent-ink); background: var(--info-soft);
-  padding: var(--sp-1) var(--sp-3); border-radius: 999px;
-}
-.hero h1 em {
-  font-style: normal; color: var(--accent-ink);
-  /* a soft highlighter wash behind the keyword, from the design system */
-  background: linear-gradient(transparent 62%, rgba(var(--highlight-rgb), 0.4) 62%);
-  /* at 0.4 over the night page the wash composites to hue 38 at 18% -- a brown,
-     which is the one family this site may not paint -- and it swallows the word
-     it is meant to lift, so night takes a third of the alpha */
-  padding: 0 0.06em; border-radius: 4px;
-  /* Chinese breaks between any two characters, so the marked phrase was being
-     split mid-word and the wash was cut with it. The phrase is short in both
-     languages; keep it whole. */
-  white-space: nowrap;
-}
-:root[data-theme="dark"] .hero h1 em {
-  background: linear-gradient(transparent 62%, rgba(214, 152, 212, 0.22) 62%);
-}
-.lede { font-size: var(--fs-5); color: var(--ink-light); margin-bottom: 1.4em; }
-.lede strong { color: var(--ink); }
-/* the reference site's hero sub-heading: the brand hue at 800 with a dashed
-   rule under it, so the one sentence that says what this is does not read as
-   body */
-.hero .lede strong {
-  color: var(--accent-ink); font-weight: 800;
-  text-decoration: underline dashed rgba(var(--brand-rgb), 0.45);
-  text-underline-offset: 5px; text-decoration-thickness: 1.5px;
-}
-.cta { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-4); }
-.btn {
-  display: inline-flex; align-items: center; gap: var(--sp-2);
-  padding: var(--sp-3) var(--sp-4); border-radius: 999px; font-weight: 600; font-size: var(--fs-3);
-  text-decoration: none; border: 1px solid var(--border); color: var(--ink);
-  background: var(--card-bg);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), var(--shadow-1);
-  /* the hover lifts the pill 1px; without a transition the lift snaps, and an
-     active state that holds the lift reads as "stuck" rather than "pressed" */
-  transition: border-color 150ms ease, color 150ms ease, background 150ms ease, box-shadow 180ms ease, transform 120ms ease;
-}
-.btn:hover { border-color: var(--ink-faint); color: var(--ink); transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), var(--shadow-2); }
-.btn:active { transform: translateY(0); }
-.btn.primary { background: var(--btn-bg); border-color: var(--btn-bg); color: var(--btn-fg); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), var(--shadow-1); }
-.btn.primary:hover { background: var(--btn-bg-h); border-color: var(--btn-bg-h); color: var(--btn-fg); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), var(--shadow-2); }
-
-
-.chips {
-  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: var(--sp-2); margin-top: var(--sp-1); padding-top: var(--sp-4);
-}
-
-.chip { grid-column: span 2; }
-.chip {
-  display: block; padding: var(--sp-2) var(--sp-3) var(--sp-3);
-  border: 1.6px dashed var(--indigo); border-radius: var(--radius);
-  background: var(--indigo-soft); color: var(--ink-light);
-  font-size: var(--fs-1); font-weight: 700; letter-spacing: var(--ls-caps); text-transform: uppercase;
-}
-
-.chip b {
-  display: block; margin-top: 2px; color: var(--ink); text-transform: none;
-  font-family: var(--display); font-size: var(--fs-5); font-weight: 800;
-  letter-spacing: var(--ls-display); font-variant-numeric: tabular-nums;
-}
-
-.chip:nth-child(2) { border-color: var(--orchid); background: var(--orchid-soft); }
-.chip:nth-child(3) { border-color: var(--rose); background: var(--rose-soft); }
-.chip:nth-child(4) { border-color: var(--plum); background: var(--plum-soft); }
-.chip:nth-child(5) { border-color: var(--iris); background: var(--iris-soft); }
-
-/* Keep the three coloured facts aligned and the runtime on one line. */
-.hero .chips { grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr)); margin-top: var(--sp-5); padding-top: 0; }
-.hero .chip { min-width: 0; grid-column: auto; padding: var(--sp-3); letter-spacing: var(--ls-none); text-transform: none; }
-.hero .chip b { margin-top: var(--sp-2); font-size: var(--fs-4); line-height: var(--lh-snug); white-space: nowrap; }
-.hero .cta { gap: var(--sp-3); margin-bottom: 0; }
-
-/* ---------- terminal ---------- */
-
-/* The hero demo.  Its shell is `.win.dark` above; what is left here is the
-   text inside it.
-
-   History, because this is the second reversal and the reasoning should not
-   be lost: it started as a hand-made near-black slab, was rewritten in the
-   previous pass as a dashed frame on a blue wash on the grounds that the
-   design system bans dark panels in functional areas, and is now a real dark
-   window again. The middle step was wrong on a technicality -- `brand-dna.md`
-   bans the dark panel in *functional* areas and on 3:4 cards, and explicitly
-   allows it on a full HTML page (`:167`), which the hero is. It is a picture
-   of a terminal, not a control. What it must not be is an undesigned black
-   rectangle, which is what the first version was. */
-.term {
-  font-family: var(--mono);
-  font-size: var(--fs-2);
-  line-height: var(--lh-code);
-}
-.term-body { padding: var(--sp-4); }
-.term .pr { color: var(--iris); }
-.term .q { color: var(--highlight); font-weight: 700; }
-.term .dim { color: var(--on-dark-dim); }
-.term .hit { display: flex; gap: var(--sp-2); padding: 1px 0; }
-.term .hit .n { color: var(--on-dark-dim); width: 1.2em; flex: none; text-align: right; }
-.term .hit .t { flex: 1; min-width: 0; }
-/* the one line the whole demo is about, so it takes the accent the rest of
-   the page uses for a hit. The daylight rose is 3.31:1 on this panel and the
-   daylight brand 2.82:1 -- neither can carry text here, so the panel lifts the
-   two hues it needs to their night steps below and this reads 9.92:1. */
-.term .hit.tgt .t { color: var(--rose); font-weight: 700; }
-.term .hit .sc { color: var(--on-dark-dim); flex: none; }
-.term .caret {
-  display: inline-block; width: 7px; height: 1.05em; margin-left: 1px;
-  background: var(--on-dark); vertical-align: text-bottom;
-  animation: blink 1.1s steps(1) infinite;
-}
-@keyframes blink { 50% { opacity: 0; } }
-.win-note {
-  padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--win-line);
-  font-family: var(--sans); font-size: var(--fs-2); color: var(--win-dim);
-}
-.win-note code {
-  background: rgba(255, 255, 255, 0.09); color: var(--on-dark);
-  border: 1px solid var(--win-line); border-radius: var(--radius-sm);
-  font-size: 1em; padding: 1px var(--sp-1);
-}
-
-/* ---------- sections ---------- */
-
-section.band { padding: clamp(var(--sp-7), 7vw, var(--sp-8)) 0; border-bottom: 1px solid var(--border); }
-section.band.alt { background: var(--cream-dark); border-top: 1px solid var(--hairline); }
-.seclabel {
-  font-size: var(--fs-1); font-weight: 700; letter-spacing: var(--ls-caps-wide); text-transform: uppercase;
-  color: var(--ink-light); margin: 0 0 var(--sp-2);
-}
-/* a 32px rule under the eyebrow: the only thing that gave ten identical
-   left-aligned section headers any shape of their own */
-.seclabel::after {
-  content: ""; display: block; width: 32px; height: 2px; border-radius: 2px;
-  margin: var(--sp-2) 0 0; background: var(--brand);
-}
-/* the two feature bands and the closing call to action centre their header */
-.wrap.hcenter > .seclabel, .wrap.hcenter > h2, .wrap.hcenter > .lede { text-align: center; }
-.wrap.hcenter > .seclabel::after { margin-left: auto; margin-right: auto; }
-.wrap.hcenter > .lede { margin-left: auto; margin-right: auto; }
-.reveal { opacity: 0; transform: translateY(18px); transition: opacity 0.6s ease, transform 0.6s ease; }
-.reveal.in { opacity: 1; transform: none; }
-@media (prefers-reduced-motion: reduce) {
-  .reveal { opacity: 1; transform: none; transition: none; }
-  html { scroll-behavior: auto; }
-}
-
-/* ---------- grids and cards ---------- */
-
-.grid {
-  display: grid; gap: var(--sp-5);
-}
-.g2 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
-.g3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-.g4 { grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); }
-/* five items without an orphan: 3 + 2 on one six-column track. auto-fit fitted
-   only four columns in a 1120px container and left the fifth card alone. */
-.g5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.g5 > * { grid-column: span 2; }
-.g5 > :nth-child(4), .g5 > :nth-child(5) { grid-column: span 3; }
-/* six interface cards: 3 x 2. `.g5` hand-splits five as 3 + 2, which strands a
-   sixth card alone on a third row; an even split is the only one of the two
-   that stays even when a seventh is added. */
-.g6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-/* the extension band: one tall popup frame beside a stacked frame + legend */
-/* 0.72/1.28 is solved, not tuned by eye: the popup mock is portrait (840x1054)
-   and the options mock is landscape (1120x864), and this is the split at which
-   both frames plus their captions end on the same line. */
-.gext { grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr); gap: var(--sp-4); align-items: start; }
-.ecol { display: grid; gap: var(--sp-4); align-content: start; }
-
-.card {
-  background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: var(--sp-4) var(--sp-5);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), var(--shadow-1);
-  transition: box-shadow 200ms ease, transform 180ms ease;
-}
-.card:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.86), var(--shadow-2); }
-.card h3 { margin-bottom: var(--sp-1); }
-.card p:last-child { margin-bottom: 0; }
-.card .eyebrow {
-  font-family: var(--mono); font-size: var(--fs-1); color: var(--accent-ink);
-  text-transform: uppercase; letter-spacing: var(--ls-caps); font-weight: 700;
-}
-.card .ex {
-  margin-top: var(--sp-2); padding-top: var(--sp-2); border-top: 1px dashed var(--border);
-  color: var(--accent-ink); font-size: var(--fs-3);
-}
-.card.off { background: var(--surface-2); }
-.card.off h3 { color: var(--ink-light); }
-
-
-/* column + `margin-top:auto` on the footer stat: the three cards hold copy of
-   different lengths, and the numerals used to land at three different heights */
-.grid > .card {
-  border-width: 1px; border-style: solid;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78), var(--shadow-1);
-  display: flex; flex-direction: column;
-}
-.grid > .card > .stat { margin-top: auto; }
-
-/* a disabled card keeps the well: the hue would read as a state it is not in */
-.grid > .card:nth-child(6n + 1) { background: var(--indigo-soft); border-color: var(--indigo); }
-.grid > .card:nth-child(6n + 2) { background: var(--orchid-soft); border-color: var(--orchid); }
-.grid > .card:nth-child(6n + 3) { background: var(--rose-soft); border-color: var(--rose); }
-.grid > .card:nth-child(6n + 4) { background: var(--plum-soft); border-color: var(--plum); }
-.grid > .card:nth-child(6n + 5) { background: var(--indigo-ink-soft); border-color: var(--indigo-ink); }
-.grid > .card:nth-child(6n + 6) { background: var(--iris-soft); border-color: var(--iris); }
-
-.grid > .card.off { background: var(--surface-2); border-color: var(--border); }
-/* the faintest ink does not clear 4.5:1 on a wash -- measured 4.17 at worst */
-.grid > .card .tiny, .grid > .card .muted { color: var(--ink-light); }
-
-.stat {
-  background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: var(--sp-4) var(--sp-4);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), var(--shadow-1);
-}
-/* a stat inside a card is a footer of that card, not a second box: one border,
-   one shadow, one background per object */
-.card .stat {
-  background: none; border: 0; border-radius: 0; box-shadow: none;
-  margin-top: var(--sp-3); padding: var(--sp-3) 0 0; border-top: 1px dashed var(--border);
-}
-.stat .v { font-size: var(--fs-7); font-weight: 800; letter-spacing: var(--ls-display); font-variant-numeric: tabular-nums; }
-.stat .v.good { color: var(--success); }
-.stat .v.bad { color: var(--danger-strong); }
-.stat .k { font-size: var(--fs-2); color: var(--ink-light); }
-
-/* ---------- tables ---------- */
-
-.tw {
-  overflow-x: auto; margin: 0 0 1.2em;
-  border: 1px solid var(--border); border-radius: var(--radius);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), var(--shadow-1);
-  /* scroll shadows: the two `local` layers ride with the content and cover the
-     two `scroll` layers whenever that edge is already reached, so the shadow
-     only shows on the side that still has hidden columns */
-  background:
-    linear-gradient(to right, var(--card-bg) 40%, transparent) left / 26px 100% no-repeat local,
-    linear-gradient(to left, var(--card-bg) 40%, transparent) right / 26px 100% no-repeat local,
-    radial-gradient(farthest-side at 0 50%, rgba(36, 30, 46, 0.13), transparent) left / 11px 100% no-repeat scroll,
-    radial-gradient(farthest-side at 100% 50%, rgba(36, 30, 46, 0.13), transparent) right / 11px 100% no-repeat scroll,
-    var(--card-bg);
-}
-.tw::-webkit-scrollbar, .diagram .dscroll::-webkit-scrollbar { height: 7px; }
-.tw::-webkit-scrollbar-thumb, .diagram .dscroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
-.tw::-webkit-scrollbar-track, .diagram .dscroll::-webkit-scrollbar-track { background: transparent; }
-table { border-collapse: collapse; width: 100%; font-size: var(--fs-3); }
-th, td { text-align: left; padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--hairline); vertical-align: middle; }
-th { text-align: center; background: var(--surface-2); font-size: var(--fs-1); text-transform: uppercase; letter-spacing: var(--ls-caps); color: var(--ink-light); font-weight: 700; white-space: nowrap; }
-tbody tr:last-child td { border-bottom: 0; }
-tbody tr:hover td { background: var(--surface-2); }
-td code, th code { white-space: nowrap; }
-td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-tr.win td { background: var(--info-soft); }
-tr.win:hover td { background: var(--info-soft); }
-
+a { color: var(--brand); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 4px; }
+img { max-width: 100%; height: auto; display: block; }
 code {
-  font-family: var(--mono); font-size: 0.88em;
-  background: var(--surface-2); border: 1px solid var(--hairline);
-  padding: 1px var(--sp-1); border-radius: 7px;
-  /* long paths in prose must be allowed to break, or they widen the page */
+  font-family: var(--font-mono);
+  font-size: 0.87em;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: var(--surface-well);
+  border: 1px solid var(--rule);
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 kbd {
-  font-family: var(--mono); font-size: 0.82em; padding: 2px var(--sp-1);
-  border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 8px;
-  background: var(--card-bg);
+  font-family: var(--font-mono);
+  font-size: 0.78em;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  box-shadow: 0 1px 0 var(--rule-strong);
+  color: var(--ink);
 }
+.wrap { width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 0 28px; }
 
-/* ---------- code blocks ---------- */
+/* ---------- Sticky Glass Header ---------- */
+header.site {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--nav-bg);
+  border-bottom: 1px solid var(--nav-line);
+  backdrop-filter: saturate(180%) blur(16px);
+}
+.nav-inner {
+  max-width: var(--maxw); margin: 0 auto; padding: 12px 28px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+.brand {
+  display: inline-flex; align-items: center; gap: 10px;
+  color: var(--ink); font-weight: 760; font-size: 16px; letter-spacing: -0.02em; text-decoration: none;
+}
+.brand:hover { text-decoration: none; }
+.brand-mark {
+  width: 30px; height: 30px; border-radius: 10px;
+  background: linear-gradient(155deg, #3b82f6 0%, #1d4ed8 100%);
+  color: #ffffff; display: grid; place-items: center; font-weight: 800; font-size: 14px;
+  box-shadow: var(--sh-pill), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+}
+nav.top { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+nav.top a {
+  padding: 6px 13px; border-radius: 999px; font-size: 13.5px; font-weight: 600;
+  color: var(--ink-2); text-decoration: none; transition: all 160ms var(--ease);
+}
+nav.top a:hover { color: var(--brand); background: var(--brand-soft); text-decoration: none; }
+nav.top a.on {
+  background: var(--brand); color: var(--on-brand);
+  box-shadow: var(--sh-pill), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.nav-ctls { display: flex; align-items: center; gap: 6px; margin-left: 6px; }
+.ctl {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 34px; min-width: 34px; padding: 0 12px;
+  border-radius: 999px; border: 1px solid var(--rule);
+  background: var(--face); color: var(--ink-2);
+  font-size: 12.5px; font-weight: 650; cursor: pointer;
+  box-shadow: var(--lit), var(--sh-card);
+  transition: all 160ms var(--ease);
+}
+.ctl:hover { border-color: var(--brand); color: var(--brand); text-decoration: none; }
 
-/* One window, two skins.  The chrome is the design system's "code panel /
-   macOS window": rounded shell, a title bar with three lights and the file
-   name centred in it, body below.  The lights are the palette's own rose, iris
-   and indigo rather than Apple's #ff5f56 / #ffbd2e / #27c93f, so the figure
-   still belongs to this page's colour scheme while reading instantly as a
-   window.
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 10px 22px; border-radius: 999px;
+  font-size: 14.5px; font-weight: 650; text-decoration: none; cursor: pointer;
+  border: 1px solid var(--rule); background: var(--face); color: var(--ink);
+  box-shadow: var(--lit), var(--sh-card);
+  transition: transform 180ms var(--ease), box-shadow 200ms var(--ease), border-color 180ms ease;
+}
+.btn:hover { transform: translateY(-2px); border-color: var(--brand); color: var(--brand); box-shadow: var(--lit), var(--sh-lift); text-decoration: none; }
+.btn.primary {
+  border-color: transparent;
+  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  color: #ffffff;
+  box-shadow: var(--sh-pill), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+:root[data-theme="dark"] .btn.primary {
+  background: linear-gradient(180deg, #93c5fd 0%, #60a5fa 100%);
+  color: #0b101b;
+}
+.btn.primary:hover { color: #ffffff; transform: translateY(-2px); }
+:root[data-theme="dark"] .btn.primary:hover { color: #0b101b; }
 
-   .lite  is the functional skin and the default for documentation. A command
-          you are meant to read and copy does not belong on a dark slab.
-   .dark  is the showcase skin, used once, for the demo in the hero. */
-.win {
-  border-radius: var(--radius);
-  overflow: hidden;
-  border: 1px solid var(--win-line);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), var(--shadow-2);
-  background: var(--win-body);
-  box-shadow: var(--shadow-2);
-  margin: 0 0 var(--sp-5);
+/* ---------- 00 HERO (Asymmetric Porcelain Showcase) ---------- */
+.hero { padding: 64px 0 56px; }
+.hero-grid {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr);
+  gap: 48px; align-items: center;
 }
-.win-bar {
-  display: flex; align-items: center; gap: var(--sp-2);
-  padding: var(--sp-3) var(--sp-3);
-  background: var(--win-bar); border-bottom: 1px solid var(--win-line);
+.hero-h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2.4rem, 4.4vw, 3.75rem);
+  font-weight: 400; line-height: 1.16; letter-spacing: 0.01em; margin: 0 0 20px;
 }
-.win-bar i { width: 11px; height: 11px; border-radius: 50%; flex: none; }
-/* Three 11px dots, held to 3:1 against the bar they sit on because that is
-   the bar for a non-text graphic. The middle one used to be the palette's gold
-   and on the recoloured daylight bar it measured 1.02:1 -- present in the
-   markup, invisible on the page. These three measure 3.89 / 4.56 / 5.51 there,
-   5.40 or better on the night bar, and 7.67 or better on the dark panel. */
-.win-bar i:nth-child(1) { background: var(--rose); }
-.win-bar i:nth-child(2) { background: var(--iris); }
-.win-bar i:nth-child(3) { background: var(--indigo); }
-/* the name is centred by taking the free space, which also pushes the copy
-   button to the right edge without a second `margin-left: auto` */
-.win-name {
-  flex: 1; text-align: center; min-width: 0;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-family: var(--mono); font-size: var(--fs-1); color: var(--win-dim);
-  letter-spacing: var(--ls-none);
+.hero-h1 mark {
+  background: var(--brand-soft); color: var(--brand);
+  padding: 2px 14px; border-radius: 14px; border: 1px solid var(--brand-line);
+  display: inline-block;
 }
-/* three lights on the left, so the same width has to be reserved on the right
-   or the name is centred on the wrong axis */
-.win-bar .pad { width: 57px; flex: none; }
-.win-bar button {
-  flex: none; background: none; border: 1px solid var(--win-line);
-  color: var(--win-dim); border-radius: 999px;
-  padding: var(--sp-1) var(--sp-3);
-  font-family: var(--sans); font-size: var(--fs-1); font-weight: 600;
-  line-height: var(--lh-snug); cursor: pointer;
-}
-.win-bar button:hover { color: var(--ink); border-color: var(--ink-faint); }
-.win pre {
-  margin: 0; padding: var(--sp-4); overflow-x: auto;
-  font-family: var(--mono); font-size: var(--fs-2); line-height: var(--lh-code);
-}
-/* a horizontally scrolling region has to be reachable without a mouse --
-   axe `scrollable-region-focusable`, and it was failing on every page */
-.win pre:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
-.win code {
-  background: none; border: 0; padding: 0; color: var(--ink);
-  font-family: var(--mono); font-size: inherit; white-space: pre;
-}
-.win .c { color: var(--ink-light); }
-/* The one dark surface left on the daylight site, and the only one the tests
-   exempt from the surface floor. Its body is the palette's own `--dark-panel`
-   rather than an invented black -- the shell above it is that value lightened
-   1.29 for the title bar and 1.88 for the frame line, the same step the
-   reference component this figure is modelled on uses.
+.hero-lede { font-size: 17px; line-height: 1.75; color: var(--ink-2); margin: 0 0 28px; max-width: 54ch; }
+.hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 28px; }
 
-   It also lifts the three hues it needs to their night steps, because a panel
-   this dark is a night surface wherever it appears: the daylight rose measures
-   3.31:1 on it and the daylight brand 2.82:1, and the dots and the prompt both
-   have to clear their bars. */
-.win.dark {
-  background: var(--win-body);
-  --win-bar: #2a1838;
-  --win-body: var(--dark-panel);
-  --win-line: #3a2848;
-  --win-dim: var(--on-dark-dim);
-  --ink: var(--on-dark);
-  --ink-light: var(--on-dark-dim);
-  --rose: #e88888;
-  --iris: #d698d4;
-  --indigo: #98b0d8;
-  color: var(--on-dark);
+/* Single unified telemetry meter bar (NOT 3 cards) */
+.meter-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px;
+  padding: 14px 20px; border-radius: 18px;
+  border: 1px solid var(--rule); background: var(--face);
+  box-shadow: var(--lit), var(--sh-card);
 }
-:root[data-theme="dark"] .win.dark { box-shadow: var(--shadow-1); }
+.meter-item { display: flex; align-items: baseline; gap: 8px; }
+.meter-item b { font-size: 18px; font-weight: 800; color: var(--brand); font-variant-numeric: tabular-nums; }
+.meter-item span { font-size: 12.5px; color: var(--muted); font-weight: 550; }
 
-/* ---------- diagram ---------- */
-
-.diagram { background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-5) var(--sp-4) var(--sp-4); box-shadow: var(--shadow-1); position: relative; }
-/* a yellow accent bar above the diagram, the same gesture as the col-line on
-   the workflow columns: a 3px slash of --highlight that says "this is a
-   process" without adding a heading weight the section already has */
-.diagram::before {
-  content: ""; position: absolute; top: 0; left: var(--sp-4);
-  width: 40px; height: 3px; background: var(--highlight); border-radius: 0 0 2px 2px;
+/* Hero Frame */
+.shot-frame {
+  border-radius: 24px; padding: 10px;
+  background: linear-gradient(155deg, var(--surface) 18%, var(--brand-soft) 100%);
+  border: 1px solid var(--brand-line);
+  box-shadow: var(--lit), var(--sh-lift);
 }
-.diagram .dscroll { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
-.diagram svg { width: 100%; min-width: 860px; height: auto; display: block; }
-/* narrow-screen rewrite of the same pipeline: same nodes, stacked */
-.dstack { display: none; }
-.dstack .dn {
-  border: 1.5px solid var(--border); background: var(--card-bg);
-  border-radius: 9px; padding: var(--sp-2) var(--sp-3); text-align: center;
-}
-.dstack .dn b { display: block; font-size: var(--fs-3); color: var(--ink); }
-.dstack .dn i { display: block; font-style: normal; font-size: var(--fs-2); color: var(--ink-light); margin-top: 1px; }
-.dstack .dn s { display: block; text-decoration: none; font-style: italic; font-size: var(--fs-1); color: var(--ink-light); margin-top: 1px; }
-.dstack .dn.on { background: var(--info-soft); border-color: var(--brand); }
-.dstack .dn.key { background: var(--highlight-soft); border-color: var(--highlight); }
-/* the four facets fan out in parallel. Stacked in one column with no group
-   boundary they read as a five-step sequence, which is the wrong architecture:
-   they are wrapped in a labelled bracket and laid out two-up wherever there is
-   room for two. */
-.dpar { position: relative; margin: 0; padding: var(--sp-2) 0 var(--sp-2) var(--sp-3); border-left: 2px solid var(--brand); border-radius: 6px 0 0 6px; }
-.dpar::before, .dpar::after {
-  content: ""; position: absolute; left: -2px; width: 11px; height: 2px; background: var(--brand);
-}
-.dpar::before { top: 0; }
-.dpar::after { bottom: 0; }
-.dpar-h { margin: 0 0 var(--sp-2); font-size: var(--fs-1); line-height: var(--lh-snug); }
-.dpar-h b { color: var(--ink); font-weight: 700; letter-spacing: var(--ls-none); }
-.dpar-h i { font-style: normal; color: var(--ink-light); }
-/* The separator was --ink-faint, which is 3.59:1 on the page in daylight.
-   axe never saw it -- the rule grades text nodes and this is generated
-   content -- so it survived every scan. --ink-faint is a hairline colour in
-   this stylesheet and nothing else; see the contrast tests. */
-.dpar-h i::before { content: " \00b7\00a0"; color: var(--ink-light); }
-.dstack .dgrid { display: grid; gap: var(--sp-2); grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (max-width: 419px) { .dstack .dgrid { grid-template-columns: minmax(0, 1fr); } }
-.dstack .darr { position: relative; height: 22px; }
-.dstack .darr::before {
-  content: ""; position: absolute; left: 50%; top: 0; bottom: 6px; width: 2px;
-  transform: translateX(-50%); background: var(--brand);
-}
-.dstack .darr::after {
-  content: ""; position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
-  border: 5px solid transparent; border-top-color: var(--brand); border-bottom: 0;
-}
-.dstack .darr.mut::before { background: var(--ink-faint); width: 1.5px; }
-.dstack .darr.mut::after { border-top-color: var(--ink-faint); }
-.dstack .dbr {
-  margin: var(--sp-3) 0 var(--sp-2); padding-top: var(--sp-3); border-top: 1px dashed var(--border);
-  font-size: var(--fs-2); color: var(--ink-light); text-align: center;
-}
-.dstack .dlegend { margin: var(--sp-3) 0 0; font-size: var(--fs-1); color: var(--ink-light); line-height: var(--lh-cjk); }
-.dstack .dlegend .k { display: inline-block; width: 22px; height: 2px; margin: 0 var(--sp-2) 0 0; vertical-align: middle; }
-.dstack .dlegend .k.on { background: var(--brand); height: 3px; }
-.dstack .dlegend .k.off { background: var(--ink-faint); margin-left: var(--sp-3); }
-
-@media (max-width: 880px) {
-  .diagram .dscroll { display: none; }
-  .dstack { display: block; }
-  .diagram { padding: var(--sp-4) var(--sp-3); }
-}
-.diagram svg text { font-family: var(--sans); fill: var(--ink); }
-/* the off boxes read as white cards with a hairline edge; the on box carries
-   the brand wash and a brand edge; the key boxes (query, hits) carry the
-   highlight wash so the endpoints of the pipeline read as the same gesture
-   as the yellow bar above the diagram */
-.d-box { fill: var(--card-bg); stroke: var(--border); }
-.d-box-on { fill: var(--info-soft); stroke: var(--brand); }
-.d-box-key { fill: var(--highlight-soft); stroke: var(--highlight); }
-.d-arrow { stroke: var(--ink-faint); fill: none; stroke-dasharray: 5 3; }
-.d-arrow-on { stroke: var(--brand); fill: none; }
-/* titles in brand-deep so the node reads as a label, not as prose; the key
-   nodes get ink so the yellow wash does not fight a blue title */
-.d-t { font-size: var(--fs-2); font-weight: 700; fill: var(--brand-deep); }
-.d-box-key + text.d-t, text.d-t:first-of-type { fill: var(--ink); }
-.d-s { font-size: var(--fs-0); fill: var(--ink-light); }
-.d-s-off { font-size: var(--fs-0); fill: var(--ink-faint); font-style: italic; }
-.d-head { fill: var(--ink-faint); }
-.d-head-on { fill: var(--brand); }
-
-/* ---------- bars ---------- */
-
-.bars { display: grid; gap: var(--sp-2); margin: var(--sp-1) 0 var(--sp-3); }
-.bar-row { display: grid; grid-template-columns: minmax(150px, 210px) 1fr 58px; gap: var(--sp-3); align-items: center; font-size: var(--fs-3); }
-.bar-row .lb { color: var(--ink-light); }
-.bar-row .lb b { color: var(--ink); }
-.bar-track { height: 20px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--hairline); overflow: hidden; }
-.bar-fill { height: 100%; width: 0; background: var(--ink-faint); transition: width 1.05s cubic-bezier(0.22, 1, 0.36, 1); }
-.bars.go .bar-fill { width: var(--w); }
-.bar-fill.win { background: var(--brand); }
-.bar-row .vv { font-variant-numeric: tabular-nums; font-weight: 700; text-align: right; }
-
-.bigstat { font-size: var(--fs-8); font-weight: 800; letter-spacing: var(--ls-display); line-height: 1; font-variant-numeric: tabular-nums; }
-.bigstat.bad { color: var(--danger-strong); }
-.bigstat small { display: block; font-size: 0.26em; font-weight: 600; letter-spacing: var(--ls-none); color: var(--ink-light); margin-top: var(--sp-1); }
-
-/* ---------- badges ---------- */
-
-.badge {
-  display: inline-block; font-size: var(--fs-1); font-weight: 700; letter-spacing: var(--ls-caps);
-  padding: 2px var(--sp-2); border-radius: 999px; text-transform: uppercase; white-space: nowrap;
-  max-width: 100%; overflow-wrap: anywhere;
-}
-@media (max-width: 700px) { .badge { white-space: normal; } }
-.badge.pass { background: var(--success-soft); color: var(--success); }
-.badge.fail { background: var(--danger-soft); color: var(--danger-strong); }
-.badge.info { background: var(--info-soft); color: var(--accent-ink); }
-/* this used to carry the only two hand-mixed colours left in the badges --
-   a hue 38 cream and a hue 36 brown text on it -- with a separate night rule
-   underneath to undo them. Both are the state tokens now, which are already
-   night-aware, so the second rule is gone: measured 10.65:1 by day and 5.88:1
-   at night. */
-.badge.warn { background: var(--warning-soft); color: var(--warning); }
-
-/* A whole dashed frame, not a bar down the left edge. The design system's
-   taboo list names the `border-left` quote rule specifically, and the site
-   already speaks in dashed frames -- the hero chips and the pipeline diagram
-   are drawn the same way, so a notice now belongs to the same family instead
-   of importing a convention from a Markdown renderer. */
-.callout {
-  border: 1.6px dashed var(--brand); background: var(--info-soft);
-  padding: var(--sp-4); border-radius: var(--radius); margin: 0 0 var(--sp-5);
-}
-.callout.warn { border-color: var(--warning); background: var(--warning-soft); }
-.callout.bad { border-color: var(--danger-strong); background: var(--danger-soft); }
-.callout p:last-child { margin-bottom: 0; }
-.callout .t { font-weight: 700; }
-
-/* ---------- shots ---------- */
-
-.shot { background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-1); overflow: hidden; }
-.shot .cap { padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--border); font-size: var(--fs-2); color: var(--ink-light); }
-.shot .cap b { color: var(--ink); }
-.shot img { display: block; width: 100%; height: auto; background: var(--surface-2); }
-/* the dark-mode popup is a fact about the extension, not a second screenshot:
-   the frame swaps its image with the site theme instead of taking a column */
+.shot-frame img { border-radius: 16px; width: 100%; border: 1px solid var(--rule); }
+.shot-cap { margin: 10px 6px 2px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; }
 .only-dark { display: none; }
 :root[data-theme="dark"] .only-light { display: none; }
 :root[data-theme="dark"] .only-dark { display: block; }
 
-/* what each marker in a result row means - the part readers actually ask about */
-.mlegend { background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-4) var(--sp-4); box-shadow: var(--shadow-1); }
-/* full-width variant: the legend reads across the band under both frames, so
-   the popup column no longer ends a third of the band above the options one */
-.mlegend.wide { margin-top: var(--sp-4); }
-.mlegend.wide .mlist { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-6); }
-.mlegend h3 { margin-bottom: var(--sp-3); }
-.mlist { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); }
-.mlist > li { margin: 0; display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: var(--sp-2); align-items: baseline; font-size: var(--fs-3); color: var(--ink-light); }
-.mlist .mk { justify-self: start; }
-.mlist b { color: var(--ink); font-weight: 600; }
-.gmk { font-size: var(--fs-1); font-weight: 700; letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--ink-light); background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 2px var(--sp-2); white-space: nowrap; }
+/* ---------- Section Rhythm (Every Section Distinct) ---------- */
+.sec { padding: 64px 0; }
+.sec.alt { background: var(--surface-alt); border-block: 1px solid var(--rule); }
+.sec-head { margin-bottom: 34px; max-width: 68ch; }
+.sec-h2 {
+  font-family: var(--font-display); font-size: clamp(1.75rem, 2.8vw, 2.4rem);
+  font-weight: 400; line-height: 1.24; margin: 0 0 10px;
+}
+.sec-sub { font-size: 15.5px; color: var(--ink-2); margin: 0; }
 
-/* ---------- questions and boundaries ---------- */
+/* 01 Capabilities: 2x2 Luminous Porcelain Glaze Tiles */
+.cap-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.glaze-tile {
+  border-radius: 22px; padding: 26px 28px;
+  border: 1px solid var(--tile-line, var(--brand-line));
+  background: linear-gradient(155deg, var(--surface) 18%, var(--tile-fill, var(--brand-soft)) 100%);
+  box-shadow: var(--lit), var(--sh-card);
+  transition: transform 200ms var(--ease), box-shadow 220ms var(--ease);
+}
+.glaze-tile:hover { transform: translateY(-3px); box-shadow: var(--lit), var(--sh-lift); }
+.glaze-tile[data-t="lav"]  { --tile-fill: var(--lav-soft);  --tile-line: var(--lav-line);  --tile-ink: var(--lav-ink); }
+.glaze-tile[data-t="aqua"] { --tile-fill: var(--aqua-soft); --tile-line: var(--aqua-line); --tile-ink: var(--aqua-ink); }
+.glaze-tile[data-t="rose"] { --tile-fill: var(--rose-soft); --tile-line: var(--rose-line); --tile-ink: var(--rose-ink); }
+.glaze-tile[data-t="blue"] { --tile-fill: var(--brand-soft); --tile-line: var(--brand-line); --tile-ink: var(--brand); }
+.tile-tag {
+  display: inline-block; padding: 3px 11px; border-radius: 999px; margin-bottom: 12px;
+  font-size: 12px; font-weight: 700; color: var(--tile-ink, var(--brand));
+  background: var(--surface); border: 1px solid var(--tile-line, var(--brand-line));
+}
+.glaze-tile h3 { margin: 0 0 8px; font-size: 19px; font-weight: 720; color: var(--ink); }
+.glaze-tile p { margin: 0; font-size: 14.5px; color: var(--ink-2); line-height: 1.72; }
 
-/* answers are always visible. Six collapsed rows with a blank right half was
-   the emptiest screen on the site, and hiding the answers is the opposite of
-   what this page is for. */
-.qa { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-1) var(--sp-6); }
-.qa-i { padding: var(--sp-4) 0 3px; border-top: 1px solid var(--border); }
-.qa-i h3 { font-size: var(--fs-5); margin-bottom: var(--sp-2); }
-.qa-i .a { color: var(--ink-light); font-size: var(--fs-3); }
-.qa-i .a p:last-child { margin-bottom: 0; }
+/* 02 MCP Split Ledger (No Card Grid: Code Window Left + Editorial Tool Ledger Right) */
+.mcp-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 36px; align-items: start; }
+.code-win {
+  border-radius: 20px; overflow: hidden;
+  border: 1px solid var(--rule-strong); background: var(--surface);
+  box-shadow: var(--lit), var(--sh-card);
+}
+.code-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 16px; background: var(--surface-well); border-bottom: 1px solid var(--rule);
+  font-family: var(--font-mono); font-size: 12px; color: var(--muted);
+}
+.code-dots { display: inline-flex; gap: 6px; }
+.code-dots i { width: 9px; height: 9px; border-radius: 999px; background: var(--rule-strong); display: block; }
+.code-copy {
+  border: 1px solid var(--rule-strong); background: var(--surface); color: var(--ink);
+  padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+}
+.code-copy:hover { border-color: var(--brand); color: var(--brand); }
+.code-win pre { margin: 0; padding: 18px 20px; overflow-x: auto; font-family: var(--font-mono); font-size: 13px; line-height: 1.65; color: var(--ink); }
+.code-win pre code { padding: 0; border: 0; background: transparent; font-size: inherit; }
 
-/* the five boundaries: a marked list, not five cards that wrap 4 + 1 */
-.plist { list-style: none; padding: 0; margin: 0; gap: var(--sp-1) var(--sp-6); }
-.plist > li { margin: 0; padding: var(--sp-4) 0 3px; border-top: 1px solid var(--border); display: grid; grid-template-columns: 21px minmax(0, 1fr); gap: var(--sp-3); align-items: start; }
-.plist h3 { font-size: var(--fs-5); margin: 0 0 var(--sp-1); }
-.plist p { margin: 0; color: var(--ink-light); font-size: var(--fs-3); }
-.pmk { width: 21px; height: 21px; margin-top: 3px; fill: none; stroke: var(--brand); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.ledger { border-top: 2px solid var(--ink); }
+.ledger-row {
+  display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px;
+  padding: 16px 0; border-bottom: 1px solid var(--rule); align-items: baseline;
+}
+.ledger-row strong { font-size: 14px; color: var(--brand); }
+.ledger-row p { margin: 0; font-size: 14px; color: var(--ink-2); line-height: 1.68; }
 
-/* ---------- doc layout (guide / measured) ---------- */
+/* 03 Horizontal 3-Step Flow Strip */
+.step-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.step-item {
+  padding: 22px 24px; border-radius: 20px;
+  border: 1px solid var(--rule); background: var(--face);
+  box-shadow: var(--lit), var(--sh-card);
+}
+.step-num {
+  font-family: var(--font-mono); font-size: 12px; font-weight: 700;
+  color: var(--brand); background: var(--brand-soft);
+  padding: 3px 10px; border-radius: 999px; display: inline-block; margin-bottom: 10px;
+}
+.step-item h3 { margin: 0 0 8px; font-size: 17px; }
+.step-item p { margin: 0; font-size: 14px; color: var(--ink-2); }
 
-.pagehead {
-  padding: var(--sp-7) 0 var(--sp-6); border-bottom: 1px solid var(--border); background: var(--cream-dark);
-}
-.pagehead h1 { font-size: var(--fs-8); }
-.pagehead p {
-  color: var(--ink-light); max-width: var(--readw); margin-bottom: 0;
-}
+/* 04 Benchmark Bars */
+.bench-wrap { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 36px; align-items: center; }
+.bar-list { display: grid; gap: 14px; }
+.bar-row { display: grid; grid-template-columns: 180px minmax(0, 1fr) 56px; gap: 12px; align-items: center; font-size: 13.5px; }
+.bar-track { height: 12px; border-radius: 999px; background: var(--surface-well); overflow: hidden; border: 1px solid var(--rule); }
+.bar-fill { height: 100%; border-radius: 999px; background: var(--rule-strong); }
+.bar-fill.win { background: linear-gradient(90deg, #3b82f6, #2563eb); }
+.bar-val { text-align: right; font-family: var(--font-mono); font-weight: 700; font-variant-numeric: tabular-nums; }
 
-.doc {
-  display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: var(--sp-8); align-items: start; padding: var(--sp-7) 0 var(--sp-8);
+/* 05 Closing Callout Banner */
+.closing-card {
+  border-radius: 28px; padding: 48px 40px; text-align: center;
+  background: linear-gradient(145deg, var(--surface) 10%, var(--brand-soft) 55%, var(--lav-soft) 100%);
+  border: 1px solid var(--brand-line);
+  box-shadow: var(--lit), var(--sh-lift);
 }
-/* grid items default to min-width:auto, which lets a wide table or code block
-   stretch the whole column past the viewport. Pin them to 0. */
-.doc > * { min-width: 0; }
-.toc {
-  position: sticky; top: 96px; max-height: calc(100vh - 120px); overflow-y: auto; font-size: var(--fs-3); scrollbar-width: thin;
-}
-.toc .h { font-size: var(--fs-1); text-transform: uppercase; letter-spacing: var(--ls-caps-wide); color: var(--ink-light); font-weight: 700; margin-bottom: var(--sp-2); }
-.toc ol { list-style: none; margin: 0; padding: 0; counter-reset: t; }
-.toc li { margin: 0; counter-increment: t; }
-.toc a {
-  display: block; padding: var(--sp-2) var(--sp-3); color: var(--ink-light); text-decoration: none; border-left: 2px solid var(--border); border-radius: 0 6px 6px 0; line-height: var(--lh-snug);
-}
-.toc a::before {
-  content: none;
-}
-.toc a:hover { color: var(--ink); background: var(--surface-2); }
-.toc a.on { color: var(--accent-ink); border-left-color: var(--brand); background: var(--info-soft); font-weight: 600; }
+.closing-card h2 { font-family: var(--font-display); font-size: clamp(1.9rem, 3.2vw, 2.7rem); font-weight: 400; margin: 0 0 12px; }
+.closing-card p { font-size: 16px; color: var(--ink-2); margin: 0 auto 26px; max-width: 52ch; }
 
-.doc article > section {
-  padding-bottom: var(--sp-7);
+/* ---------- Docs Sub-Pages (2-column Sticky TOC + Porcelain Article Sheet) ---------- */
+.doc-shell {
+  display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 36px;
+  padding: 44px 0 80px; align-items: start;
 }
-.doc article > section + section {
-  border-top: 1px solid var(--border); padding-top: var(--sp-7);
+.doc-toc {
+  position: sticky; top: 82px;
+  padding: 18px 16px; border-radius: 20px;
+  border: 1px solid var(--rule); background: var(--face);
+  box-shadow: var(--lit), var(--sh-card);
 }
-.doc article h2 {
-  display: flex; align-items: baseline; gap: var(--sp-3); font-size: var(--fs-6);
+.doc-toc h4 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.doc-toc a {
+  display: block; padding: 6px 10px; border-radius: 10px; font-size: 13.5px; color: var(--ink-2);
+  text-decoration: none;
 }
-.doc article h2 .n { font-size: 0.8em; color: var(--ink-light); font-variant-numeric: tabular-nums; font-weight: 700; }
-.doc article h3 { margin-top: 1.7em; }
-.doc article > section > p, .doc article > section > ul, .doc article > section > ol { max-width: var(--readw); }
-/* The way back out of the reference, at the foot of a section that has a
-   task-oriented twin. Quiet on purpose: it is an exit, not a call to action,
-   and eleven of them down one page would shout. */
-.seealso { margin-top: var(--sp-5); font-size: var(--fs-2); color: var(--ink-light); }
-.steps { counter-reset: s; list-style: none; padding: 0; }
-.steps > li { counter-increment: s; position: relative; padding-left: var(--sp-6); margin-bottom: var(--sp-3); }
-.steps > li::before {
-  content: counter(s); position: absolute; left: 0; top: 1px;
-  width: var(--sp-5); height: var(--sp-5); border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  background: var(--info-soft); color: var(--accent-ink);
-  font-family: var(--sans); font-weight: 700; font-size: var(--fs-2);
-  line-height: 1;
+.doc-toc a:hover { background: var(--brand-soft); color: var(--brand); }
+.doc-article {
+  min-width: 0; padding: 36px 42px; border-radius: 26px;
+  border: 1px solid var(--rule); background: var(--surface);
+  box-shadow: var(--lit), var(--sh-card);
 }
-
-/* ---------- footer ---------- */
-
-footer.site { padding: var(--sp-6) 0 var(--sp-7); background: var(--cream-dark); border-top: 1px solid var(--border); }
-.foot { display: flex; flex-wrap: wrap; gap: var(--sp-5) var(--sp-7); justify-content: space-between; }
-.foot h3 { font-size: var(--fs-1); text-transform: uppercase; letter-spacing: var(--ls-caps-wide); color: var(--ink-light); margin-bottom: var(--sp-2); }
-.foot ul { list-style: none; padding: 0; margin: 0; font-size: var(--fs-3); }
-.foot li { margin-bottom: var(--sp-1); }
-.foot a { color: var(--ink-light); text-decoration: none; }
-.foot a:hover { color: var(--accent-ink); }
-.foot-bar { margin-top: var(--sp-6); padding-top: var(--sp-4); border-top: 1px solid var(--border); font-size: var(--fs-2); color: var(--ink-light); display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); }
-
-/* Product preview and documentation navigation. */
-.hero-preview .shot { box-shadow: var(--shadow-2); }
-.hero-preview .shot img { aspect-ratio: 1.12; object-fit: cover; object-position: top; }
-.hero-preview .cap { font-size: var(--fs-2); }
-.hero .lede { font-size: var(--fs-4); max-width: 36em; margin: var(--sp-5) 0; }
-.breadcrumb { font-size: var(--fs-2); padding-bottom: var(--sp-4); }
-.pagehead .lede { font-size: var(--fs-4); }
-.toc summary { cursor: pointer; font-weight: 700; margin-bottom: var(--sp-3); }
-.anchor-link { opacity: 0; font-size: var(--fs-4); text-decoration: none; }
-h2:hover .anchor-link, .anchor-link:focus-visible { opacity: 1; }
-.doc-next { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-5); border-top: 1px solid var(--border); padding-top: var(--sp-5); }
-.doc-next a { text-decoration: none; }
-.doc-next span, .doc-next strong { display: block; }
-.doc-next span { color: var(--ink-light); font-size: var(--fs-2); }
-.doc-next strong { margin-top: var(--sp-1); font-size: var(--fs-4); }
-.cb { margin: var(--sp-5) 0; box-shadow: none; }
-
-
-.cb .win-name { text-align: left; font-size: var(--fs-2); }
-.cb pre { padding: var(--sp-5); font-size: var(--fs-3); }
-.demo-details { margin-top: var(--sp-5); max-width: var(--readw); }
-.demo-details summary { cursor: pointer; color: var(--accent-ink); padding: var(--sp-3) 0; }
-.mobile-nav { display: none; position: relative; font-size: var(--fs-2); }
-.mobile-nav summary { cursor: pointer; padding: var(--sp-2); color: var(--accent-ink); }
-.mobile-nav > div { position: absolute; right: 0; top: 100%; width: 170px; padding: var(--sp-2); background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-2); }
-.mobile-nav > div a { display: block; padding: var(--sp-3); }
-
-/* ---------- responsive ---------- */
-
-@media (max-width: 900px) {
-  .gext { grid-template-columns: minmax(0, 1fr); }
-  /* The full nav needs about 740px of its own, and between here and the 700px
-     rules below there was nothing: at 768px GitHub ended 4px past the edge and
-     the language toggle sat entirely off screen -- on a bilingual site, the one
-     control for the other language. Compact rather than hide, so every page
-     stays one tap away until the row genuinely cannot hold them. */
-  nav.top { gap: 0; min-width: 0; }
-  nav.top a { font-size: var(--fs-2); padding: var(--sp-1) var(--sp-2); }
-}
-@media (max-width: 820px) {
-  .g6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .g5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .g5 > *, .g5 > :nth-child(4) { grid-column: span 1; }
-  .g5 > :nth-child(5) { grid-column: 1 / -1; }
-}
-@media (max-width: 780px) {
-  .qa, .plist { grid-template-columns: minmax(0, 1fr); }
-  .mlegend.wide .mlist { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 560px) {
-  .g6 { grid-template-columns: minmax(0, 1fr); }
-  .g5 { grid-template-columns: minmax(0, 1fr); }
-  .g5 > *, .g5 > :nth-child(4), .g5 > :nth-child(5) { grid-column: 1 / -1; }
-}
-@media (max-width: 980px) {
-  .hero-inner { grid-template-columns: 1fr; }
-  .doc { grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); }
-  .toc { position: static; border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-3) var(--sp-4); background: var(--card-bg); }
-  .toc ol { columns: 2; column-gap: var(--sp-4); }
-}
-@media (max-width: 700px) {
-  body { font-size: var(--fs-3); }
-  
-  nav.top a.hide-sm { display: none; }
-  nav.top > a, .mobile-nav summary { white-space: nowrap; }
-  .mobile-nav { display: block; }
-  .toc { max-height: none; overflow: visible; }
-  .ctl.gh { display: none; }
-  .site-inner { gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: 20px; }
-  .logo { font-size: var(--fs-3); gap: var(--sp-2); }
-  nav.top { gap: 0; min-width: 0; }
-  nav.top a { font-size: var(--fs-2); padding: var(--sp-1) var(--sp-2); }
-  .ctl { height: 32px; min-width: 32px; padding: 0 var(--sp-2); margin-left: 3px; font-size: var(--fs-2); }
-  .ctl[data-theme-toggle] { width: 32px; }
-  .wrap { padding: 0 var(--sp-4); }
-  .hero-inner { padding: var(--sp-6) var(--sp-4) var(--sp-6); }
-  .bar-row { grid-template-columns: 1fr auto; grid-template-areas: "lb vv" "tr tr"; gap: var(--sp-1) var(--sp-2); }
-  .bar-row .lb { grid-area: lb; }
-  .bar-row .vv { grid-area: vv; }
-  .bar-row .bar-track { grid-area: tr; }
-  .toc ol { columns: 1; }
-  .foot { gap: var(--sp-4) var(--sp-5); }
-  table { font-size: var(--fs-2); }
-  th, td { padding: var(--sp-2) var(--sp-2); }
-}
-@media (max-width: 560px) {
-  /* the mark alone still reads as the home link; the nav needs the room */
-  .logo .word { display: none; }
-  nav.top a { padding: var(--sp-1) var(--sp-1); }
-}
-@media (max-width: 380px) {
-  .hero .chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hero .chip:first-child { grid-column: 1 / -1; }
-  /* The logo keeps Home reachable; give the remaining links room to read. */
-  .site-inner { padding: var(--sp-2) var(--sp-2); gap: var(--sp-1); }
-  nav.top > a:first-child { display: none; }
-  .mobile-nav summary { padding: var(--sp-1); }
-  nav.top a { font-size: var(--fs-2); padding: var(--sp-1) var(--sp-1); }
-  .ctl { padding: 0 var(--sp-1); margin-left: 2px; font-size: var(--fs-1); }
-  .ctl.gh svg { width: 16px; height: 16px; }
-  .wrap { padding: 0 var(--sp-3); }
-  .hero-inner { padding: var(--sp-6) var(--sp-3) var(--sp-6); }
+.doc-article h1 { font-family: var(--font-display); font-size: clamp(2rem, 3.4vw, 2.8rem); font-weight: 400; margin: 0 0 12px; }
+.doc-article .lede { font-size: 16.5px; color: var(--ink-2); margin: 0 0 32px; padding-bottom: 24px; border-bottom: 1px solid var(--rule); }
+.doc-article h2 { font-size: 22px; font-weight: 720; margin: 36px 0 14px; color: var(--ink); }
+.doc-article h3 { font-size: 17px; font-weight: 680; margin: 24px 0 10px; color: var(--ink); }
+.doc-article p { margin: 0 0 16px; color: var(--ink-2); }
+.doc-article ul, .doc-article ol { margin: 0 0 18px; padding-left: 22px; color: var(--ink-2); }
+.doc-article li { margin-bottom: 6px; }
+.doc-table-wrap { overflow-x: auto; margin: 18px 0 24px; border: 1px solid var(--rule); border-radius: 16px; }
+.doc-article table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.doc-article th, .doc-article td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--rule); }
+.doc-article th { background: var(--surface-well); font-size: 12.5px; font-weight: 700; color: var(--ink); }
+.doc-article tr:last-child td { border-bottom: 0; }
+.seealso {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 14px; border-radius: 999px; border: 1px solid var(--brand-line);
+  background: var(--brand-soft); color: var(--brand); font-size: 13px; font-weight: 600;
+  margin: 4px 8px 16px 0;
 }
 
-@media print {
-  header.site, footer.site, .toc, .progress { display: none; }
-  body { background: #fff; }
+/* ---------- Footer ---------- */
+footer.site { border-top: 1px solid var(--rule); padding: 48px 0 36px; background: var(--surface-alt); }
+.foot-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; margin-bottom: 32px; }
+.foot-grid h4 { margin: 0 0 12px; font-size: 13px; font-weight: 700; color: var(--ink); }
+.foot-grid ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.foot-grid a { font-size: 13.5px; color: var(--ink-2); }
+.foot-grid a:hover { color: var(--brand); }
+.foot-bar {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+  padding-top: 20px; border-top: 1px solid var(--rule);
+  font-size: 12.5px; color: var(--muted);
 }
 
-/* ==========================================================================
-   hand-drawn frames and tinted base cards
-   --------------------------------------------------------------------------
-   The two shapes this site borrows from the design system, and the two the
-   app uses as well, so a reader who has seen one recognises the other.
-
-   The frame is a dashed rule in one of four hues with a Caveat label sitting
-   on the top edge. Colour is never the only signal: the label always names
-   the thing. The tinted card is a low-alpha wash of the same hue, written as
-   a single `background` gradient -- a `background-color` plus a
-   `background-image` composite to 1-(1-a)^2, which is how a "0.08 wash"
-   silently becomes 0.15 and stops matching the number in the comment.
-   ========================================================================== */
-
-.sketch {
-  position: relative;
-  margin: var(--sp-6) 0;
-  padding: var(--sp-5) var(--sp-5) var(--sp-5);
-  border: 2px dashed var(--brand);
-  border-radius: 16px;
-  background: var(--card-bg);
+/* ---------- Responsive ---------- */
+@media (max-width: 960px) {
+  .hero-grid, .cap-grid, .mcp-split, .step-strip, .bench-wrap, .doc-shell { grid-template-columns: 1fr; }
+  .doc-toc { position: static; }
+  .doc-article { padding: 24px 20px; }
+  .foot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
-.sketch > .label {
-  position: absolute;
-  top: -13px;
-  left: 20px;
-  padding: 0 var(--sp-2);
-  background: var(--cream);
-  color: var(--accent-ink);
-  font-family: var(--sans);
-  font-size: var(--fs-1);
-  font-weight: 800;
-  line-height: var(--lh-tight);
-  letter-spacing: var(--ls-caps);
-  text-transform: uppercase;
+@media (max-width: 640px) {
+  .wrap, .nav-inner { padding-inline: 16px; }
+  .bar-row { grid-template-columns: 120px minmax(0, 1fr) 48px; }
+  .ledger-row { grid-template-columns: 1fr; gap: 4px; }
 }
-
-/* one lane, one family: the frame takes the display step and the label takes
-   the text-safe step of the same hue. The lexical frame used to be the gold,
-   which is 1.31:1 on paper -- a frame nobody could see round a card that was
-   supposed to be identifiable by it. */
-.sketch.lex { border-color: var(--indigo); }
-.sketch.lex > .label { color: var(--indigo-ink); }
-.sketch.intent { border-color: var(--plum); }
-.sketch.intent > .label { color: var(--plum-ink); }
-.sketch.context { border-color: var(--rose); }
-.sketch.context > .label { color: var(--ink); }
-
-.sketch > :first-child + * { margin-top: 0; }
-.sketch > :last-child { margin-bottom: 0; }
-
-/* Inside a band that already alternates to paper-2, the label's own paper has
-   to follow, or it reads as a white sticker pasted over the frame. */
-.band.alt .sketch > .label,
-.alt .sketch > .label { background: var(--cream-dark); }
-
-/* Four tinted cards in the prose, one per lane. What this replaces was
-   twelve hand-mixed rgba literals -- two blues, a gold, a red and a forest
-   green, each written twice as a 145-degree gradient and then written a third
-   time in a night override underneath. The gradients were invisible at 3%
-   alpha and the night overrides existed only because the literals could not
-   follow the theme. These are the solved lane washes instead: separated from
-   each other and from every surface they can sit on, in both themes, without a
-   single override. */
-.tintcard {
-  margin: var(--sp-6) 0;
-  padding: var(--sp-5);
-  /* the border is the hue's second chance: at wash density alone a card in the
-     middle of prose reads as the one white card in a coloured set */
-  border: 1px solid var(--iris);
-  border-radius: 20px;
-  background: var(--iris-soft);
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
-
-.tintcard.lex { border-color: var(--indigo); background: var(--indigo-soft); }
-
-.tintcard.intent { border-color: var(--plum); background: var(--plum-soft); }
-
-.tintcard.context { border-color: var(--rose); background: var(--rose-soft); }
-
-.tintcard > .t {
-  margin-bottom: var(--sp-2);
-  font-weight: 700;
-}
-
-.tintcard > .t::before {
-  content: "";
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: var(--sp-2);
-  border-radius: 50%;
-  vertical-align: 1px;
-  background: var(--iris);
-}
-
-.tintcard.lex > .t::before { background: var(--indigo); }
-.tintcard.intent > .t::before { background: var(--plum); }
-.tintcard.context > .t::before { background: var(--rose); }
-
-.tintcard > :last-child { margin-bottom: 0; }
-
-/* Three-up grid of small tinted cards, for the "four facets" and "which
-   provider" rows that are four short things rather than one long one. */
-.tintrow {
-  display: grid;
-  gap: var(--sp-4);
-  margin: var(--sp-6) 0;
-}
-
-/* Two columns, not auto-fit. Auto-fit fitted three at the reading width and
-   left the fourth card alone on its own row beside a hole; four things that
-   belong together have to look like four things that belong together. */
-@media (min-width: 700px) {
-  .tintrow { grid-template-columns: 1fr 1fr; }
-}
-
-.tintrow > .tintcard { margin: 0; }
