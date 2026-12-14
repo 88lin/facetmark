@@ -34,35 +34,19 @@
 > written to. Keyword search needs no AI. When you confirm indexing with cloud models,
 > eligible titles, URLs and extracted text are sent to the services you configure.
 
-### Windows desktop (v2.3.0)
+### Windows desktop & Workbench (v2.4.1+)
 
-Facetmark provides a Tauri 2 desktop app and a
-shared React workbench: browse bookmarks, search and read side by side, import through
-a guided flow, configure chat and embeddings separately, and follow background tasks.
-Light/dark themes, Chinese/English and narrow-window reading are included.
+Facetmark ships a Tauri 2 desktop app, a shared React 19 workbench, a Manifest V3 browser extension,
+and a 13-tool MCP server — unified under the **Porcelain (light) & Obsidian Glass (dark)** design system:
 
-Version 2.3.0 reads public bookmarks in bulk. It extracts static text and uses a bundled
-Chromium reader for JavaScript pages. Select **Generate summaries** for the current scope.
-Only the chat connection is required. If a site asks you to sign in or complete verification,
-capturing the visible text later can continue the original summary automatically.
-Enable **Fetch pages through the system proxy** to use a local HTTP proxy.
+- **Memory Retrieval & Contextual v2 Embeddings**: Four-facet local SQLite search (dual FTS5 + Contextual v2 embeddings + saving sessions + 5-type relation graph), plus an interactive **SVG Memory Relation Graph** in the reader.
+- **Desktop Productivity**: Global **Command Palette** (`Ctrl+Shift+P`), **collapsible directory sidebar** (`Ctrl+B`), seamless `J`/`K` continuous bookmark preview, local reading notes, and AI multi-turn chat.
+- **13-Tool MCP Agent Hub**: Connects Claude Desktop, Cursor, or Codex over stdio / local HTTP to search by memory, inspect saving sessions, and **batch-organize folders and tags** (`list_taxonomy`, `update_bookmark`, `organize_bookmarks`, `manage_taxonomy`) — never silently deleting bookmarks.
+- **Resilient Bulk Fetch & Lean Windows Installer**: Dual-stack Fake-IP proxy support (Clash/Mihomo/FlClash IPv4 + IPv6) with automatic DoH fallback, QuickSuite config filtering, and automatic system Edge/Chrome fallback (removing ~124 MB of bundled Chromium from the Windows installer).
 
-Version 2.2.0 introduced reusable named connections, per-conversation model access,
-batch URL preview/import, and local reading notes with draft and revision recovery.
-It also improved recovery across imports, collection management, chat, generation tasks,
-sync, extensions and MCP; settings and navigation retain drafts and tested connections.
-Narrow-window collection and reading controls, full labels, keyboard focus, large-library
-paging and native startup/tray behavior have been reviewed and repaired.
-See the [full repair record](docs/full-product-repair-2026-11-16.md) and
-[product review](docs/product-quality-review-2026-11-18.md).
-Frozen desktop builds use HTTP embedding endpoints; in-process SentenceTransformer
-remains optional for Python installations.
-
-Download the [Windows x64 installer](https://github.com/88lin/facetmark/releases/download/v2.3.0/facetmark-2.3.0-windows-x64-setup.exe)
-from [Releases](https://github.com/88lin/facetmark/releases/tag/v2.3.0).
-The installer is **unsigned**; Windows may show SmartScreen.
-The package includes the Python sidecar, background Chromium reader and offline WebView2 installer;
-it does not include large AI models. No Python, Node or Rust installation is needed by
+Download the latest Windows x64 installer, extension ZIP, Python wheel/sdist, and SHA-256 checksums
+from [GitHub Releases](https://github.com/88lin/facetmark/releases).
+The installer is **unsigned**; Windows may show SmartScreen. No Python, Node, or Rust installation is needed by desktop users.
 desktop users. The same Release also provides the extension ZIP, Python wheel/source
 distribution and SHA256 checksums. See [release notes and validation boundaries](docs/releases/v2.3.0.md).
 
