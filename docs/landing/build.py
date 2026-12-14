@@ -78,8 +78,9 @@ def shell(page: str, lang: str, title: str, desc: str, body: str) -> str:
     html_lang = "zh-CN" if is_zh else "en"
     other_lang = "en" if is_zh else "zh"
     other_label = "EN" if is_zh else "中文"
+    active_attr = ' class="on" aria-current="page"'
     nav_links = "".join(
-        f'<a href="{page_href(p, lang)}"{" class=\"on\" aria-current=\"page\"" if p == page else ""}>{lbl}</a>'
+        f'<a href="{page_href(p, lang)}"{active_attr if p == page else ""}>{lbl}</a>'
         for p, lbl in NAV_LABELS[lang]
     )
     theme_lbl = "切换深浅主题" if is_zh else "Toggle theme"
@@ -98,11 +99,12 @@ def shell(page: str, lang: str, title: str, desc: str, body: str) -> str:
             ("Guarantees", [("index", "100% Local SQLite First"), ("guide", "Read-Only Browser · Zero Silent Delete"), ("measured", "Negative Results Published Openly")]),
         ]
     )
+    ext_attr = ' target="_blank" rel="noopener"'
     foot_html = "".join(
         f'<div><h4>{head}</h4><ul>'
         + "".join(
             f'<li><a href="{target if target.startswith("http") else page_href(target, lang)}"'
-            f'{" target=\"_blank\" rel=\"noopener\"" if target.startswith("http") else ""}>{text}</a></li>'
+            f'{ext_attr if target.startswith("http") else ""}>{text}</a></li>'
             for target, text in items
         )
         + "</ul></div>"
