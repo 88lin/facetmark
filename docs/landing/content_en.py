@@ -477,9 +477,9 @@ EN = {
             (
                 "mcp",
                 "MCP server",
-                "<code>facetmark mcp</code> speaks MCP over stdio. Nine tools "
-                "and three resources, so Claude Desktop can search your "
-                "library and read a saving session.",
+                "<code>facetmark mcp</code> speaks MCP over stdio and local HTTP. Thirteen tools "
+                "and three resources, so Agents can search, read saving sessions, and safely "
+                "curate folders and tags without silent deletion.",
                 "guide.html#mcp",
                 "Client config",
             ),
@@ -1987,7 +1987,7 @@ EN["guide"] = {
                     'library, or <code>"--mock"</code> to try it with no key. Environment variables are read the same '
                     "way as for every other command.",
                 ),
-                ("h3", "Nine tools"),
+                ("h3", "Thirteen tools"),
                 (
                     "table",
                     ["Tool", "Does"],
@@ -2010,6 +2010,10 @@ EN["guide"] = {
                         ],
                         ["<code>check_link_health</code>", "Whether a saved URL is still alive."],
                         ["<code>save_bookmark</code>", "Add a URL and queue it for indexing."],
+                        ["<code>list_taxonomy</code>", "Inspect existing folders, tags, and domain counts."],
+                        ["<code>update_bookmark</code>", "Update title, folder, or tags for one bookmark."],
+                        ["<code>organize_bookmarks</code>", "Batch move folders or add/remove tags without deleting bookmarks."],
+                        ["<code>manage_taxonomy</code>", "Rename, merge, or clear a folder or tag across the library."],
                     ],
                 ),
                 ("h3", "Three resources"),
@@ -3123,8 +3127,8 @@ EN["meta"]["integrations"] = (
 EN["webui"] = {
     "h1": "Using the app",
     "lede": (
-        "Search, inspect sources and manage your library. Learn which view to use and how to interpret its "
-        "data."
+        "Search, read continuously with J/K, explore the interactive SVG relation graph, jump anywhere with "
+        "the Ctrl+Shift+P command palette, or collapse the sidebar (Ctrl+B) in Porcelain Light and Obsidian Dark."
     ),
     "toc_title": "On this page",
     "sections": [
@@ -3547,8 +3551,8 @@ EN["integrations"] = {
             [
                 (
                     "p",
-                    "facetmark ships an MCP server, so an assistant can search your bookmarks as a tool instead of you "
-                    "pasting links into a chat window.",
+                    "facetmark ships an MCP server with 13 tools (stdio and local HTTP), so an assistant can search "
+                    "your bookmarks, read saving sessions, and safely organize folders and tags without silent deletion.",
                 ),
                 ("cb", "run it by hand first", "facetmark mcp"),
                 (

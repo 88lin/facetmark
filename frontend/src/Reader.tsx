@@ -24,6 +24,7 @@ import {
 import { type Bookmark, post, safeUrl } from "./api";
 import { useText, type Language } from "./locale";
 import { SearchExplanation } from "./SearchTools";
+import { RelationGraph } from "./RelationGraph";
 import { ScrollProgress } from "./components/ui/scroll-progress";
 import { ReaderOutline } from "./components/ui/reader-outline";
 import { scrollToReaderSection } from "./components/ui/reader-section";
@@ -390,7 +391,13 @@ export default function Reader({
         </CapsuleButton>
       </div>
     ) : related.length ? (
-      <div className="related-list">
+      <>
+        <RelationGraph
+          centerTitle={record?.ai_title || record?.title || record?.domain || "F"}
+          related={related}
+          onSelect={onSelect}
+        />
+        <div className="related-list">
         {related.map((r) => {
           const edgeKind = (r as { kind?: string }).kind;
           const edgeLabel = edgeKind === "session" ? t("同次保存", "Same session")
@@ -412,6 +419,7 @@ export default function Reader({
           );
         })}
       </div>
+      </>
     ) : (
       <div className="reading-empty">
         <BookOpen size={24} />

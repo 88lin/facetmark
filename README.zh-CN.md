@@ -33,31 +33,17 @@
 > 书库保存在本机 SQLite 文件中，**从不写回**浏览器原始书签。关键词检索不需要 AI；
 > 确认使用云端模型索引后，允许处理的标题、网址和已提取正文会发送至你配置的服务。
 
-### Windows 桌面版（v2.3.0）
+### Windows 桌面版与工作台（v2.4.1+）
 
-Facetmark 提供 Tauri 2 桌面应用与共享 React 工作台：
-三栏检索和阅读、真实书签分页、导入向导、聊天与向量独立配置、后台任务、
-明暗主题、中英文和窄窗口预览抽屉。
+Facetmark 提供 Tauri 2 桌面应用、共享 React 19 工作台、Manifest V3 浏览器扩展与 13 工具 MCP 服务，四端统一采用 **Porcelain（浅色光感柔彩瓷釉）& Obsidian Glass（深色黑曜镜面玻璃）** 视觉体系：
 
-v2.3.0 可以按整个收藏范围批量生成摘要，只需配置聊天模型。点「生成摘要」后，
-后台先读静态正文，必要时用安装包自带的隔离浏览器加载动态页面。仅获得网站简介时会标明来源。
-需要登录或验证的页面可以稍后补正文，原任务自动续接。使用本机 HTTP 代理时，
-在正文抓取设置勾选「通过系统代理抓取网页」。
+- **四面记忆检索与 Contextual v2 嵌入**：双 FTS5 中文分词/三元组 + 带目录/域名上下文前缀的内容向量 + 保存会话聚类 + 5 类关系图边，阅读器内置交互式 **SVG 记忆关系星图**。
+- **高效桌面工作流**：全局**快捷命令中心**（`Ctrl+Shift+P`）、**可折叠左侧目录栏**（`Ctrl+B`）、`J`/`K` 无缝连续切换书签预览、纯本机阅读笔记与多轮 AI 对话。
+- **13 工具 MCP Agent 协作中心**：支持 stdio 与本机 HTTP 接入 Claude Desktop / Cursor / Codex，不仅能按记忆搜索与问答，还支持 Agent **批量整理文件夹与标签**（`list_taxonomy`、`update_bookmark`、`organize_bookmarks`、`manage_taxonomy`），坚守**永不静默删除书签**原则。
+- **稳健代理批量抓取与瘦身安装包**：完整兼容 Clash/Mihomo/FlClash 双栈 Fake-IP（IPv4 + IPv6）与 DoH 自动回退、拦截 QuickSuite 启动配置噪声；动态渲染优先复用系统 Edge/Chrome，Windows 安装包精简约 124 MB。
 
-v2.2.0 引入了可复用的命名连接、对话独立连接、批量网址预览导入，以及可保留草稿、
-检查修订冲突的本机阅读笔记。导入、收藏管理、对话、生成任务、同步、扩展和 MCP
-保留原操作并提供恢复入口；设置和导航保留草稿与已测试连接。
-同时修复窄屏收藏和阅读控件、完整标签、键盘焦点、大库分页，以及原生启动与托盘行为。
-详见 [全端修复记录](docs/full-product-repair-2026-11-16.md) 与
-[全产品复查](docs/product-quality-review-2026-11-18.md)。冻结桌面包使用
-HTTP 向量端点；Python 可选安装进程内 SentenceTransformer。
-
-从 [Releases](https://github.com/88lin/facetmark/releases/tag/v2.3.0)
-下载 [Windows x64 安装包](https://github.com/88lin/facetmark/releases/download/v2.3.0/facetmark-2.3.0-windows-x64-setup.exe)。
-安装包**未签名**，Windows 可能显示 SmartScreen。安装包携带 Python 后端、后台 Chromium 阅读器和 WebView2 离线安装器，
-不包含大型 AI 模型；桌面用户无需安装 Python、Node 或 Rust。
-同一 Release 提供扩展 ZIP、Python wheel、源码分发包和 SHA256 校验文件。
-详见[发行说明与验证边界](docs/releases/v2.3.0.md)。
+从 [GitHub Releases](https://github.com/88lin/facetmark/releases) 下载最新 Windows x64 安装包、扩展 ZIP、Python wheel/sdist 与 SHA-256 校验文件。
+安装包**未签名**，Windows 可能显示 SmartScreen；桌面用户无需安装 Python、Node 或 Rust。
 
 CI 构建的 Python wheel 与 Docker 镜像共享同一套 React 静态资源。
 源码开发者在打包前构建 `frontend/`；Python 包用户无需自行运行 Node。

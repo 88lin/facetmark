@@ -1,36 +1,77 @@
+/* Porcelain & Obsidian 3-layer folder icon */
 .collection-folder-icon {
-  --folder-back-light: color-mix(in srgb, var(--brand-detail) 70%, var(--canvas));
-  --folder-back-deep: color-mix(in srgb, var(--accent) 70%, var(--canvas));
-  --folder-front-light: color-mix(in srgb, var(--brand-detail) 22%, var(--canvas));
-  --folder-front-deep: color-mix(in srgb, var(--brand-detail) 56%, var(--canvas));
+  --folder-back-light: #93c5fd;
+  --folder-back-deep: #3b82f6;
+  --folder-front-light: #ffffff;
+  --folder-front-deep: #dbeafe;
+  --folder-stroke: rgba(37, 99, 235, 0.34);
+  --folder-bevel: rgba(255, 255, 255, 0.92);
   display: block;
   flex: none;
   overflow: visible;
+  filter: drop-shadow(0 2px 4px rgba(28, 43, 89, 0.10));
+}
+
+:root[data-theme="dark"] .collection-folder-icon {
+  --folder-back-light: #3b82f6;
+  --folder-back-deep: #1e3a8a;
+  --folder-front-light: #253654;
+  --folder-front-deep: #162238;
+  --folder-stroke: rgba(147, 197, 253, 0.32);
+  --folder-bevel: rgba(255, 255, 255, 0.22);
+  filter: drop-shadow(0 3px 6px rgba(4, 10, 24, 0.45));
 }
 
 .collection-folder-icon .collection-folder-back {
-  stroke: color-mix(in srgb, var(--accent) 70%, var(--canvas));
+  stroke: var(--folder-stroke);
+  stroke-width: 1;
 }
 
 .collection-folder-icon .collection-folder-front {
-  stroke: color-mix(in srgb, var(--accent) 55%, var(--canvas));
+  stroke: var(--folder-stroke);
+  stroke-width: 1.1;
   transform-origin: 12px 20px;
   transition: filter 180ms ease, transform 220ms var(--ease);
 }
 
-.collection-folder-icon[data-selected="true"] {
-  --folder-front-light: color-mix(in srgb, var(--brand-detail) 72%, var(--canvas));
-  --folder-front-deep: color-mix(in srgb, var(--accent) 66%, var(--canvas));
+.collection-folder-icon .collection-folder-bevel {
+  stroke: var(--folder-bevel);
+  stroke-width: 1;
+  pointer-events: none;
 }
 
-.collection-folder-icon .collection-folder-paper { fill: var(--canvas); stroke: none; }
+.collection-folder-icon .collection-folder-paper {
+  fill: var(--canvas);
+  stroke: var(--rule);
+  stroke-width: 0.75;
+}
+
+.collection-folder-icon[data-selected="true"] {
+  --folder-front-light: #60a5fa;
+  --folder-front-deep: #2563eb;
+  --folder-stroke: rgba(37, 99, 235, 0.55);
+  --folder-bevel: rgba(255, 255, 255, 0.52);
+}
+
+:root[data-theme="dark"] .collection-folder-icon[data-selected="true"] {
+  --folder-front-light: #60a5fa;
+  --folder-front-deep: #2563eb;
+  --folder-stroke: rgba(147, 197, 253, 0.58);
+  --folder-bevel: rgba(255, 255, 255, 0.38);
+}
+
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .facet-folder-select:hover .collection-folder-front, .folder-picker-trigger:hover .collection-folder-front {
+  .facet-folder-select:hover .collection-folder-front,
+  .folder-picker-trigger:hover .collection-folder-front {
     transform: translateY(-0.6px) skewX(-3deg);
-    filter: brightness(1.05);
+    filter: brightness(1.04);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .collection-folder-icon .collection-folder-front { transition: none; transform: none; filter: none; }
+  .collection-folder-icon .collection-folder-front {
+    transition: none;
+    transform: none;
+    filter: none;
+  }
 }

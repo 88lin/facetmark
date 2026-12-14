@@ -9,6 +9,7 @@ import {
   Check,
   CircleAlert,
   Clock3,
+  Command as CommandIcon,
   Folder,
   Import,
   Layers3,
@@ -55,6 +56,7 @@ import { SavingSessions } from "./SavingSessions";
 import { FacetBrowser } from "./FacetBrowser";
 import { FacetmarkMark } from "./FacetmarkMark";
 import { QuerySuggestions, SearchAnswer } from "./SearchTools";
+import { CommandPalette } from "./CommandPalette";
 import Reader, { Skeleton } from "./Reader";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -192,6 +194,15 @@ function Workbench({
   const [summaryDisplay, setSummaryDisplay] = useState<"summary" | "original">(() =>
     remember("fm-summary-display") === "original" ? "original" : "summary",
   );
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => remember("fm-sidebar-collapsed") === "1");
+  const toggleSidebar = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      remember("fm-sidebar-collapsed", next ? "1" : "0");
+      return next;
+    });
+  }, []);
   const [allMatching, setAllMatching] = useState(false);
   const [excludedIds, setExcludedIds] = useState<number[]>([]);
   const collectionScope: CollectionScope = { ...filters, q: search, status: summaryStatus, exclude_ids: excludedIds };
@@ -782,6 +793,23 @@ function Workbench({
     }
   };
   useEffect(() => {
+    const onCommandKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "p") {
+        event.preventDefault();
+        setCommandOpen((open) => !open);
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "b") {
+        if (view === "library" && paired) {
+          event.preventDefault();
+          toggleSidebar();
+        }
+      }
+    };
+    window.addEventListener("keydown", onCommandKey);
+    return () => window.removeEventListener("keydown", onCommandKey);
+  }, [view, paired, toggleSidebar]);
+  useEffect(() => {
     const onStepKey = (event: KeyboardEvent) => {
       if (view !== "library" || libraryAction || navOpen || event.defaultPrevented ||
           event.isComposing || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -854,7 +882,7 @@ function Workbench({
     />
   );
   return (
-    <div className={`app-shell ${paired && view === "library" ? "has-collection" : ""} ${focusReading ? "is-reading-focused" : ""}`}>
+    <div className={`app-shell ${paired && view === "library" ? "has-collection" : ""} ${focusReading ? "is-reading-focused" : ""} ${sidebarCollapsed ? "is-sidebar-collapsed" : ""}`}>
       <header className="app-header" inert={navOpen} aria-hidden={navOpen}>
         <CapsuleButton
           className="icon-button nav-trigger"
@@ -992,6 +1020,14 @@ function Workbench({
             )}
             <CapsuleButton
               className="icon-button"
+              aria-label={t("快捷命令中心", "Command palette")}
+              title={t("快捷命令 (Ctrl+Shift+P · Ctrl+B 收放侧栏)", "Command palette (Ctrl+Shift+P · Ctrl+B sidebar)")}
+              onClick={() => setCommandOpen(true)}
+            >
+              <CommandIcon />
+            </CapsuleButton>
+            <CapsuleButton
+              className="icon-button"
               aria-label={t("切换主题", "Toggle theme")}
               onClick={event => changeTheme(event.currentTarget)}
             >
@@ -1094,6 +1130,14 @@ function Workbench({
             </>
           )}
           <div className="appearance">
+            <CapsuleButton
+              className="icon-button"
+              aria-label={t("快捷命令中心", "Command palette")}
+              title={t("快捷命令 (Ctrl+Shift+P · Ctrl+B 收放侧栏)", "Command palette (Ctrl+Shift+P · Ctrl+B sidebar)")}
+              onClick={() => setCommandOpen(true)}
+            >
+              <CommandIcon />
+            </CapsuleButton>
             <CapsuleButton
               className="icon-button"
               aria-label={t("切换主题", "Toggle theme")}
@@ -1271,7 +1315,7 @@ function Workbench({
                 {showCollectionControls && !semanticSelection && <CollectionTools scope={collectionScope} page={page} display={summaryDisplay} onDisplay={value => { setSummaryDisplay(value); remember("fm-summary-display", value); }}
                   sort={collectionSort} onSort={value => { setCollectionSort(value); remember("fm-collection-sort", value); setOffset(0); }}
                   onStatus={value => { setSummaryStatus(value); setOffset(0); }} disabled={scopePending}
-                  layout={collectionLayout} onLayout={value => { setCollectionLayout(value); remember("fm-collection-layout", value); }}
+                  layout={collectionLayout === "list" ? "list" : "grid"} onLayout={value => { setCollectionLayout(value); remember("fm-collection-layout", value); }}
                   job={job} onTask={taskOperations.run} taskBusy={processingBusy} admin={adminAvailable}/>}
                 <div className="search-controls">
                   <div className="search-meta">
@@ -1611,6 +1655,26 @@ function Workbench({
         selectedCount={allMatching ? Math.max(0, (page?.total || 0) - excludedIds.length) : selectedIds.length}
         semantic={semanticSelection}
       />}
+      <CommandPalette
+        open={commandOpen}
+        onOpenChange={setCommandOpen}
+        theme={theme}
+        language={language}
+        sidebarCollapsed={sidebarCollapsed}
+        layout={collectionLayout === "list" ? "list" : "grid"}
+        onNavigate={(nextView, section) => {
+          setFocusReading(false);
+          openView(nextView, section);
+        }}
+        onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")}
+        onToggleLanguage={() => setLanguage(language === "zh" ? "en" : "zh")}
+        onToggleSidebar={toggleSidebar}
+        onToggleLayout={() => {
+          const next = collectionLayout === "grid" ? "list" : "grid";
+          setCollectionLayout(next);
+          remember("fm-collection-layout", next);
+        }}
+      />
     </div>
   );
 }

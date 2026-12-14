@@ -478,12 +478,11 @@ ZH["index"] = {
         ),
         (
             "mcp",
-            "MCP \u670d\u52a1\u5668",
-            "<code>facetmark mcp</code> \u5728 stdio \u4e0a\u8bf4 MCP\u30029 \u4e2a\u5de5"
-            "\u5177\u30013 \u4e2a\u8d44\u6e90\uff0cClaude Desktop \u53ef\u4ee5\u76f4\u63a5"
-            "\u641c\u4f60\u7684\u5e93\u3001\u8bfb\u4e00\u6b21\u4fdd\u5b58\u4f1a\u8bdd\u3002",
+            "MCP 服务器",
+            "<code>facetmark mcp</code> 支持 stdio 与本机 HTTP。13 个工具、3 个资源，"
+            "AI 客户端可直接检索记忆、查看保存会话并批量整理文件夹与标签（永不静默删除）。",
             "guide.zh.html#mcp",
-            "\u5ba2\u6237\u7aef\u914d\u7f6e",
+            "客户端配置",
         ),
         (
             "ext",
@@ -1751,7 +1750,7 @@ ZH["guide"] = {
                     '在 <code>args</code> 里加 <code>"--db", "/path/to/facetmark.db"</code> 可以指定库，加 <code>"--mock"</code> '
                     "可以没 key 先试。环境变量的读法和其他命令完全一样。",
                 ),
-                ("h3", "9 个工具"),
+                ("h3", "13 个工具"),
                 (
                     "table",
                     ["工具", "作用"],
@@ -1771,6 +1770,10 @@ ZH["guide"] = {
                         ],
                         ["<code>check_link_health</code>", "一个存过的 URL 还活着吗。"],
                         ["<code>save_bookmark</code>", "加一个 URL 并排队索引。"],
+                        ["<code>list_taxonomy</code>", "查看现有文件夹、标签与域名计数。"],
+                        ["<code>update_bookmark</code>", "修改单条书签的标题、文件夹或标签。"],
+                        ["<code>organize_bookmarks</code>", "批量移动文件夹或增删标签（绝不删除书签）。"],
+                        ["<code>manage_taxonomy</code>", "跨库重命名、合并或清理文件夹与标签。"],
                     ],
                 ),
                 ("h3", "3 个资源"),
@@ -2724,7 +2727,10 @@ ZH["meta"]["integrations"] = (
 
 ZH["webui"] = {
     "h1": "应用使用指南",
-    "lede": "从搜索到查看来源，再到管理书签库。了解每个入口能做什么，以及数据状态该怎么看。",
+    "lede": (
+        "在浅色光感瓷釉与深色黑曜玻璃双主题下检索书签：支持 J/K 无缝连续预览、交互式 SVG 记忆关系星图、"
+        "Ctrl+Shift+P 快捷命令中心与 Ctrl+B 一键收放目录栏。"
+    ),
     "toc_title": "本页目录",
     "sections": [
         (
@@ -3085,7 +3091,8 @@ ZH["integrations"] = {
             [
                 (
                     "p",
-                    "facetmark 自带一个 MCP 服务，所以助手可以把「搜你的书签」当成一个工具来用，而不是你手动往对话框里粘链接。",
+                    "facetmark 自带 13 个工具的 MCP 服务（支持 stdio 与本机 HTTP），助手不仅能把「搜你的书签」和"
+                    "「读保存会话」当工具用，还能帮你安全批量整理文件夹与标签（永不静默删除）。",
                 ),
                 ("cb", "先手动跑一下", "facetmark mcp"),
                 (
