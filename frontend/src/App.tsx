@@ -19,7 +19,6 @@ import {
   Menu,
   MessageCircle,
   Moon,
-  PanelLeft,
   Search,
   Settings2,
   Sun,
@@ -1022,22 +1021,11 @@ function Workbench({
             <CapsuleButton
               className="icon-button"
               aria-label={t("快捷命令中心", "Command palette")}
-              title={t("快捷命令 (Ctrl+Shift+P)", "Command palette (Ctrl+Shift+P)")}
+              title={t("快捷命令 (Ctrl+Shift+P · Ctrl+B 收放侧栏)", "Command palette (Ctrl+Shift+P · Ctrl+B sidebar)")}
               onClick={() => setCommandOpen(true)}
             >
               <CommandIcon />
             </CapsuleButton>
-            {paired && view === "library" && (
-              <CapsuleButton
-                className="icon-button"
-                aria-label={sidebarCollapsed ? t("展开目录栏", "Expand sidebar") : t("收起目录栏", "Collapse sidebar")}
-                aria-pressed={sidebarCollapsed}
-                title={t("收起/展开目录栏 (Ctrl+B)", "Toggle sidebar (Ctrl+B)")}
-                onClick={toggleSidebar}
-              >
-                <PanelLeft />
-              </CapsuleButton>
-            )}
             <CapsuleButton
               className="icon-button"
               aria-label={t("切换主题", "Toggle theme")}
@@ -1145,22 +1133,11 @@ function Workbench({
             <CapsuleButton
               className="icon-button"
               aria-label={t("快捷命令中心", "Command palette")}
-              title={t("快捷命令 (Ctrl+Shift+P)", "Command palette (Ctrl+Shift+P)")}
+              title={t("快捷命令 (Ctrl+Shift+P · Ctrl+B 收放侧栏)", "Command palette (Ctrl+Shift+P · Ctrl+B sidebar)")}
               onClick={() => setCommandOpen(true)}
             >
               <CommandIcon />
             </CapsuleButton>
-            {paired && view === "library" && (
-              <CapsuleButton
-                className="icon-button"
-                aria-label={sidebarCollapsed ? t("展开目录栏", "Expand sidebar") : t("收起目录栏", "Collapse sidebar")}
-                aria-pressed={sidebarCollapsed}
-                title={t("收起/展开目录栏 (Ctrl+B)", "Toggle sidebar (Ctrl+B)")}
-                onClick={toggleSidebar}
-              >
-                <PanelLeft />
-              </CapsuleButton>
-            )}
             <CapsuleButton
               className="icon-button"
               aria-label={t("切换主题", "Toggle theme")}
