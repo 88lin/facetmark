@@ -101,8 +101,8 @@ export function CollectionTools({ scope, page, display, onDisplay, sort, onSort,
       <div className="collection-options">
       {compact && sortControl}
       <div className="summary-display" role="group" aria-label={t("列表内容", "Collection content")}>
-        <CapsuleButton aria-pressed={display === "summary"} onClick={() => onDisplay("summary")}>{t("摘要", "Summaries")}</CapsuleButton>
-        <CapsuleButton aria-pressed={display === "original"} onClick={() => onDisplay("original")}>{t("原文摘录", "Excerpts")}</CapsuleButton>
+        <CapsuleButton aria-pressed={display === "summary"} onClick={() => { onDisplay("summary"); if (displayMenu.current) { displayMenu.current.open = false; displayMenu.current.querySelector("summary")?.focus(); } }}>{t("摘要", "Summaries")}</CapsuleButton>
+        <CapsuleButton aria-pressed={display === "original"} onClick={() => { onDisplay("original"); if (displayMenu.current) { displayMenu.current.open = false; displayMenu.current.querySelector("summary")?.focus(); } }}>{t("原文摘录", "Excerpts")}</CapsuleButton>
       </div>
       {compact && <div className="summary-display" role="group" aria-label={t("收藏显示方式", "Collection layout")}>
         {(["grid", "list"] as const).map(value => <CapsuleButton key={value} type="button" aria-pressed={layout === value} onClick={() => {

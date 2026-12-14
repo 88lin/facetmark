@@ -118,9 +118,10 @@ export function SiteImport({ refresh, onDone, disabled = false, onActiveChange }
           }}/>
       </label>
       <label>{t("最多扫描页数", "Maximum pages to scan")}
-        <input type="number" min={1} max={500} step={1} required value={options.max_pages}
+        <input type="number" min={1} max={500} step={1} required value={options.max_pages || ""}
           disabled={disabled || running || Boolean(busy)} onChange={event => {
-            const max_pages = Number(event.currentTarget.value);
+            const raw = event.currentTarget.value.trim();
+            const max_pages = raw === "" ? 0 : Number(raw);
             setOptions(value => ({ ...value, max_pages }));
           }}/>
       </label>
