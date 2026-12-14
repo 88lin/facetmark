@@ -234,7 +234,6 @@ body {
   .empty { min-height: 92px; padding-block: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ext-button, .ext-input, .popup #results li + li { margin-top: 4px; }
-.hit { transition: none; }
+  .ext-button, .ext-input, .hit { transition: none; }
   .ext-button:active:not(:disabled) { transform: none; }
 }
