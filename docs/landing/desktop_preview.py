@@ -3,20 +3,16 @@
 
 def extend(content):
     zh = content['code'] == 'zh'
-    title = 'Windows 桌面预览' if zh else 'Windows desktop preview'
-    body = ('测试分支提供 Tauri 2 桌面应用和共享 React 收藏检索与阅读界面。分别配置聊天与向量模型，'
-            '先测试连接，再确认索引；无需 Key 也能使用关键词检索。原始浏览器书签只读。' if zh else
-            'The test branch adds a Tauri 2 desktop app and a shared React workbench. Configure chat and embeddings independently, '
-            'test both, then confirm indexing. Keyword search works without keys. Original browser bookmarks are read-only.')
-    download = '<a href="https://github.com/88lin/facetmark/actions/workflows/desktop.yml">' + ('下载未签名测试构建' if zh else 'Download unsigned preview builds') + '</a>'
-    note = ('从最新成功运行下载 facetmark-windows-x64-preview。安装包含 Python 后端与 WebView2 离线安装器；不带大模型。'
-            '这是测试安装包，可能出现 SmartScreen 提示，尚未正式发布。' if zh else
-            'Download facetmark-windows-x64-preview from the latest successful run. The installer includes the Python backend and offline WebView2, '
-            'without large models. This is an unsigned test package, may trigger SmartScreen, and is not a production release.')
+    title = '下载 Windows 桌面版' if zh else 'Download Windows desktop'
+    body = ('提供 Tauri 2 桌面应用与共享 React 19 工作台（浅色光感瓷釉 & 深色黑曜玻璃双主题），内置全局命令中心（Ctrl+Shift+P）、可折叠目录栏（Ctrl+B）、交互式 SVG 记忆关系星图与 13 工具 MCP 协作中心。无需 Key 也能使用关键词检索，原始浏览器书签只读。' if zh else
+            'Ships a Tauri 2 desktop app and shared React 19 workbench (Porcelain Light & Obsidian Dark), with Command Palette (Ctrl+Shift+P), collapsible sidebar (Ctrl+B), interactive SVG Relation Graph, and a 13-tool MCP hub. Keyword search works without keys; browser bookmarks stay read-only.')
+    download = '<a href="https://github.com/88lin/facetmark/releases">' + ('前往 GitHub Releases 下载正式安装包' if zh else 'Download latest release from GitHub Releases') + '</a>'
+    note = ('提供 Windows x64 安装包、浏览器扩展 ZIP、Python wheel 与 SHA-256 校验文件。动态网页优先复用系统 Edge/Chrome（已瘦身约 124 MB）。安装包未签名，可能触发 SmartScreen 提示。' if zh else
+            'Includes Windows x64 installer, extension ZIP, Python wheel, and SHA-256 checksums. Dynamic page reading falls back to system Edge/Chrome (~124 MB leaner). Unsigned installer may show SmartScreen.')
     blocks = [('p', body), ('p', download), ('callout', '', title, '<p>' + note + '</p>')]
     content['quickstart']['sections'].insert(0, ('desktop-preview', title, blocks))
     content['webui']['sections'].insert(0, ('desktop-preview', title, blocks))
-    content['index']['cta'].insert(0, (title, 'https://github.com/88lin/facetmark/actions/workflows/desktop.yml', True))
+    content['index']['cta'].insert(0, (title, 'https://github.com/88lin/facetmark/releases', True))
     content['index']['desktop_preview'] = (title, body, download, note)
     def say(chinese, english):
         return chinese if zh else english
@@ -43,9 +39,10 @@ def extend(content):
         'read': [('shot', light, alt, caption, dark, alt), ('p', say('从收藏索引中打开文章，搜索条件和列表位置会保留。桌面可展开专注阅读；窄窗口以全屏阅读打开，点击“返回收藏”继续查找。展开“收藏信息与检索线索”查看来源信息；排名不是事实核查。', 'Open an article from the collection while keeping your query and list position. Expand focused reading on desktop; narrow windows use full-screen reading with a “Back to collection” action. Expand “Saved details &amp; search context” for source information; ranking is not fact checking.'))],
         'keys': [('table', [say('操作', 'Action'), say('结果', 'Result')], [
             ['Ctrl+K', say('聚焦搜索；支持中文输入法组合输入。', 'Focus search; IME composition is preserved.')],
-            ['↑ / ↓', say('在结果列表中选择相邻书签。', 'Select adjacent bookmarks in the result list.')],
-            ['Escape', say('关闭预览或手机导航并还原焦点，保留查询。', 'Close preview or mobile navigation, restore focus and retain the query.')],
-            [say('语言／主题', 'Language / theme'), say('在中英文、明暗模式间切换，保存到当前设备。', 'Switch Chinese/English and light/dark; preferences persist on this device.')],
+            ['Ctrl+Shift+P', say('打开全局快捷命令中心，一键跳转视图、MCP 中心或切换主题。', 'Open the global Command Palette to jump to any view, MCP hub, or theme.')],
+            ['Ctrl+B', say('收起或展开左侧目录栏，获得宽屏阅读视野。', 'Collapse or expand the directory sidebar for wide reading.')],
+            ['J / K', say('无需反复点进返回，无缝连续切换上一条 / 下一条书签预览。', 'Step seamlessly through previous / next bookmark previews without bouncing back.')],
+            ['Escape', say('关闭预览、命令面板或手机导航并还原焦点，保留查询。', 'Close preview, command palette or mobile navigation, restoring focus and query.')],
         ])],
         'trouble': [('p', say('无结果时清除筛选或换一个标题词。没有 Key 时仍可用关键词检索。连接失败可重试；相关书签与批次请求失败会单独提示。远程访问不开放管理接口，请使用 loopback 或 SSH 转发。', 'Clear filters or try another title word when nothing matches. Keyword search works without keys. Connection, related-page and session failures have retry actions. Remote access does not expose administration; use loopback or SSH forwarding.'))],
     }
