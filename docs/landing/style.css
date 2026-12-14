@@ -433,7 +433,7 @@ nav.top a.on:hover { color: var(--btn-fg); background: var(--btn-bg-h); }
 }
 .hero-inner {
   position: relative;
-  max-width: var(--maxw); margin: 0 auto; padding: var(--sp-8) var(--sp-5) var(--sp-7); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: var(--sp-7); align-items: center;
+  max-width: var(--maxw); margin: 0 auto; padding: var(--sp-7) var(--sp-5); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-6); align-items: center; justify-items: center; text-align: center;
 }
 .kicker {
   display: inline-block; margin: 0 0 var(--sp-3);
@@ -512,10 +512,10 @@ nav.top a.on:hover { color: var(--btn-fg); background: var(--btn-bg-h); }
 .chip:nth-child(5) { border-color: var(--border); background: linear-gradient(155deg, var(--card-bg) 18%, var(--iris-soft) 100%); }
 
 /* Keep the three coloured facts aligned and the runtime on one line. */
-.hero .chips { grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr)); margin-top: var(--sp-5); padding-top: 0; }
+.hero .chips { grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr)); max-width: 680px; width: 100%; margin: var(--sp-5) auto 0; padding-top: 0; text-align: left; }
 .hero .chip { min-width: 0; grid-column: auto; padding: var(--sp-3); letter-spacing: var(--ls-none); text-transform: none; }
 .hero .chip b { margin-top: var(--sp-2); font-size: var(--fs-4); line-height: var(--lh-snug); white-space: nowrap; }
-.hero .cta { gap: var(--sp-3); margin-bottom: 0; }
+.hero .cta { gap: var(--sp-3); margin-bottom: 0; justify-content: center; }
 
 /* ---------- terminal ---------- */
 
@@ -606,7 +606,7 @@ section.band.alt { background: var(--cream-dark); border-top: 1px solid var(--ha
 /* six interface cards: 3 x 2. `.g5` hand-splits five as 3 + 2, which strands a
    sixth card alone on a third row; an even split is the only one of the two
    that stays even when a seventh is added. */
-.g6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.g6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* the extension band: one tall popup frame beside a stacked frame + legend */
 /* 0.72/1.28 is solved, not tuned by eye: the popup mock is portrait (840x1054)
    and the options mock is landscape (1120x864), and this is the split at which
@@ -971,15 +971,15 @@ kbd {
 /* answers are always visible. Six collapsed rows with a blank right half was
    the emptiest screen on the site, and hiding the answers is the opposite of
    what this page is for. */
-.qa { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-1) var(--sp-6); }
-.qa-i { padding: var(--sp-4) 0 3px; border-top: 1px solid var(--border); }
+.qa { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
+.qa-i { padding: var(--sp-5); border: 1px solid var(--border); border-radius: var(--radius); background: var(--card-bg); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82), var(--shadow-1); }
 .qa-i h3 { font-size: var(--fs-5); margin-bottom: var(--sp-2); }
 .qa-i .a { color: var(--ink-light); font-size: var(--fs-3); }
 .qa-i .a p:last-child { margin-bottom: 0; }
 
-/* the five boundaries: a marked list, not five cards that wrap 4 + 1 */
-.plist { list-style: none; padding: 0; margin: 0; gap: var(--sp-1) var(--sp-6); }
-.plist > li { margin: 0; padding: var(--sp-4) 0 3px; border-top: 1px solid var(--border); display: grid; grid-template-columns: 21px minmax(0, 1fr); gap: var(--sp-3); align-items: start; }
+/* the five boundaries: luminous porcelain commitment tiles */
+.plist { list-style: none; padding: 0; margin: 0; gap: var(--sp-4); }
+.plist > li { margin: 0; padding: var(--sp-4) var(--sp-5); border: 1px solid var(--border); border-radius: var(--radius); background: linear-gradient(155deg, var(--card-bg) 18%, var(--indigo-soft) 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82), var(--shadow-1); display: grid; grid-template-columns: 21px minmax(0, 1fr); gap: var(--sp-3); align-items: start; }
 .plist h3 { font-size: var(--fs-5); margin: 0 0 var(--sp-1); }
 .plist p { margin: 0; color: var(--ink-light); font-size: var(--fs-3); }
 .pmk { width: 21px; height: 21px; margin-top: 3px; fill: none; stroke: var(--brand); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
@@ -1002,6 +1002,7 @@ kbd {
 .doc > * { min-width: 0; }
 .toc {
   position: sticky; top: 96px; max-height: calc(100vh - 120px); overflow-y: auto; font-size: var(--fs-3); scrollbar-width: thin;
+  padding: var(--sp-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--card-bg); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), var(--shadow-1);
 }
 .toc .h { font-size: var(--fs-1); text-transform: uppercase; letter-spacing: var(--ls-caps-wide); color: var(--ink-light); font-weight: 700; margin-bottom: var(--sp-2); }
 .toc ol { list-style: none; margin: 0; padding: 0; counter-reset: t; }
@@ -1015,6 +1016,10 @@ kbd {
 .toc a:hover { color: var(--ink); background: var(--surface-2); }
 .toc a.on { color: var(--accent-ink); border-left-color: var(--brand); background: var(--info-soft); font-weight: 600; }
 
+.doc article {
+  padding: var(--sp-6); border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--card-bg); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), var(--shadow-1);
+}
 .doc article > section {
   padding-bottom: var(--sp-7);
 }
@@ -1054,10 +1059,11 @@ footer.site { padding: var(--sp-6) 0 var(--sp-7); background: var(--cream-dark);
 .foot-bar { margin-top: var(--sp-6); padding-top: var(--sp-4); border-top: 1px solid var(--border); font-size: var(--fs-2); color: var(--ink-light); display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); }
 
 /* Product preview and documentation navigation. */
-.hero-preview .shot { box-shadow: var(--shadow-2); }
-.hero-preview .shot img { aspect-ratio: 1.12; object-fit: cover; object-position: top; }
+.hero-preview { width: 100%; max-width: 980px; }
+.hero-preview .shot { padding: var(--sp-3); border-radius: var(--radius); background: linear-gradient(155deg, var(--card-bg) 18%, var(--info-soft) 100%); border: 1px solid var(--border); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90), var(--shadow-2); }
+.hero-preview .shot img { width: 100%; height: auto; border-radius: var(--radius-sm); }
 .hero-preview .cap { font-size: var(--fs-2); }
-.hero .lede { font-size: var(--fs-4); max-width: 36em; margin: var(--sp-5) 0; }
+.hero .lede { font-size: var(--fs-4); max-width: 44em; margin: var(--sp-4) auto; }
 .breadcrumb { font-size: var(--fs-2); padding-bottom: var(--sp-4); }
 .pagehead .lede { font-size: var(--fs-4); }
 .toc summary { cursor: pointer; font-weight: 700; margin-bottom: var(--sp-3); }

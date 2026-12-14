@@ -30,11 +30,11 @@ def extend(content):
             say('确认数据发送范围后开始索引；可以跳过 AI，直接用关键词检索。任务显示阶段和真实失败，可取消或重试。', 'Confirm what is sent before indexing. You can skip AI and search by keyword. Tasks show stages and actual failures, with cancellation and retry.'),
         ])],
         'tabs': [('table', [say('入口', 'View'), say('用途', 'Purpose')], [
-            [say('全部书签', 'All bookmarks'), say('真实分页，文件夹／标签／站点筛选；输入词语或查询语法开始搜索。', 'Paginated browsing with folder, tag and site filters; search with words or query syntax.')],
-            [say('阅读预览', 'Reading preview'), say('正文、AI 摘要和相关书签。打开原网页使用系统浏览器，预览不丢失搜索条件。', 'Page text, AI summary and related pages. Originals open externally; preview preserves your query.')],
-            [say('综合回答', 'Answer from this library'), say('位于搜索结果上方，确认后发送问题与最多 8 条来源摘要，回答附编号引用与证据局限。', 'Above search results. Confirmation sends the question and up to 8 source excerpts; answers carry numbered citations and evidence limits.')],
-            [say('浏览批次', 'Saving sessions'), say('选择收藏时段，以批次范围继续检索。', 'Select a saving session and search within it.')],
-            [say('任务与设置', 'Tasks and settings'), say('索引、取消、诊断、双模型连接、扩展配对和手动检查更新。', 'Indexing, cancellation, diagnostics, independent models, extension pairing and manual update checks.')],
+            [say('全部书签与阅读', 'Library & Reader'), say('真实分页，目录树／标签筛选，支持 J / K 无缝连续切换预览与 Ctrl+B 一键收放目录栏；阅读器内置交互式 SVG 记忆关系星图与纯本机笔记。', 'Paginated browsing with folder/tag filters, seamless J/K preview stepping, Ctrl+B collapsible sidebar, interactive SVG relation graph, and local notes.')],
+            [say('浏览批次与时间线', 'Saving Sessions'), say('按保存时间自动聚类情景记忆批次与活动时间线，无需配置 AI 即可按时段找回当时顺手存的那一批书签。', 'Chronological saving episodes and activity timeline — revisit co-saved pages without requiring AI.')],
+            [say('AI 多轮对话', 'AI Chat'), say('针对全库、单页或 1–12 个选中书签发起带编号引用的深度问答，支持切换独立命名模型连接、中止与重新生成。', 'Multi-turn cited Q&A over the whole library, one page, or 1–12 selected pages with independent named model profiles.')],
+            [say('MCP 13 工具中心', '13-Tool MCP Hub'), say('一键开启本机鉴权 HTTP MCP、复制 Claude / Cursor / Codex 配置，提供检索、问答、会话与 4 个 Agent 批量整理工具（永不静默删除）。', 'Enable local HTTP MCP, copy client snippets, and expose 13 search, session, graph, and safe batch-curation tools.')],
+            [say('任务、健康与设置', 'Tasks, Health & Settings'), say('断点续接批量抓取与摘要、双层链接健康墓地、双栈 Fake-IP 代理兼容、共享文件夹同步、扩展配对与免 Key 本地 Agent 配置。', 'Resumable batch jobs, two-layer link health graveyard, dual-stack Fake-IP proxy, shared-folder sync, extension pairing, and local CLI agents.')],
         ])],
         'read': [('shot', light, alt, caption, dark, alt), ('p', say('从收藏索引中打开文章，搜索条件和列表位置会保留。桌面可展开专注阅读；窄窗口以全屏阅读打开，点击“返回收藏”继续查找。展开“收藏信息与检索线索”查看来源信息；排名不是事实核查。', 'Open an article from the collection while keeping your query and list position. Expand focused reading on desktop; narrow windows use full-screen reading with a “Back to collection” action. Expand “Saved details &amp; search context” for source information; ranking is not fact checking.'))],
         'keys': [('table', [say('操作', 'Action'), say('结果', 'Result')], [
