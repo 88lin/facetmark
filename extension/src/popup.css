@@ -199,7 +199,7 @@ body {
 .check-row input { width: 19px; height: 19px; flex: none; margin: 3px 0; accent-color: var(--accent); }
 .check-row input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .connection-status { padding: 14px 17px; margin: 0 0 22px; background: var(--surface); border: 1px solid var(--field-edge); border-radius: 16px; box-shadow: var(--shadow); color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-.connection-status.ok { color: var(--success); }
+.connection-status.ok { color: var(--success); background: var(--accent-soft); border-color: var(--accent); }
 .connection-status.bad { color: var(--danger); background: var(--danger-soft); }
 .section-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
 .pending-count { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
