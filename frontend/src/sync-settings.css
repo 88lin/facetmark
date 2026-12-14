@@ -22,10 +22,12 @@
 .sync-state {
   flex-shrink: 0;
   padding: 5px 12px;
+  border: 1px solid var(--selected-edge);
   border-radius: var(--radius-control);
   background: var(--soft);
   color: var(--accent);
   font-size: 12px;
+  font-weight: 600;
 }
 .sync-loading,
 .sync-counts th span {
@@ -40,7 +42,8 @@
   padding: 18px 20px;
   border: 1px solid var(--rule);
   border-radius: 24px;
-  background: var(--canvas);
+  background: var(--face);
+  box-shadow: var(--lit), var(--card-shadow);
 }
 .sync-recovery {
   display: grid;

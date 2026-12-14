@@ -15,7 +15,7 @@
 .url-import-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .url-import-actions > span,.url-import-result > p,.import-history > p[role="status"] { display: flex; align-items: center; gap: 8px; }
 .url-import-actions .fm-button,.url-import-result > .fm-button { min-height: 44px; }
-.url-import-preview,.url-import-result { margin-top: 20px; min-width: 0; }
+.url-import-preview,.url-import-result { margin-top: 20px; padding: 18px 20px; border: 1px solid var(--rule); border-radius: 20px; background: var(--face); box-shadow: var(--lit), var(--card-shadow); min-width: 0; }
 .url-import-preview > p,.url-import-result > p { margin-bottom: 12px; color: var(--ink); font-size: var(--type-ui); line-height: 1.8; }
 .url-import-result > p > svg { flex: none; color: var(--success); }
 .url-import-items { margin: 12px 0; padding: 0; list-style: none; }
