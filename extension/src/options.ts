@@ -176,8 +176,11 @@ function action(kind: string, message: object, notice: (result: Record<string, u
       if (kind === "drain") await pauseOperation;
       notice(result);
       await refresh();
-    } catch (error) { showError(error); await renderPending(); }
-    finally { lock(false); }
+    } catch (error) {
+      if (kind === "drain") await pauseOperation;
+      showError(error);
+      await renderPending();
+    } finally { lock(false); }
   })();
 }
 
