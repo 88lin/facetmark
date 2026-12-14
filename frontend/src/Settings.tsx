@@ -635,9 +635,9 @@ export function Models({ active = true, setup, refresh, showHeading = true, onSu
         </p>
       )}
       <div className="form-actions">
-        <CapsuleButton className="primary" disabled={!!busy || !Object.keys(draft).length} onClick={save}>
-          <Save />
-          {t("保存配置", "Save settings")}
+        <CapsuleButton className="primary" disabled={!!busy || !Object.keys(draft).length} isPending={busy === "save"} onClick={save}>
+          {busy === "save" ? <LoaderCircle className="spin" /> : <Save />}
+          {busy === "save" ? t("正在保存…", "Saving…") : t("保存配置", "Save settings")}
         </CapsuleButton>
         {hasDraft && <CapsuleButton className="secondary" disabled={!!busy} onClick={() => { setDraft({}); setResults({}); setChannelFeedback({}); setError(""); setNotice(""); setConsent(false); agentModels.current = {}; agentEfforts.current = {}; manualEdits.current.clear(); }}>{t("放弃修改", "Discard changes")}</CapsuleButton>}
         <span className="hint">

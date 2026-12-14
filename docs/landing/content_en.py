@@ -3551,8 +3551,8 @@ EN["integrations"] = {
             [
                 (
                     "p",
-                    "facetmark ships an MCP server, so an assistant can search your bookmarks as a tool instead of you "
-                    "pasting links into a chat window.",
+                    "facetmark ships an MCP server with 13 tools (stdio and local HTTP), so an assistant can search "
+                    "your bookmarks, read saving sessions, and safely organize folders and tags without silent deletion.",
                 ),
                 ("cb", "run it by hand first", "facetmark mcp"),
                 (
