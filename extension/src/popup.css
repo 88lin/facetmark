@@ -151,7 +151,7 @@ body {
   text-decoration: none;
   transition: background 180ms ease, border-color 180ms ease;
 }
-.hit:hover, .hit:focus-visible { background: var(--accent-soft); border-color: var(--field-edge); }
+.hit:hover, .hit:focus-visible, .hit.active { background: var(--accent-soft); border-color: var(--field-edge); }
 .hit:focus-visible { outline-offset: -2px; }
 .hit .title {
   font-size: 14px;

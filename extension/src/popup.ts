@@ -97,10 +97,22 @@ retrySearch.addEventListener("click", () => {
 input.addEventListener("keydown", (e) => {
   if (e.isComposing || composing || e.keyCode === 229) return;
   if (e.key === "Escape") { input.value = ""; invalidate(); return; }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    const anchors = Array.from(list.querySelectorAll<HTMLAnchorElement>("a[data-id]"));
+    if (!anchors.length) return;
+    e.preventDefault();
+    const cur = anchors.findIndex((a) => a.classList.contains("active"));
+    const next = cur < 0 ? (e.key === "ArrowDown" ? 0 : anchors.length - 1)
+      : (cur + (e.key === "ArrowDown" ? 1 : -1) + anchors.length) % anchors.length;
+    anchors.forEach((a, idx) => a.classList.toggle("active", idx === next));
+    anchors[next]?.scrollIntoView({ block: "nearest" });
+    return;
+  }
   if (e.key === "Enter") {
     e.preventDefault();
-    const first = list.querySelector<HTMLAnchorElement>("a[data-id]");
-    if (first && lastQuery === input.value.trim()) first.click();
+    const chosen = list.querySelector<HTMLAnchorElement>("a[data-id].active")
+      ?? list.querySelector<HTMLAnchorElement>("a[data-id]");
+    if (chosen && lastQuery === input.value.trim()) chosen.click();
     else { window.clearTimeout(timer); void run(input.value.trim()); }
   }
 });

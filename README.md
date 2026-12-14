@@ -47,8 +47,7 @@ and a 13-tool MCP server — unified under the **Porcelain (light) & Obsidian Gl
 Download the latest Windows x64 installer, extension ZIP, Python wheel/sdist, and SHA-256 checksums
 from [GitHub Releases](https://github.com/88lin/facetmark/releases).
 The installer is **unsigned**; Windows may show SmartScreen. No Python, Node, or Rust installation is needed by desktop users.
-desktop users. The same Release also provides the extension ZIP, Python wheel/source
-distribution and SHA256 checksums. See [release notes and validation boundaries](docs/releases/v2.3.0.md).
+See [release notes](docs/releases/v2.4.1.md).
 
 The same React assets ship in CI-built Python wheels and Docker images. Source
 contributors build `frontend/` before packaging; Python end users do not run Node.

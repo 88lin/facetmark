@@ -58,7 +58,7 @@ export function SettingsWorkspace({ active, section, onSection, setup, refresh, 
         id === "sync" ? <SyncSettings active={active && section === id} onChanged={onChanged}/> :
         id === "extension" ? <ExtensionSettings active={active && section === id}/> : id === "mcp" ? <McpSettings active={active && section === id}/> : <>
           <UpdateSettings/>
-          <p className="credits">{t("界面组件致谢：", "Interface credits: ")}<a href="https://heroui.com" target="_blank" rel="noreferrer">HeroUI</a> · <a href="https://rareui.com" target="_blank" rel="noreferrer">Rare UI</a></p>
+          <p className="credits">{t("界面组件致谢：", "Interface credits: ")}<a href="https://rareui.com" target="_blank" rel="noreferrer">Rare UI</a></p>
         </>)}
     </div>)}
   </div>;

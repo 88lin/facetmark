@@ -68,7 +68,8 @@
 .filter-chips .fm-button { min-height: 32px; min-width: 0; max-width: 100%; padding: 5px 11px; border: 1px solid var(--selected-edge); border-radius: var(--radius-pill); background: var(--soft); color: var(--accent); font-size: .75rem; }
 .filter-chips .filter-kind { color: var(--secondary-ink); }
 .filter-chips .filter-value { max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.filter-chips .clear-filters { border-color: transparent; background: transparent; }
+.filter-chips .clear-filters { border-color: var(--rule); background: var(--canvas); color: var(--secondary-ink); }
+.filter-chips .clear-filters:hover { border-color: var(--selected-edge); color: var(--accent); background: var(--soft); }
 .result-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--collection-card-width)), 1fr)); gap: 12px; align-content: start; align-items: stretch; grid-auto-rows: max-content; flex: 1; min-height: 0; min-width: 0; padding: 5px 5px 14px; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .result-list > :is(.empty, .skeleton-list, .search-answer) { grid-column: 1 / -1; }
 .list-mode .result-list, .has-reader-index .result-list { grid-template-columns: minmax(0, 1fr); gap: 10px; }

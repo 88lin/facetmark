@@ -3127,8 +3127,8 @@ EN["meta"]["integrations"] = (
 EN["webui"] = {
     "h1": "Using the app",
     "lede": (
-        "Search, inspect sources and manage your library. Learn which view to use and how to interpret its "
-        "data."
+        "Search, read continuously with J/K, explore the interactive SVG relation graph, jump anywhere with "
+        "the Ctrl+Shift+P command palette, or collapse the sidebar (Ctrl+B) in Porcelain Light and Obsidian Dark."
     ),
     "toc_title": "On this page",
     "sections": [
