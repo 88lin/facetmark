@@ -1,0 +1,98 @@
+/* Global Command Palette (Porcelain & Obsidian Glass) */
+.fm-cmd-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: var(--scrim);
+  backdrop-filter: blur(6px);
+}
+.fm-cmd-dialog {
+  position: fixed;
+  top: min(14vh, 110px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 95;
+  width: min(580px, calc(100vw - 28px));
+  border: 1px solid var(--selected-edge);
+  border-radius: 24px;
+  background: var(--canvas);
+  box-shadow: var(--sheet-shadow);
+  overflow: hidden;
+  outline: none;
+}
+.fm-cmd-root {
+  display: flex;
+  flex-direction: column;
+  max-height: min(68vh, 520px);
+}
+.fm-cmd-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--muted);
+}
+.fm-cmd-input-row svg { flex: none; color: var(--accent); }
+.fm-cmd-input-row input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.9375rem;
+}
+.fm-cmd-input-row input::placeholder { color: var(--muted); }
+.fm-cmd-kbd {
+  flex: none;
+  padding: 2px 7px;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  background: var(--inset);
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.fm-cmd-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 10px 12px;
+}
+.fm-cmd-empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.fm-cmd-group [cmdk-group-heading] {
+  padding: 10px 10px 6px;
+  font-size: 0.75rem;
+  font-weight: 650;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+.fm-cmd-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.fm-cmd-item svg { flex: none; color: var(--muted); }
+.fm-cmd-item > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-cmd-item[data-selected="true"],
+.fm-cmd-item:hover {
+  background: var(--soft);
+  color: var(--accent);
+}
+.fm-cmd-item[data-selected="true"] svg,
+.fm-cmd-item:hover svg {
+  color: var(--accent);
+}

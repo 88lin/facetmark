@@ -54,3 +54,44 @@
   .mcp-actions .secondary, .mcp-actions .text-button, .mcp-token-actions button { min-height: 44px; }
   .mcp-recovery { padding: 15px; }
 }
+
+/* MCP 13-tool capability showcase cards */
+.mcp-tool-showcase {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+.mcp-tool-showcase h3 {
+  margin: 0 0 12px;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+.mcp-tool-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+}
+.mcp-tool-card {
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  background: var(--face);
+  box-shadow: var(--lit), var(--card-shadow);
+}
+.mcp-tool-card strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.875rem;
+  color: var(--accent);
+}
+.mcp-tool-card p {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.7;
+  color: var(--secondary-ink);
+}
+.mcp-tool-card code {
+  font-size: 0.75rem;
+  color: var(--ink);
+}

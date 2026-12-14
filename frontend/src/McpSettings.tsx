@@ -248,6 +248,23 @@ export function McpSettings({ active = true }: { active?: boolean }) {
       <p className="mcp-note">{t("将地址、令牌或完整配置加入 AI 客户端的 MCP 设置，再在客户端连接。命令行的 facetmark mcp 仍支持 stdio。",
         "Add the URL and token, or the full configuration, to your AI client's MCP settings and connect there. The facetmark mcp command continues to support stdio.")}</p>
       <p className="mcp-copy-status" role="status">{copied}</p>
+      <div className="mcp-tool-showcase" aria-label={t("MCP 工具能力总览", "MCP tool capabilities")}>
+        <h3>{t("内置 13 个 Agent 工具（永不静默删除书签）", "13 built-in Agent tools (never silently deletes bookmarks)")}</h3>
+        <div className="mcp-tool-groups">
+          <div className="mcp-tool-card">
+            <strong>{t("记忆检索与问答", "Memory search & synthesis")}</strong>
+            <p><code>search_bookmarks</code> · <code>get_bookmark</code> · <code>synthesize</code> · <code>suggest_from_context</code> · <code>check_link_health</code> · <code>save_bookmark</code></p>
+          </div>
+          <div className="mcp-tool-card">
+            <strong>{t("保存会话与图谱", "Sessions & relation graph")}</strong>
+            <p><code>list_sessions</code> · <code>get_session</code> · <code>find_related</code></p>
+          </div>
+          <div className="mcp-tool-card">
+            <strong>{t("Agent 批量整理与归类", "Agent batch curation")}</strong>
+            <p><code>list_taxonomy</code> · <code>update_bookmark</code> · <code>organize_bookmarks</code> · <code>manage_taxonomy</code></p>
+          </div>
+        </div>
+      </div>
     </section>
     <section className="mcp-karakeep" aria-labelledby="karakeep-settings-heading">
       <h3 id="karakeep-settings-heading">{t("Karakeep 搜索接入", "Karakeep search integration")}</h3>
