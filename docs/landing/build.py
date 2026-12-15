@@ -185,173 +185,261 @@ def r_blocks(blocks: list[tuple]) -> str:
 
 DIAGRAM = {
     "en": {
-        "q": ("your query", "one line, typed"),
-        "u": ("understand", "language, intent"),
+        "zones": ["01 INPUT", "02 PARALLEL RECALL", "03 FUSION & RANK", "04 OUTPUT & GRAPH"],
+        "q": ("Your Query", "one line, typed"),
+        "u": ("Understand", "language & intent"),
         "f": [
-            ("lexical \u00b7 trigram", "FTS5 over characters", "off by default"),
-            ("lexical \u00b7 segments", "FTS5 over words", "off by default"),
-            ("content", "vector over the page body", ""),
-            ("intent", "vectors over generated questions", "off by default"),
+            ("Lexical · Trigram", "FTS5 over characters", "off by default"),
+            ("Lexical · Segments", "FTS5 over words", "off by default"),
+            ("Content Vector", "dense body embedding", ""),
+            ("Intent Vector", "generated questions", "off by default"),
         ],
         "parallel": ("four facets, in parallel", "one of them is on by default"),
-        "rrf": ("RRF", "k = 60"),
-        "post": ("post-stages", ["context gate", "cold layer", "reranker"]),
-        "hits": ("hits", "ranked"),
-        "graph": ("1-hop graph", "session + semantic edges"),
-        "linked": ("linked", "separate group"),
-        "legend_on": "shipped default path",
-        "legend_off": "built, wired, off by default",
+        "rrf": ("RRF Fusion", "k = 60"),
+        "post": ("Post-Stages", ["context gate", "cold layer", "reranker"]),
+        "hits": ("Ranked Hits", "top-k results"),
+        "graph": ("1-Hop Graph", "session + semantic edges"),
+        "linked": ("Related Group", "separate list"),
+        "legend_on": "Shipped default active path",
+        "legend_off": "Built & tested, off by default",
         "branch": "branches off the fusion step",
+        "pause": "Pause flow",
+        "play": "Play flow",
+        "hint": "Click any stage to inspect its protocol verdict",
+        "specs": {
+            "query": ("Your Query", "Active · Input", "Accepts natural language, exact error strings, or structured filters like domain:, tag:, added:<7d."),
+            "understand": ("Understand", "Active · Parser", "Detects CJK/Latin language, parses structured filter operators, and routes filter-only queries without calling any model."),
+            "lex_tri": ("Lexical · Trigram", "Off by default · −5.4pp when fused", "FTS5 character trigram index for exact IDs, code, and CJK substrings. Available automatically when no embedding model is configured."),
+            "lex_seg": ("Lexical · Segments", "Off by default · −5.4pp when fused", "FTS5 word-segmented index over title, URL, and body. Kept testable via --config C."),
+            "content": ("Content Vector", "Active · W1 Winner (0.643 Recall@5)", "Dense embedding of extracted page body (not just title). Highest measured recall on 479 real queries at 148 ms p50."),
+            "intent": ("Intent Vector", "Off by default · 38% plausible", "Candidate questions generated per page and self-filtered. Switched off by default after W4 intent-strata measurement."),
+            "rrf": ("RRF Fusion (k = 60)", "Active · Rank Aggregator", "Reciprocal Rank Fusion combines active candidate lists without needing score calibration across models."),
+            "post": ("Post-Stages", "Active · Rerank +4.80pp R@1", "Reranker lifts Recall@1 by +4.80pp; cold layer demotes dead links without deleting; episodic context gate rolled back (−18.83pp)."),
+            "hits": ("Ranked Hits", "Active · Primary Output", "Deterministic ranked bookmark list with matched-facet badges and preserved reading context."),
+            "graph": ("1-Hop Graph Expansion", "Active · +2.09pp, 10W/0L, 9ms", "Walks one hop along save-session and semantic edges from fused hits."),
+            "linked": ("Related Group", "Active · Separate Section", "Returned alongside ranked hits as a dedicated group so related pages never pollute primary ranking."),
+        },
     },
     "zh": {
-        "q": ("\u4f60\u7684\u95ee\u9898", "\u6253\u51fa\u6765\u7684\u4e00\u53e5\u8bdd"),
-        "u": ("\u7406\u89e3", "\u8bed\u8a00\u3001\u610f\u56fe"),
+        "zones": ["01 输入解析", "02 四路并行召回", "03 融合与后置", "04 排序与图谱"],
+        "q": ("你的问题", "打出来的一句话"),
+        "u": ("理解与解析", "语言、过滤语法"),
         "f": [
-            (
-                "\u8bcd\u9762 \u00b7 \u4e09\u5143\u7ec4",
-                "FTS5\uff0c\u6309\u5b57\u7b26\u5207",
-                "\u9ed8\u8ba4\u5173\u95ed",
-            ),
-            (
-                "\u8bcd\u9762 \u00b7 \u5206\u8bcd",
-                "FTS5\uff0c\u6309\u8bcd\u5207",
-                "\u9ed8\u8ba4\u5173\u95ed",
-            ),
-            ("\u5185\u5bb9", "\u6b63\u6587\u7684\u5411\u91cf", ""),
-            (
-                "\u610f\u56fe",
-                "\u751f\u6210\u95ee\u53e5\u7684\u5411\u91cf",
-                "\u9ed8\u8ba4\u5173\u95ed",
-            ),
+            ("词面 · 三元组", "FTS5 按字符切", "默认关闭"),
+            ("词面 · 分词", "FTS5 按词切", "默认关闭"),
+            ("内容向量", "正文稠密嵌入", ""),
+            ("意图向量", "生成问句嵌入", "默认关闭"),
         ],
-        "parallel": (
-            "\u56db\u8def\u5e76\u884c",
-            "\u9ed8\u8ba4\u53ea\u5f00\u4e00\u8def",
-        ),
-        "rrf": ("RRF \u878d\u5408", "k = 60"),
-        "post": (
-            "\u540e\u7f6e\u9636\u6bb5",
-            ["\u60c5\u666f\u95f8\u95e8", "\u51b7\u5c42", "\u91cd\u6392"],
-        ),
-        "hits": ("\u7ed3\u679c", "\u5df2\u6392\u5e8f"),
-        "graph": (
-            "\u4e00\u8df3\u56fe\u6269\u5c55",
-            "\u4f1a\u8bdd\u8fb9 + \u8bed\u4e49\u8fb9",
-        ),
-        "linked": ("\u76f8\u5173", "\u5355\u72ec\u4e00\u7ec4"),
-        "legend_on": "\u9ed8\u8ba4\u771f\u6b63\u8d70\u7684\u8def\u5f84",
-        "legend_off": "\u5199\u597d\u4e86\u3001\u63a5\u597d\u4e86\uff0c\u9ed8\u8ba4\u5173\u7740",
-        "branch": "\u4ece\u878d\u5408\u8fd9\u4e00\u6b65\u5206\u51fa\u53bb",
+        "parallel": ("四路并行", "默认只开一路"),
+        "rrf": ("RRF 融合", "k = 60"),
+        "post": ("后置阶段", ["情景闸门", "冷层降权", "重排"]),
+        "hits": ("排序结果", "主结果列表"),
+        "graph": ("一跳图扩展", "会话边 + 语义边"),
+        "linked": ("相关推荐", "单独成组"),
+        "legend_on": "默认真正执行的激活路径",
+        "legend_off": "已实现并实测，默认关闭",
+        "branch": "从融合这一步分出去",
+        "pause": "暂停流动",
+        "play": "播放流动",
+        "hint": "点击任意节点查看实测结论与默认状态",
+        "specs": {
+            "query": ("你的问题", "激活 · 查询入口", "支持自然语言描述、精确报错串、中文子串以及 domain: / tag: / added:<7d 等过滤语法。"),
+            "understand": ("理解与解析", "激活 · 查询路由", "识别中英文与过滤操作符；纯过滤查询直接走本地 SQLite 浏览，完全不调用模型。"),
+            "lex_tri": ("词面 · 三元组", "默认关闭 · 融合损 5.4pp", "FTS5 字符三元组索引，擅长精确代码、报错与无空格中文；未配置向量模型时自动兜底。"),
+            "lex_seg": ("词面 · 分词", "默认关闭 · 融合损 5.4pp", "FTS5 分词索引，覆盖标题、URL 与正文；可通过 --config C 随时开启对比。"),
+            "content": ("内容向量", "默认开启 · W1 赢家 0.643 Recall@5", "基于正文抽取结果计算稠密向量而非仅标题。479 条真实查询实测最高召回，p50 延迟 148 ms。"),
+            "intent": ("意图向量", "默认关闭 · 仅 38% 意图站得住", "模型为页面生成候选问句并做回捞过滤，W4 实测后默认关闭以降低延迟与噪音。"),
+            "rrf": ("RRF 融合 (k = 60)", "默认开启 · 排名融合", "倒数排名融合将各激活通道结果合并，无需跨模型校准原始分数。"),
+            "post": ("后置阶段", "默认开启 · 重排 +4.80pp R@1", "重排提升 Recall@1 (+4.80pp)；冷层仅降权死链永不删除；情景门因 −18.83pp 已默认回滚。"),
+            "hits": ("排序结果", "激活 · 主结果输出", "输出最终排序列表，每条附带命中面标记，点击预览不丢失检索上下文。"),
+            "graph": ("一跳图扩展", "默认开启 · +2.09pp，10 胜 0 负，9 ms", "沿保存会话边与语义边向外扩展一跳，发掘同批次收藏的相关页面。"),
+            "linked": ("相关推荐", "默认开启 · 独立分组", "作为单独一组返回，永不混入主排序结果，保持主列表精准。"),
+        },
     },
 }
 
-FACET_Y = (10, 88, 166, 244)  # boxes are 62 tall: title, subtitle, default note
-FACET_H = 62
-MID = FACET_Y[2] + FACET_H // 2  # everything on the spine lines up with `content`
-ON = 2  # the content facet is the only one on by default
+FACET_Y = (54, 130, 206, 282)
+FACET_H = 60
+MID = FACET_Y[2] + FACET_H // 2
+ON = 2
 
 
-def _box(x, y, w, h, cls="d-box", r=9):
-    return f'<rect class="{cls}" x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" stroke-width="1.5"/>'
-
-
-def _t(x, y, s, cls="d-t", anchor="middle"):
-    return f'<text class="{cls}" x="{x}" y="{y}" text-anchor="{anchor}">{esc(s)}</text>'
+def _svg_node(
+    nid: str,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    title: str,
+    sub: str,
+    badge: str = "",
+    cls: str = "",
+) -> str:
+    """One zero-flicker, zero-black-outline interactive SVG flowchart node."""
+    b_html = ""
+    if badge:
+        bw = max(36, len(badge) * 7 + 16)
+        bx = x + w - bw - 10
+        by = y + 10
+        bcls = "an-pill-on" if "is-primary" in cls or "is-active" in cls else "an-pill-off"
+        b_html = (
+            f'<rect class="{bcls}" x="{bx}" y="{by}" width="{bw}" height="18" rx="9"/>'
+            f'<text class="{bcls}-t" x="{bx + bw / 2:.1f}" y="{by + 12.2:.1f}" text-anchor="middle">{esc(badge)}</text>'
+        )
+    tx = x + 14
+    ty1 = y + (25 if badge else 26)
+    ty2 = y + (44 if badge else 45)
+    return (
+        f'<g class="an{(" " + cls) if cls else ""}" data-arch-node="{nid}" tabindex="0" role="button">'
+        f'<rect class="an-bg" x="{x}" y="{y}" width="{w}" height="{h}" rx="14" stroke-width="1.25"/>'
+        f'<text class="an-title" x="{tx}" y="{ty1}" text-anchor="start">{esc(title)}</text>'
+        f'<text class="an-sub" x="{tx}" y="{ty2}" text-anchor="start">{esc(sub)}</text>'
+        f"{b_html}</g>"
+    )
 
 
 def diagram(lang: str) -> str:
+    """Crisp modern animated SVG flowchart with slender chevron arrows, wide spacing, and zero-flicker nodes."""
     d = DIAGRAM[lang]
+    z = lang == "zh"
     p: list[str] = []
-
     p.append(
-        '<svg viewBox="0 0 1020 430" role="img" xmlns="http://www.w3.org/2000/svg" '
+        '<div class="arch-toolbar">'
+        '<div class="arch-legend">'
+        f'<span class="arch-leg-item"><i class="arch-dot on"></i>{esc(d["legend_on"])}</span>'
+        f'<span class="arch-leg-item"><i class="arch-dot off"></i>{esc(d["legend_off"])}</span>'
+        '</div>'
+        f'<button type="button" class="arch-motion-btn" data-arch-toggle '
+        f'data-label-pause="{esc(d["pause"])}" data-label-play="{esc(d["play"])}">{esc(d["pause"])}</button>'
+        '</div>'
+    )
+
+    p.append('<div class="dscroll">')
+    p.append(
+        '<svg class="arch-svg" viewBox="0 0 1120 432" role="img" xmlns="http://www.w3.org/2000/svg" '
         f'aria-label="{esc(d["q"][0])} \u2192 {esc(d["rrf"][0])} \u2192 {esc(d["hits"][0])}">'
     )
+    # Sleek open chevron arrowheads (never thick heavy triangles)
     p.append(
         "<defs>"
-        '<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">'
-        '<path class="d-head" d="M0,0 L10,5 L0,10 z"/></marker>'
-        '<marker id="ahOn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">'
-        '<path class="d-head-on" d="M0,0 L10,5 L0,10 z"/></marker>'
+        '<marker id="chvOn" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">'
+        '<path class="an-chv-on" d="M2,1.5 L7.5,5 L2,8.5" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>'
+        '<marker id="chvOff" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">'
+        '<path class="an-chv-off" d="M2,1.5 L7.5,5 L2,8.5" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>'
+        '<marker id="chvBr" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">'
+        '<path class="an-chv-br" d="M2,1.5 L7.5,5 L2,8.5" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>'
         "</defs>"
     )
 
-    m = MID
+    # Subtle column header labels (clean typographic flow, no heavy boxes)
+    col_heads = [
+        (16, d["zones"][0]),
+        (366, d["zones"][1]),
+        (652, d["zones"][2]),
+        (962, d["zones"][3]),
+    ]
+    for cx, clab in col_heads:
+        p.append(f'<text class="an-zone-t" x="{cx}" y="22" text-anchor="start">{esc(clab)}</text>')
 
-    # your query -> understand
-    p.append(_box(10, m - 27, 130, 54, "d-box-key"))
-    p.append(_t(75, m - 4, d["q"][0]))
-    p.append(_t(75, m + 13, d["q"][1], "d-s"))
-    p.append(f'<path class="d-arrow" d="M140,{m} H166" stroke-width="1.6" marker-end="url(#ah)"/>')
+    # Geometry with generous horizontal & vertical breathing room
+    my = 220  # central active spine Y
+    fy = (46, 118, 190, 262)  # 4 facet rows (60px tall, 12px gap)
+    gy = 352  # 1-hop graph expansion row
 
-    p.append(_box(178, m - 27, 108, 54))
-    p.append(_t(232, m - 4, d["u"][0]))
-    p.append(_t(232, m + 13, d["u"][1], "d-s"))
+    # 1. All 4 parallel recall lanes connect cleanly both in and out (clearly visible + flowing)
+    f_ids = ("lex_tri", "lex_seg", "content", "intent")
+    for idx, y in enumerate(fy):
+        cy = y + 30
+        fid = f_ids[idx]
+        if idx == 2:
+            p.append(f'<path id="ae-in-{fid}" class="an-edge-on" data-arch-edge="{fid}" d="M312,{my} H362" marker-end="url(#chvOn)"/>')
+            p.append(f'<path id="ae-out-{fid}" class="an-edge-on" data-arch-edge="{fid}" d="M592,{my} H648" marker-end="url(#chvOn)"/>')
+        else:
+            p.append(f'<path id="ae-in-{fid}" class="an-edge-par" data-arch-edge="{fid}" d="M312,{my} C340,{my} 336,{cy} 362,{cy}" marker-end="url(#chvOn)"/>')
+            p.append(f'<path id="ae-out-{fid}" class="an-edge-par" data-arch-edge="{fid}" d="M592,{cy} C622,{cy} 620,{my} 648,{my}" marker-end="url(#chvOn)"/>')
 
-    # understand -> four facets -> RRF
-    for i, y in enumerate(FACET_Y):
-        cy = y + FACET_H // 2
-        on = i == ON
-        acls = "d-arrow-on" if on else "d-arrow"
-        mark = "url(#ahOn)" if on else "url(#ah)"
-        w = "2" if on else "1.4"
+    # 2. Main spine before & after parallel fan-out
+    active_edges = [
+        ("ae-1", f"M148,{my} H184"),
+        ("ae-4", f"M770,{my} H804"),
+        ("ae-5", f"M928,{my} H958"),
+    ]
+    for eid, dpath in active_edges:
+        p.append(f'<path id="{eid}" class="an-edge-on" d="{dpath}" marker-end="url(#chvOn)"/>')
+
+    # 3. 1-hop graph expansion branch (clean rounded lavender curve)
+    bpath1 = f"M708,{my + 30} V{gy + 16} Q708,{gy + 30} 722,{gy + 30} H766"
+    bpath2 = f"M928,{gy + 30} H958"
+    p.append(f'<path id="ae-g1" class="an-edge-br" d="{bpath1}" marker-end="url(#chvBr)"/>')
+    p.append(f'<path id="ae-g2" class="an-edge-br" d="{bpath2}" marker-end="url(#chvBr)"/>')
+
+    # 4. Interactive zero-flicker nodes
+    p.append(_svg_node("query", 16, my - 30, 132, 60, d["q"][0], d["q"][1], "", "is-key"))
+    p.append(_svg_node("understand", 188, my - 30, 124, 60, d["u"][0], d["u"][1], "", "is-active"))
+
+    for idx, y in enumerate(fy):
+        title, sub, _ = d["f"][idx]
+        if idx == 2:
+            p.append(_svg_node(f_ids[idx], 366, y, 226, 60, title, sub, "0.643", "is-primary is-picked"))
+        else:
+            p.append(_svg_node(f_ids[idx], 366, y, 226, 60, title, sub, "OFF", "is-muted"))
+
+    p.append(_svg_node("rrf", 652, my - 30, 118, 60, d["rrf"][0], d["rrf"][1], "", "is-active"))
+    p.append(_svg_node("post", 808, my - 30, 120, 60, d["post"][0], " · ".join(d["post"][1][:2]), "", "is-active"))
+    p.append(_svg_node("hits", 962, my - 30, 142, 60, d["hits"][0], d["hits"][1], "TOP-K", "is-key"))
+
+    p.append(_svg_node("graph", 770, gy, 158, 60, d["graph"][0], d["graph"][1], "+2.1pp", "is-branch"))
+    p.append(_svg_node("linked", 962, gy, 142, 60, d["linked"][0], d["linked"][1], "1-HOP", "is-branch"))
+
+    # 5. Sleek glowing signal beads gliding smoothly along ALL 4 parallel lanes & main spine
+    pulses = [
+        ("ae-1", "1.6s", "0s", "an-bead-on"),
+        ("ae-in-content", "1.6s", "0.35s", "an-bead-on"),
+        ("ae-out-content", "1.6s", "0.7s", "an-bead-on"),
+        ("ae-in-lex_tri", "2.1s", "0.2s", "an-bead-par"),
+        ("ae-out-lex_tri", "2.1s", "0.95s", "an-bead-par"),
+        ("ae-in-lex_seg", "2.0s", "0.45s", "an-bead-par"),
+        ("ae-out-lex_seg", "2.0s", "1.15s", "an-bead-par"),
+        ("ae-in-intent", "2.1s", "0.65s", "an-bead-par"),
+        ("ae-out-intent", "2.1s", "1.35s", "an-bead-par"),
+        ("ae-4", "1.6s", "1.05s", "an-bead-on"),
+        ("ae-5", "1.6s", "1.35s", "an-bead-on"),
+        ("ae-g1", "2.4s", "0.95s", "an-bead-br"),
+        ("ae-g2", "1.6s", "1.65s", "an-bead-br"),
+    ]
+    for href_id, dur, begin, bcls in pulses:
         p.append(
-            f'<path class="{acls}" d="M286,{m} C304,{m} 302,{cy} 320,{cy}" '
-            f'stroke-width="{w}" marker-end="{mark}"/>'
-        )
-        p.append(_box(326, y, 218, FACET_H, "d-box-on" if on else "d-box"))
-        title, sub, off = d["f"][i]
-        p.append(_t(435, y + 21, title))
-        p.append(_t(435, y + 38, sub, "d-s"))
-        if off:
-            p.append(_t(435, y + 54, off, "d-s-off"))
-        p.append(
-            f'<path class="{acls}" d="M544,{cy} C568,{cy} 570,{m} 594,{m}" '
-            f'stroke-width="{w}" marker-end="{mark}"/>'
+            f'<circle class="{bcls}" r="3.2">'
+            f'<animateMotion dur="{dur}" begin="{begin}" repeatCount="indefinite">'
+            f'<mpath href="#{href_id}"/></animateMotion></circle>'
         )
 
-    # RRF
-    p.append(_box(600, m - 27, 102, 54, "d-box-on"))
-    p.append(_t(651, m - 4, d["rrf"][0]))
-    p.append(_t(651, m + 13, d["rrf"][1], "d-s"))
+    p.append("</svg></div>")
 
-    # RRF -> post-stages -> hits
-    p.append(
-        f'<path class="d-arrow-on" d="M702,{m} H734" stroke-width="2" marker-end="url(#ahOn)"/>'
+    # Quick interactive stage pills + Semantic Passport Inspector
+    quick_ids = (
+        [("content", "内容向量"), ("rrf", "RRF 融合"), ("post", "后置阶段"), ("graph", "一跳图扩展"), ("lex_tri", "词面兜底")]
+        if z
+        else [("content", "Content Vector"), ("rrf", "RRF Fusion"), ("post", "Post-Stages"), ("graph", "1-Hop Graph"), ("lex_tri", "Lexical")]
     )
-    p.append(_box(740, m - 46, 126, 92))
-    p.append(_t(803, m - 25, d["post"][0]))
-    for k, line in enumerate(d["post"][1]):
-        p.append(_t(803, m - 5 + k * 17, line, "d-s"))
-    p.append(
-        f'<path class="d-arrow-on" d="M866,{m} H898" stroke-width="2" marker-end="url(#ahOn)"/>'
+    pills_html = "".join(
+        f'<button type="button" class="arch-stage-pill{" is-on" if idx == 0 else ""}" '
+        f'data-arch-pick="{sid}">{esc(slab)}</button>'
+        for idx, (sid, slab) in enumerate(quick_ids)
     )
-    p.append(_box(904, m - 27, 106, 54, "d-box-key"))
-    p.append(_t(957, m - 4, d["hits"][0]))
-    p.append(_t(957, m + 13, d["hits"][1], "d-s"))
-
-    # graph expansion, returned as a separate group rather than mixed in
-    gy = 306
+    default_spec = d["specs"]["content"]
+    specs_json = html.escape(json.dumps(d["specs"], ensure_ascii=False), quote=True)
     p.append(
-        f'<path class="d-arrow" d="M651,{m + 27} V{gy + 15} Q651,{gy + 27} 663,{gy + 27} H694" '
-        'stroke-width="1.5" marker-end="url(#ah)"/>'
+        f'<div class="arch-passport" data-arch-specs="{specs_json}">'
+        f'<div class="arch-stage-bar">{pills_html}</div>'
+        '<div class="arch-pass-head">'
+        f'<strong data-arch-title>{esc(default_spec[0])}</strong>'
+        f'<span class="arch-pass-status" data-arch-status>{esc(default_spec[1])}</span>'
+        f'<span class="arch-pass-hint">{esc(d["hint"])}</span>'
+        '</div>'
+        f'<p class="arch-pass-desc" data-arch-desc>{esc(default_spec[2])}</p>'
+        '</div>'
     )
-    p.append(_box(700, gy, 166, 54))
-    p.append(_t(783, gy + 23, d["graph"][0]))
-    p.append(_t(783, gy + 39, d["graph"][1], "d-s"))
-    p.append(
-        f'<path class="d-arrow" d="M866,{gy + 27} H898" stroke-width="1.5" marker-end="url(#ah)"/>'
-    )
-    p.append(_box(904, gy, 106, 54, "d-box-key"))
-    p.append(_t(957, gy + 23, d["linked"][0]))
-    p.append(_t(957, gy + 39, d["linked"][1], "d-s"))
-
-    # legend
-    p.append('<path class="d-arrow-on" d="M14,404 H46" stroke-width="2.4"/>')
-    p.append(_t(54, 408, d["legend_on"], "d-s", "start"))
-    p.append('<path class="d-arrow" d="M300,404 H332" stroke-width="1.6" stroke-dasharray="5 3"/>')
-    p.append(_t(340, 408, d["legend_off"], "d-s", "start"))
-    p.append("</svg>")
     return "".join(p)
 
 
@@ -516,7 +604,7 @@ def nav_html(t: dict, page: str) -> str:
     ]
     out = [
         '<nav class="top" aria-label="' + ("主导航" if z else "Main navigation") + '">'
-        '<div class="nav-links">'
+        '<div class="nav-dock-island"><span class="nav-thumb" aria-hidden="true"></span><div class="nav-links">'
     ]
     for key, href, on, small in items:
         cls = []
@@ -528,11 +616,11 @@ def nav_html(t: dict, page: str) -> str:
         rel = ' target="_blank" rel="noopener"' if href.startswith("http") else ""
         current = ' aria-current="page"' if on else ""
         out.append(f'<a href="{href}"{c}{rel}{current}>{esc(t["nav"][key])}</a>')
-    out.append("</div>")
-    out.append('<div class="nav-utils">')
+    out.append("</div></div>")
+    out.append('<div class="nav-util-island">')
     out.append(
         '<details class="mobile-nav"><summary>'
-        + ("导航" if z else "Menu")
+        + ("更多" if z else "More")
         + "</summary><div>"
     )
     for key, href, on, small in items:
@@ -732,6 +820,90 @@ def _shot(item: tuple, dark: tuple | None = None) -> str:
     )
 
 
+def hero_workbench(z: bool) -> str:
+    """Live interactive Facetmark workbench collage for the dealt collage hero."""
+    modes = (
+        [
+            ("semantic", "语义描述", "让应用在断网时也能搜索", [
+                ("sqlite-vec: 本地向量索引笔记", "alexgarcia.xyz · 内容面", "0.94", "正文提及在单文件 SQLite 中嵌入 1536 维向量，无需独立服务即可完成离线语义检索。"),
+                ("Local-first software: You own your data", "inkandswitch.com · 内容面", "0.89", "系统论述本地优先软件架构：离线可读可搜，云端仅作可选同步介质。"),
+                ("FTS5 Trigram 中文无分词检索实战", "sqlite.org · 词面", "0.81", "通过字符三元组索引解决中英文混排与报错堆栈的精确子串定位。"),
+            ]),
+            ("keyword", "关键词", "domain:github.com sqlite-vec", [
+                ("asg017/sqlite-vec · Vector search SQLite", "github.com · 词面", "0.98", "零依赖 C 扩展，在单个 SQLite 文件内执行余弦相似度与 KNN 查询。"),
+                ("88lin/facetmark · 本地优先书签检索", "github.com · 词面", "0.95", "支持浏览器只读导入、多面检索、AI 摘要阅读与 13 工具 MCP 服务。"),
+                ("simonw/llm · CLI utility for LLMs", "github.com · 词面", "0.79", "将嵌入向量与对话记录全部写入本地 SQLite，方便回溯与二次过滤。"),
+            ]),
+            ("session", "保存批次", "上个月收藏的数据库文章", [
+                ("Evaluating pgvector HNSW vs IVFFlat", "jkatz05.com · 会话批次", "同批次", "与 sqlite-vec 笔记在同一晚 22:14 连续收藏，属于向量数据库选型调研。"),
+                ("SQLite WAL 模式并发读写的边界条件", "sqlite.org · 会话批次", "同批次", "同一次浏览会话保存，解释桌面端读写并发与锁等待处理。"),
+                ("Hybrid Search RRF 融合消融实验记录", "facetmark · 关联图", "一跳扩展", "通过语义边与会话边一跳扩展发现，单独分组展示不污染主排名。"),
+            ]),
+        ]
+        if z
+        else [
+            ("semantic", "By idea", "search that works without a connection", [
+                ("sqlite-vec: local vector search notes", "alexgarcia.xyz · content", "0.94", "Embeds 1536-dim vectors right inside a single SQLite file for offline semantic recall."),
+                ("Local-first software: You own your data", "inkandswitch.com · content", "0.89", "Explains local-first architecture where your data stays searchable on your own machine."),
+                ("SQLite FTS5 Trigram substring matching", "sqlite.org · lexical", "0.81", "Character trigrams for exact identifiers, stack traces, and CJK substrings."),
+            ]),
+            ("keyword", "By words", "domain:github.com sqlite-vec", [
+                ("asg017/sqlite-vec · Vector search SQLite", "github.com · lexical", "0.98", "Zero-dependency C extension for fast cosine similarity inside SQLite."),
+                ("88lin/facetmark · Local-first bookmark search", "github.com · lexical", "0.95", "Read-only browser import, faceted recall, AI reading summaries, and 13-tool MCP hub."),
+                ("simonw/llm · CLI utility for LLMs", "github.com · lexical", "0.79", "Stores embeddings and logs in local SQLite for inspectable personal workflows."),
+            ]),
+            ("session", "By session", "database articles saved last month", [
+                ("Evaluating pgvector HNSW vs IVFFlat", "jkatz05.com · session", "batch", "Saved in the same 22:14 research session alongside your sqlite-vec notes."),
+                ("SQLite WAL concurrency boundaries", "sqlite.org · session", "batch", "Saved in the same sitting; covers local desktop read/write concurrency."),
+                ("Hybrid RRF fusion ablation notes", "facetmark · 1-hop graph", "linked", "Surfaced via 1-hop session & semantic edges in a separate group."),
+            ]),
+        ]
+    )
+    tabs_html = "".join(
+        f'<button type="button" class="wb-tab{" is-on" if idx == 0 else ""}" '
+        f'data-wb-tab="{mid}" aria-pressed="{"true" if idx == 0 else "false"}">{esc(label)}</button>'
+        for idx, (mid, label, _, _) in enumerate(modes)
+    )
+    panels_html = []
+    for idx, (mid, _label, query, rows) in enumerate(modes):
+        hidden = "" if idx == 0 else " hidden"
+        row_items = []
+        for ridx, (rtitle, rmeta, rscore, rsum) in enumerate(rows):
+            sel = " is-selected" if ridx == 0 else ""
+            row_items.append(
+                f'<button type="button" class="wb-row{sel}" data-wb-row '
+                f'data-wb-title="{html.escape(rtitle, quote=True)}" '
+                f'data-wb-meta="{html.escape(rmeta, quote=True)}" '
+                f'data-wb-summary="{html.escape(rsum, quote=True)}">'
+                f'<span class="wb-row-main"><b>{esc(rtitle)}</b><small>{esc(rmeta)}</small></span>'
+                f'<span class="wb-score">{esc(rscore)}</span></button>'
+            )
+        panels_html.append(
+            f'<div class="wb-panel" data-wb-panel="{mid}"{hidden}>'
+            f'<div class="wb-query"><span class="wb-q-mark" aria-hidden="true">/</span>'
+            f'<span class="wb-q-text">{esc(query)}</span></div>'
+            f'<div class="wb-rows">{"".join(row_items)}</div></div>'
+        )
+    first_row = modes[0][3][0]
+    card_tag = "AI 摘要 · 原文线索" if z else "AI Summary · Source"
+    return (
+        '<div class="hero-art" data-wb-root>'
+        '<div class="wb-win">'
+        '<div class="wb-bar">'
+        '<span class="wb-brand">facetmark</span>'
+        f'<div class="wb-tabs" role="tablist">{tabs_html}</div>'
+        '</div>'
+        f'<div class="wb-body">{"".join(panels_html)}</div>'
+        '</div>'
+        '<div class="wb-float">'
+        f'<div class="wb-float-head"><span class="wb-float-tag">{esc(card_tag)}</span>'
+        f'<span class="wb-float-meta" data-wb-out-meta>{esc(first_row[1])}</span></div>'
+        f'<h3 class="wb-float-title" data-wb-out-title>{esc(first_row[0])}</h3>'
+        f'<p class="wb-float-sum" data-wb-out-summary>{esc(first_row[3])}</p>'
+        '</div></div>'
+    )
+
+
 def page_index(t: dict) -> str:
     i = t["index"]
     lab = t["term_labels"]
@@ -739,10 +911,9 @@ def page_index(t: dict) -> str:
     suffix = ".zh.html" if z else ".html"
     o: list[str] = ['<main id="main">']
 
-    # ---- 00 hero: centered editorial masthead + full-width product stage ---
-    o.append('<section class="hero"><div class="hero-inner">')
+    # ---- 00 hero: dealt `collage` split (left copy + right live workbench) -
+    o.append('<section class="hero hero--collage"><div class="hero-inner">')
     o.append('<div class="hero-copy">')
-    o.append(f'<p class="hero-kicker"><span class="kicker-dot" aria-hidden="true"></span>{esc(i["kicker"])}</p>')
     o.append(f"<h1>{i['h1']}</h1>")
     o.append(f'<p class="lede">{i["lede"]}</p>')
     o.append('<div class="cta">')
@@ -755,52 +926,27 @@ def page_index(t: dict) -> str:
         else:
             bcls = "btn ghost"
         o.append(f'<a class="{bcls}" href="{href}"{rel}>{esc(label)}</a>')
-    o.append('</div><div class="spec-strip">')
-    for k, v in i["chips"]:
-        o.append(f'<div class="spec-item"><span class="spec-k">{esc(k)}</span><b>{esc(v)}</b></div>')
-    o.append('</div></div>')
-    o.append('<div class="hero-stage"><div class="stage-chrome" aria-hidden="true">')
-    o.append('<span class="stage-label">facetmark · workbench</span>')
-    o.append(f'<span class="stage-meta">{"本地优先 · 双主题工作台" if z else "Local-first · Dual-theme workbench"}</span>')
-    o.append('</div><div class="hero-preview">')
-    o.append(_shot(*hero_shots(t)))
-    o.append("</div></div></div></section>")
+    o.append('</div><p class="hero-proof">')
+    o.append(" · ".join(f"{esc(k)} <b>{esc(v)}</b>" for k, v in i["chips"]))
+    o.append("</p></div>")
+    o.append(hero_workbench(z))
+    o.append("</div></section>")
 
-    # ---- desktop release spotlight ----------------------------------------
+    # ---- 01 desktop workbench preview (real light/dark screenshot stage) ---
     preview = i.get("desktop_preview")
     if preview:
         title, body, download, note = preview
-        highlights = (
-            [
-                ("Ctrl+Shift+P", "全局命令中心", "跨视图跳转、MCP 与主题切换"),
-                ("Ctrl+B", "可折叠目录栏", "宽屏沉浸阅读不丢上下文"),
-                ("SVG Graph", "记忆关系星图", "交互探索会话与语义连边"),
-                ("13 Tools", "MCP 协作中心", "AI 客户端直连检索与整理"),
-            ]
-            if z
-            else [
-                ("Ctrl+Shift+P", "Command Palette", "Jump views, MCP hub & themes"),
-                ("Ctrl+B", "Collapsible Tree", "Wide reading without losing context"),
-                ("SVG Graph", "Relation Graph", "Explore session & semantic edges"),
-                ("13 Tools", "MCP Hub", "Direct AI client search & triage"),
-            ]
-        )
         o.append('<section class="band spotlight" id="desktop-preview"><div class="wrap">')
-        o.append('<div class="spot-grid">')
-        o.append('<div class="spot-copy">')
-        o.append(f'<p class="sec-kicker">{"桌面端发行" if z else "Desktop Release"}</p>')
+        o.append('<div class="spot-head reveal">')
         o.append(f"<h2>{title}</h2>")
         o.append(f'<p class="lede read">{body}</p>')
         o.append(f'<div class="spot-act">{download}</div>')
-        o.append(f'<p class="tiny">{note}</p>')
         o.append("</div>")
-        o.append('<div class="spot-matrix">')
-        for code_k, h_title, h_sub in highlights:
-            o.append(
-                f'<div class="spot-cell"><span class="spot-key">{esc(code_k)}</span>'
-                f"<strong>{esc(h_title)}</strong><p>{esc(h_sub)}</p></div>"
-            )
-        o.append("</div></div></div></section>")
+        o.append('<div class="stage-frame reveal">')
+        o.append(_shot(*hero_shots(t)))
+        o.append("</div>")
+        o.append(f'<p class="tiny reveal">{note}</p>')
+        o.append("</div></section>")
 
     terminal = (
         '<div class="win dark term"><div class="win-bar">'
@@ -817,13 +963,13 @@ def page_index(t: dict) -> str:
         f'<div class="win-note">{i["term_note"]}</div></div>'
     )
 
-    # ---- three kinds of query: porcelain-tinted 01/02/03 bento ------------
+    # ---- 02 three recall paths: luminous porcelain 01/02/03 bento ----------
     o.append('<section class="band alt bento-band" id="queries"><div class="wrap">')
     o.append('<div class="sec-head">')
     o.append(f'<h2 class="reveal">{i["prob_h2"]}</h2>')
     o.append(f'<p class="lede read reveal">{i["prob_lede"]}</p>')
     o.append("</div>")
-    tints = ("blue", "lav", "rose")
+    tints = ("blue", "rose", "lav")
     o.append('<div class="grid g3 bento-3 reveal">')
     for idx, (eyebrow, title, body, example, _value, _metric, _cls) in enumerate(i["prob_cards"]):
         num = f"0{idx + 1}"
@@ -840,7 +986,7 @@ def page_index(t: dict) -> str:
     o.append(f'<p class="tiny reveal">{i["prob_note"]}</p>')
     o.append("</div></section>")
 
-    # ---- quick start: 5:7 timeline + terminal workbench -------------------
+    # ---- 03 quick start: 5:7 timeline + terminal workbench -----------------
     o.append('<section class="band start-band" id="start"><div class="wrap">')
     o.append('<div class="start-grid reveal">')
     o.append('<div class="start-left">')
@@ -860,23 +1006,22 @@ def page_index(t: dict) -> str:
     )
     o.append("</div></div></div></section>")
 
-    # ---- the four facets: split header + comparison ledger ----------------
+    # ---- 04 the four facets: split header + comparison ledger --------------
     o.append('<section class="band alt spec-band" id="facets"><div class="wrap">')
     o.append('<div class="sec-head split reveal">')
-    o.append(f"<div><h2>{i['fac_h2']}</h2><p class=\"lede read\">{i['fac_lede']}</p></div>")
+    o.append(f'<div><h2>{i["fac_h2"]}</h2><p class="lede read">{i["fac_lede"]}</p></div>')
     o.append(f'<div class="sec-head-aside"><p class="tiny">{i["fac_note"]}</p></div>')
     o.append("</div>")
     o.append('<div class="reveal">')
     o.append(r_table(i["fac_head"], [list(r) for r in i["fac_rows"]]))
     o.append("</div></div></section>")
 
-    # ---- pipeline: architectural blueprint + 3 hairline columns -----------
+    # ---- 05 pipeline: modern 4-column interactive glass-card flow ----------
     o.append('<section class="band feature blueprint" id="pipeline"><div class="wrap hcenter">')
     o.append(f'<h2 class="reveal">{i["pipe_h2"]}</h2>')
     o.append(f'<p class="lede read reveal">{i["pipe_lede"]}</p>')
-    o.append('<div class="diagram reveal"><div class="dscroll">')
+    o.append('<div class="diagram arch-diagram reveal" data-arch-root>')
     o.append(diagram(t["code"]))
-    o.append("</div>")
     o.append(diagram_stack(t["code"]))
     o.append("</div>")
     o.append('<div class="pipe-notes reveal">')
@@ -887,7 +1032,7 @@ def page_index(t: dict) -> str:
         )
     o.append("</div></div></section>")
 
-    # ---- the local page: 1:2 sticky intro + 2x2 hairline matrix -----------
+    # ---- 06 local page: 1:2 sticky intro + 2x2 hairline matrix -------------
     o.append('<section class="band app-band" id="app"><div class="wrap">')
     o.append('<div class="sticky-split reveal">')
     o.append('<div class="sticky-intro">')
@@ -903,7 +1048,7 @@ def page_index(t: dict) -> str:
         )
     o.append("</div></div></div></section>")
 
-    # ---- browser extension: side-by-side frames + marker key --------------
+    # ---- 07 browser extension: framed light/dark showcase + marker key -----
     o.append('<section class="band alt ext-band" id="extension"><div class="wrap">')
     o.append(f'<h2 class="reveal">{i["shot_h2"]}</h2>')
     o.append(f'<p class="lede read reveal">{i["shot_lede"]}</p>')
@@ -925,7 +1070,7 @@ def page_index(t: dict) -> str:
     o.append(f'<p class="tiny reveal">{i["shot_note"]}</p>')
     o.append("</div></section>")
 
-    # ---- measured: unified KPI ledger strip + chart/narrative split -------
+    # ---- 08 measured: unified KPI ledger strip + chart/narrative split -----
     o.append('<section class="band evidence-band" id="measured"><div class="wrap">')
     o.append(f'<h2 class="reveal">{i["meas_h2"]}</h2>')
     o.append(f'<p class="lede read reveal">{i["meas_lede"]}</p>')
@@ -952,7 +1097,7 @@ def page_index(t: dict) -> str:
     o.append(f'<p><a class="btn secondary" href="measured{suffix}">{esc(i["meas_cta"])}</a></p>')
     o.append("</div></div></div></section>")
 
-    # ---- interfaces: 3x2 numbered architectural index ---------------------
+    # ---- 09 interfaces: 3x2 numbered architectural index -------------------
     o.append('<section class="band alt index-band" id="interfaces"><div class="wrap">')
     o.append(f'<h2 class="reveal">{i["if_h2"]}</h2>')
     o.append('<div class="grid g6 reveal">')
@@ -965,7 +1110,7 @@ def page_index(t: dict) -> str:
         )
     o.append("</div></div></section>")
 
-    # ---- faq: 2-column editorial ledger -----------------------------------
+    # ---- 10 faq: 2-column open editorial ledger ----------------------------
     o.append('<section class="band qa-band" id="faq"><div class="wrap">')
     o.append(f'<h2 class="reveal">{i["faq_h2"]}</h2>')
     o.append('<div class="qa reveal">')
@@ -973,7 +1118,7 @@ def page_index(t: dict) -> str:
         o.append(f'<div class="qa-i"><h3>{esc(q)}</h3><div class="a">{a}</div></div>')
     o.append("</div></div></section>")
 
-    # ---- boundaries: architectural 5-item ledger --------------------------
+    # ---- 11 boundaries: 5-item local-first guarantees ----------------------
     o.append('<section class="band alt promise-band" id="promises"><div class="wrap">')
     o.append(f'<h2 class="reveal">{i["bnd_h2"]}</h2>')
     o.append('<ul class="grid g5 plist reveal">')
@@ -981,7 +1126,7 @@ def page_index(t: dict) -> str:
         o.append(f"<li>{PMK}<div><h3>{esc(title)}</h3><p>{body}</p></div></li>")
     o.append("</ul></div></section>")
 
-    # ---- closing banner: contained luminous porcelain card ----------------
+    # ---- 12 closing banner: contained luminous porcelain card --------------
     o.append('<section class="band closing-band"><div class="wrap">')
     o.append('<div class="closing-card reveal">')
     o.append(f"<h2>{i['end_h2']}</h2>")
@@ -1036,20 +1181,35 @@ def page_doc(t: dict, key: str) -> str:
     order = ["quickstart", "webui", "config", "integrations", "guide", "measured"]
     at = order.index(key)
     chap_num = f"0{at + 1}"
-    doc_groups = (
+    doc_tabs = (
         [
-            ("入门与工作台", [("quickstart", "快速上手"), ("webui", "界面总览"), ("config", "模型与配置")]),
-            ("集成与参考", [("integrations", "扩展与集成"), ("guide", "命令与接口参考"), ("measured", "实测记录")]),
+            ("quickstart", "01 快速上手"),
+            ("webui", "02 界面总览"),
+            ("config", "03 模型配置"),
+            ("integrations", "04 扩展集成"),
+            ("guide", "05 命令参考"),
+            ("measured", "06 实测记录"),
         ]
         if z
         else [
-            ("Start & App", [("quickstart", "Quickstart"), ("webui", "Web UI"), ("config", "Configuration")]),
-            ("Reference & Data", [("integrations", "Integrations"), ("guide", "Command & API Guide"), ("measured", "Measured")]),
+            ("quickstart", "01 Quickstart"),
+            ("webui", "02 Web UI"),
+            ("config", "03 Config"),
+            ("integrations", "04 Integrations"),
+            ("guide", "05 Reference"),
+            ("measured", "06 Measured"),
         ]
     )
 
     o = ['<main id="main">']
-    o.append('<div class="pagehead"><div class="wrap doc-wrap">')
+    o.append('<div class="pagehead"><div class="wrap doc-shell-wrap">')
+    # Top horizontal chapter pill switcher (replaces cramped left sidebar)
+    o.append('<nav class="doc-ribbon" aria-label="' + ("文档切换" if z else "Switch documentation") + '">')
+    for slug, label in doc_tabs:
+        active = slug == key
+        cls = ' class="on" aria-current="page"' if active else ""
+        o.append(f'<a href="{slug}{suffix}.html"{cls}>{esc(label)}</a>')
+    o.append("</nav>")
     o.append(
         f'<div class="pagehead-top"><p class="breadcrumb">'
         f'<a href="index{suffix}.html">facetmark</a>'
@@ -1060,37 +1220,8 @@ def page_doc(t: dict, key: str) -> str:
     o.append(f'<h1>{esc(d["h1"])}</h1><p class="lede">{d["lede"]}</p>')
     o.append("</div></div>")
 
-    o.append('<div class="wrap doc-wrap"><div class="doc">')
-
-    # Left column: persistent site-wide docs navigation sidebar
-    o.append(
-        '<aside class="doc-sidebar" aria-label="'
-        + ("文档目录" if z else "Documentation sections")
-        + '">'
-    )
-    for g_title, g_items in doc_groups:
-        o.append(f'<div class="doc-nav-group"><div class="doc-nav-title">{esc(g_title)}</div><ul>')
-        for slug, label in g_items:
-            active = slug == key
-            cls = ' class="on" aria-current="page"' if active else ""
-            o.append(f'<li><a href="{slug}{suffix}.html"{cls}>{esc(label)}</a></li>')
-        o.append("</ul></div>")
-    o.append(
-        f'<div class="doc-side-card"><span class="doc-side-k">{"桌面安装包" if z else "Desktop App"}</span>'
-        f'<p>{"Windows x64 安装包与浏览器扩展" if z else "Windows x64 installer & extension"}</p>'
-        f'<a class="doc-side-link" href="{REPO}/releases" target="_blank" rel="noopener">'
-        f'{"前往 Releases →" if z else "GitHub Releases →"}</a></div>'
-    )
-    o.append("</aside>")
-
-    # Right column (ordered before article in narrow mobile view via CSS grid):
-    # Sticky "On this page" TOC
-    o.append(f'<aside class="toc"><details open><summary>{esc(d["toc_title"])}</summary><ol>')
-    for idx, (sid, title, _) in enumerate(d["sections"], 1):
-        o.append(f'<li><a href="#{sid}"><span class="toc-n">{idx:02d}</span><span>{esc(title)}</span></a></li>')
-    o.append("</ol></details></aside>")
-
-    # Center column: editorial reading canvas
+    # Spacious centered editorial canvas + always-visible lightweight right-edge TOC rail
+    o.append('<div class="wrap doc-shell-wrap"><div class="doc doc-editorial">')
     o.append("<article>")
     for idx, (sid, title, blocks) in enumerate(d["sections"], 1):
         companion = GUIDE_COMPANIONS.get(sid) if key == "guide" else None
@@ -1120,7 +1251,18 @@ def page_doc(t: dict, key: str) -> str:
                 f'<span>{label}</span><strong>{esc(t[dest]["h1"])}</strong></a>'
             )
     o.append("</nav>")
-    o.append("</article></div></div></main>")
+    o.append("</article>")
+
+    # Always-visible sticky right-edge TOC rail (never crowds left side)
+    o.append(
+        f'<aside class="toc toc-rail"><details open>'
+        f'<summary><span>{esc(d["toc_title"])}</span>'
+        f'<span class="toc-count">{len(d["sections"])}</span></summary><ol>'
+    )
+    for idx, (sid, title, _) in enumerate(d["sections"], 1):
+        o.append(f'<li><a href="#{sid}"><span class="toc-n">{idx:02d}</span><span>{esc(title)}</span></a></li>')
+    o.append("</ol></details></aside>")
+    o.append("</div></div></main>")
     return "".join(o)
 
 
