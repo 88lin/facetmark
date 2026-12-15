@@ -26,11 +26,6 @@ sys.path.insert(0, HERE)
 
 from content_en import EN, REPO  # noqa: E402
 from content_zh import ZH  # noqa: E402
-from showcase import (  # noqa: E402
-    bento_capabilities_html,
-    extension_showcase_html,
-    live_workbench_html,
-)
 
 
 def project_version() -> str:
@@ -101,7 +96,7 @@ def r_cb(label: str, code: str) -> str:
     """A code block with a copy button.  ``code`` is escaped, never trusted."""
     return (
         '<div class="win lite cb">'
-        '<div class="win-bar"><i></i><i></i><i></i>'
+        '<div class="win-bar">'
         f'<span class="win-name">{esc(label)}</span>'
         f'<button type="button" data-copy data-label="{esc(COPY["label"])}" '
         f'data-done="{esc(COPY["done"])}">{esc(COPY["label"])}</button></div>'
@@ -511,8 +506,6 @@ def nav_html(t: dict, page: str) -> str:
     suffix = ".zh.html" if z else ".html"
     items = [
         ("home", "index" + suffix, page == "index", False),
-        # Short label on purpose: four text items have to survive the 380px
-        # rule below, which drops the padding to 4px and the size to 0.81rem.
         ("quickstart", "quickstart" + suffix, page == "quickstart", False),
         ("webui", "webui" + suffix, page == "webui", False),
         ("config", "config" + suffix, page == "config", True),
@@ -521,7 +514,10 @@ def nav_html(t: dict, page: str) -> str:
         ("measured", "measured" + suffix, page == "measured", True),
         ("gh", REPO, False, True),
     ]
-    out = ['<nav class="top" aria-label="' + ("主导航" if z else "Main navigation") + '">']
+    out = [
+        '<nav class="top" aria-label="' + ("主导航" if z else "Main navigation") + '">'
+        '<div class="nav-links">'
+    ]
     for key, href, on, small in items:
         cls = []
         if on:
@@ -532,13 +528,18 @@ def nav_html(t: dict, page: str) -> str:
         rel = ' target="_blank" rel="noopener"' if href.startswith("http") else ""
         current = ' aria-current="page"' if on else ""
         out.append(f'<a href="{href}"{c}{rel}{current}>{esc(t["nav"][key])}</a>')
+    out.append("</div>")
+    out.append('<div class="nav-utils">')
     out.append(
-        '<details class="mobile-nav"><summary>' + ("更多" if z else "More") + "</summary><div>"
+        '<details class="mobile-nav"><summary>'
+        + ("导航" if z else "Menu")
+        + "</summary><div>"
     )
     for key, href, on, small in items:
         if small:
             current = ' aria-current="page"' if on else ""
-            out.append(f'<a href="{href}"{current}>{esc(t["nav"][key])}</a>')
+            rel = ' target="_blank" rel="noopener"' if href.startswith("http") else ""
+            out.append(f'<a href="{href}"{rel}{current}>{esc(t["nav"][key])}</a>')
     out.append("</div></details>")
     out.append(
         f'<a class="ctl" data-lang-switch href="{page}{".html" if z else ".zh.html"}" title="{esc(t["other_title"])}" '
@@ -553,20 +554,57 @@ def nav_html(t: dict, page: str) -> str:
         '<button class="ctl" type="button" data-theme-toggle '
         f'aria-label="{esc(aria)}">{THEME_ICON}</button>'
     )
-    out.append("</nav>")
+    dl_label = "下载桌面版" if z else "Download"
+    out.append(
+        f'<a class="nav-dl" href="{REPO}/releases" target="_blank" rel="noopener">{esc(dl_label)}</a>'
+    )
+    out.append("</div></nav>")
     return "".join(out)
 
 
 def foot_html(t: dict) -> str:
-    out = ['<footer class="site"><div class="wrap"><div class="foot">']
-    for heading, links in t["foot"]["cols"]:
-        out.append(f"<div><h3>{esc(heading)}</h3><ul>")
-        for label, href in links:
-            rel = ' target="_blank" rel="noopener"' if href.startswith("http") else ""
-            out.append(f'<li><a href="{href}"{rel}>{esc(label)}</a></li>')
-        out.append("</ul></div>")
-    out.append('</div><div class="foot-bar">')
+    cols = t["foot"]["cols"]
+    z = t["code"] == "zh"
+    # Three porcelain-tinted bento cards (01 blue / 02 rose / 03 lav) matching
+    # the 4 logical link groups cleanly: Start (01), Interfaces (02), and
+    # Evidence + Project paired in Card 03.
+    cards = [
+        ("01", "blue", [cols[0]]),
+        ("02", "rose", [cols[1]]),
+        ("03", "lav", cols[2:]),
+    ]
+    out = ['<footer class="site"><div class="wrap">']
+    out.append('<div class="foot-rule" aria-hidden="true"></div>')
+    out.append('<div class="foot-bento">')
+    for num, tint, group_list in cards:
+        out.append(f'<div class="foot-card" data-tint="{tint}">')
+        out.append(f'<span class="card-num" aria-hidden="true">{num}</span>')
+        if len(group_list) == 1:
+            heading, links = group_list[0]
+            out.append(f'<div class="foot-card-head"><span class="foot-tag">{esc(heading)}</span></div>')
+            out.append('<ul class="foot-list">')
+            for label, href in links:
+                rel = ' target="_blank" rel="noopener"' if href.startswith("http") else ""
+                out.append(f'<li><a href="{href}"{rel}>{esc(label)}</a></li>')
+            out.append("</ul>")
+        else:
+            out.append('<div class="foot-subgrid">')
+            for heading, links in group_list:
+                out.append(f'<div><div class="foot-card-head"><span class="foot-tag">{esc(heading)}</span></div>')
+                out.append('<ul class="foot-list">')
+                for label, href in links:
+                    rel = ' target="_blank" rel="noopener"' if href.startswith("http") else ""
+                    out.append(f'<li><a href="{href}"{rel}>{esc(label)}</a></li>')
+                out.append("</ul></div>")
+            out.append("</div>")
+        out.append("</div>")
+    out.append("</div>")
+    out.append('<div class="foot-bar"><div class="foot-meta">')
+    out.append('<span class="foot-dot" aria-hidden="true"></span>')
     out += [f"<span>{esc(x)}</span>" for x in t["foot"]["bar"]]
+    out.append("</div>")
+    top_label = "回到顶部 ↑" if z else "Back to top ↑"
+    out.append(f'<a class="foot-top" href="#main">{esc(top_label)}</a>')
     out.append("</div></div></footer>")
     return "".join(out)
 
@@ -628,7 +666,7 @@ def shell(t: dict, page: str, body: str) -> str:
         # that was that the icon had not been changed, so it is now the file
         # itself with only the title and aria-label renamed.
         '<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">\n'
-        '<link rel="mask-icon" href="assets/favicon.svg" color="#2563eb">\n'
+        '<link rel="mask-icon" href="assets/favicon.svg" color="#71519b">\n'
         # No font request. The stacks in style.css are system faces, which is
         # what the reference site ships and what keeps the page correct with
         # no network. See `TestTheFontPolicy` in tests/test_web.py.
@@ -643,6 +681,7 @@ def shell(t: dict, page: str, body: str) -> str:
         "<noscript><style>.reveal{opacity:1;transform:none}"
         ".bar-fill{width:var(--w);transition:none}</style></noscript>\n"
         f"<script>{THEME_BOOT}</script>\n"
+        f"{hero_preload(t) if page == 'index' else ''}"
         "</head>\n<body>\n"
         f'<a class="skip" href="#main">{esc(t["skip"])}</a>\n'
         '<div class="progress" aria-hidden="true"></div>\n'
@@ -695,36 +734,76 @@ def _shot(item: tuple, dark: tuple | None = None) -> str:
 
 def page_index(t: dict) -> str:
     i = t["index"]
-    z = t["code"] == "zh"
     lab = t["term_labels"]
+    z = t["code"] == "zh"
+    suffix = ".zh.html" if z else ".html"
     o: list[str] = ['<main id="main">']
 
-    # ---- centered editorial hero + live interactive product stage ---------
-    badge_text = (
-        "v@@VERSION@@ · 本地优先记忆书签引擎 & 13 工具 MCP 中心"
-        if z
-        else "v@@VERSION@@ · Local-First Memory Engine & 13-Tool MCP Hub"
-    )
-    o.append('<section class="hero"><div class="hero-stage">')
+    # ---- 00 hero: centered editorial masthead + full-width product stage ---
+    o.append('<section class="hero"><div class="hero-inner">')
     o.append('<div class="hero-copy">')
-    o.append(f'<div class="hero-pill"><span class="hero-dot" aria-hidden="true"></span><span>{badge_text}</span></div>')
+    o.append(f'<p class="hero-kicker"><span class="kicker-dot" aria-hidden="true"></span>{esc(i["kicker"])}</p>')
     o.append(f"<h1>{i['h1']}</h1>")
     o.append(f'<p class="lede">{i["lede"]}</p>')
     o.append('<div class="cta">')
-    for idx, (label, href, _primary) in enumerate(i["cta"][:2]):
+    for idx, (label, href, primary) in enumerate(i["cta"]):
         rel = ' target="_blank" rel="noopener"' if href.startswith("http") else ""
-        cls = "btn primary" if idx == 0 else "btn"
-        o.append(f'<a class="{cls}" href="{href}"{rel}>{esc(label)}</a>')
-    o.append('</div><div class="hero-specs">')
+        if idx == 0 and primary:
+            bcls = "btn primary"
+        elif idx == 1:
+            bcls = "btn secondary"
+        else:
+            bcls = "btn ghost"
+        o.append(f'<a class="{bcls}" href="{href}"{rel}>{esc(label)}</a>')
+    o.append('</div><div class="spec-strip">')
     for k, v in i["chips"]:
-        o.append(f'<span class="spec-pill">{esc(k)} <b>{esc(v)}</b></span>')
-    o.append("</div></div>")
-    o.append(live_workbench_html(z))
-    o.append("</div></section>")
+        o.append(f'<div class="spec-item"><span class="spec-k">{esc(k)}</span><b>{esc(v)}</b></div>')
+    o.append('</div></div>')
+    o.append('<div class="hero-stage"><div class="stage-chrome" aria-hidden="true">')
+    o.append('<span class="stage-label">facetmark · workbench</span>')
+    o.append(f'<span class="stage-meta">{"本地优先 · 双主题工作台" if z else "Local-first · Dual-theme workbench"}</span>')
+    o.append('</div><div class="hero-preview">')
+    o.append(_shot(*hero_shots(t)))
+    o.append("</div></div></div></section>")
+
+    # ---- desktop release spotlight ----------------------------------------
+    preview = i.get("desktop_preview")
+    if preview:
+        title, body, download, note = preview
+        highlights = (
+            [
+                ("Ctrl+Shift+P", "全局命令中心", "跨视图跳转、MCP 与主题切换"),
+                ("Ctrl+B", "可折叠目录栏", "宽屏沉浸阅读不丢上下文"),
+                ("SVG Graph", "记忆关系星图", "交互探索会话与语义连边"),
+                ("13 Tools", "MCP 协作中心", "AI 客户端直连检索与整理"),
+            ]
+            if z
+            else [
+                ("Ctrl+Shift+P", "Command Palette", "Jump views, MCP hub & themes"),
+                ("Ctrl+B", "Collapsible Tree", "Wide reading without losing context"),
+                ("SVG Graph", "Relation Graph", "Explore session & semantic edges"),
+                ("13 Tools", "MCP Hub", "Direct AI client search & triage"),
+            ]
+        )
+        o.append('<section class="band spotlight" id="desktop-preview"><div class="wrap">')
+        o.append('<div class="spot-grid">')
+        o.append('<div class="spot-copy">')
+        o.append(f'<p class="sec-kicker">{"桌面端发行" if z else "Desktop Release"}</p>')
+        o.append(f"<h2>{title}</h2>")
+        o.append(f'<p class="lede read">{body}</p>')
+        o.append(f'<div class="spot-act">{download}</div>')
+        o.append(f'<p class="tiny">{note}</p>')
+        o.append("</div>")
+        o.append('<div class="spot-matrix">')
+        for code_k, h_title, h_sub in highlights:
+            o.append(
+                f'<div class="spot-cell"><span class="spot-key">{esc(code_k)}</span>'
+                f"<strong>{esc(h_title)}</strong><p>{esc(h_sub)}</p></div>"
+            )
+        o.append("</div></div></div></section>")
 
     terminal = (
         '<div class="win dark term"><div class="win-bar">'
-        "<i></i><i></i><i></i>"
         f'<span class="win-name">{esc(i["term_title"])}</span>'
         '<span class="pad"></span></div>'
         f'<div class="term-body" id="term-body"'
@@ -738,15 +817,21 @@ def page_index(t: dict) -> str:
         f'<div class="win-note">{i["term_note"]}</div></div>'
     )
 
-    # ---- asymmetric bento capabilities + three kinds of query -------------
-    o.append('<section class="band alt" id="queries"><div class="wrap">')
+    # ---- three kinds of query: porcelain-tinted 01/02/03 bento ------------
+    o.append('<section class="band alt bento-band" id="queries"><div class="wrap">')
+    o.append('<div class="sec-head">')
     o.append(f'<h2 class="reveal">{i["prob_h2"]}</h2>')
     o.append(f'<p class="lede read reveal">{i["prob_lede"]}</p>')
-    o.append(bento_capabilities_html(z))
-    o.append('<div class="grid g3 reveal" style="margin-top:var(--sp-5)">')
-    for _eyebrow, title, body, example, _value, _metric, _cls in i["prob_cards"]:
+    o.append("</div>")
+    tints = ("blue", "lav", "rose")
+    o.append('<div class="grid g3 bento-3 reveal">')
+    for idx, (eyebrow, title, body, example, _value, _metric, _cls) in enumerate(i["prob_cards"]):
+        num = f"0{idx + 1}"
+        tint = tints[idx % len(tints)]
         o.append(
-            '<article class="card">'
+            f'<article class="card tint-bento" data-tint="{tint}">'
+            f'<span class="card-num" aria-hidden="true">{num}</span>'
+            f'<span class="bento-tag">{esc(eyebrow)}</span>'
             f"<h3>{title}</h3><p>{body}</p>"
             f'<p class="ex">{example}</p>'
             "</article>"
@@ -755,24 +840,17 @@ def page_index(t: dict) -> str:
     o.append(f'<p class="tiny reveal">{i["prob_note"]}</p>')
     o.append("</div></section>")
 
-    # ---- quick start + desktop release card -------------------------------
-    preview = i.get("desktop_preview")
-    o.append('<section class="band" id="start"><div class="wrap">')
-    o.append(f'<h2 class="reveal">{i["qs_h2"]}</h2>')
-    o.append(f'<p class="lede read reveal">{i["qs_lede"]}</p>')
-    o.append('<div class="grid g2 reveal"><div>')
+    # ---- quick start: 5:7 timeline + terminal workbench -------------------
+    o.append('<section class="band start-band" id="start"><div class="wrap">')
+    o.append('<div class="start-grid reveal">')
+    o.append('<div class="start-left">')
+    o.append(f"<h2>{i['qs_h2']}</h2>")
+    o.append(f'<p class="lede">{i["qs_lede"]}</p>')
+    o.append('<ol class="steps">' + "".join(f"<li>{s}</li>" for s in i["qs_steps"]) + "</ol>")
+    o.append("</div>")
+    o.append('<div class="start-right">')
     o.append(r_cb("shell", i["qs_code"]))
     o.append(f'<div class="callout"><p>{i["qs_offline"]}</p></div>')
-    if preview:
-        d_title, d_body, d_download, d_note = preview
-        o.append(
-            f'<div class="card release-card" id="desktop-preview">'
-            f"<h3>{d_title}</h3><p>{d_body}</p>"
-            f'<p class="release-link">{d_download}</p>'
-            f'<p class="tiny">{d_note}</p></div>'
-        )
-    o.append("</div><div>")
-    o.append('<ol class="steps">' + "".join(f"<li>{s}</li>" for s in i["qs_steps"]) + "</ol>")
     o.append(
         '<details class="demo-details"><summary>'
         + ("查看离线演示输出" if z else "See the offline demo output")
@@ -780,27 +858,20 @@ def page_index(t: dict) -> str:
         + terminal
         + "</details>"
     )
-    o.append("</div></div>")
-    o.append("</div></section>")
+    o.append("</div></div></div></section>")
 
-    # ---- the four facets --------------------------------------------------
-    o.append('<section class="band alt" id="facets"><div class="wrap">')
-    o.append(f'<p class="seclabel">{esc(i["fac_label"])}</p>')
-    o.append(f'<h2 class="reveal">{i["fac_h2"]}</h2>')
-    o.append(f'<p class="lede read reveal">{i["fac_lede"]}</p>')
+    # ---- the four facets: split header + comparison ledger ----------------
+    o.append('<section class="band alt spec-band" id="facets"><div class="wrap">')
+    o.append('<div class="sec-head split reveal">')
+    o.append(f"<div><h2>{i['fac_h2']}</h2><p class=\"lede read\">{i['fac_lede']}</p></div>")
+    o.append(f'<div class="sec-head-aside"><p class="tiny">{i["fac_note"]}</p></div>')
+    o.append("</div>")
     o.append('<div class="reveal">')
     o.append(r_table(i["fac_head"], [list(r) for r in i["fac_rows"]]))
-    o.append("</div>")
-    o.append(f'<p class="tiny reveal">{i["fac_note"]}</p>')
-    o.append("</div></section>")
+    o.append("</div></div></section>")
 
-    # ---- pipeline ---------------------------------------------------------
-    # one of two feature bands. Ten sections of the same paper colour and the
-    # same left-aligned header shape is what made the page read as one flat
-    # sheet; this is the mid-page breath. It used to invert the palette here;
-    # it is now the third step of the same paper ladder.
-    o.append('<section class="band feature" id="pipeline"><div class="wrap hcenter">')
-    o.append(f'<p class="seclabel">{esc(i["pipe_label"])}</p>')
+    # ---- pipeline: architectural blueprint + 3 hairline columns -----------
+    o.append('<section class="band feature blueprint" id="pipeline"><div class="wrap hcenter">')
     o.append(f'<h2 class="reveal">{i["pipe_h2"]}</h2>')
     o.append(f'<p class="lede read reveal">{i["pipe_lede"]}</p>')
     o.append('<div class="diagram reveal"><div class="dscroll">')
@@ -808,36 +879,39 @@ def page_index(t: dict) -> str:
     o.append("</div>")
     o.append(diagram_stack(t["code"]))
     o.append("</div>")
-    o.append('<div class="grid g3 reveal" style="margin-top:var(--sp-5)">')
-    for title, body in i["pipe_after"]:
-        o.append(f'<article class="card"><h3>{esc(title)}</h3><p>{body}</p></article>')
+    o.append('<div class="pipe-notes reveal">')
+    for idx, (title, body) in enumerate(i["pipe_after"]):
+        o.append(
+            f'<div class="pipe-note"><span class="pipe-idx">0{idx + 1}</span>'
+            f"<h3>{esc(title)}</h3><p>{body}</p></div>"
+        )
     o.append("</div></div></section>")
 
-    # ---- the local page ---------------------------------------------------
-    # Placed before the extension band because this is the surface a reader can
-    # use without installing anything else, and the bands after it flip their
-    # `alt` tint to keep the page alternating.
-    o.append('<section class="band" id="app"><div class="wrap">')
-    o.append(f'<p class="seclabel">{esc(i["app_label"])}</p>')
-    o.append(f'<h2 class="reveal">{i["app_h2"]}</h2>')
-    o.append(f'<p class="lede read reveal">{i["app_lede"]}</p>')
-    o.append('<div class="grid g3 reveal">')
-    for title, body in i["app_points"]:
-        o.append(f'<article class="card"><h3>{esc(title)}</h3><p>{body}</p></article>')
+    # ---- the local page: 1:2 sticky intro + 2x2 hairline matrix -----------
+    o.append('<section class="band app-band" id="app"><div class="wrap">')
+    o.append('<div class="sticky-split reveal">')
+    o.append('<div class="sticky-intro">')
+    o.append(f"<h2>{i['app_h2']}</h2>")
+    o.append(f'<p class="lede">{i["app_lede"]}</p>')
+    o.append(f'<p class="intro-cta"><a class="btn primary" href="quickstart{suffix}">{esc(i["app_cta"])}</a></p>')
     o.append("</div>")
-    suffix = ".zh.html" if t["code"] == "zh" else ".html"
-    o.append(
-        f'<p class="reveal" style="margin-top:var(--sp-5)">'
-        f'<a class="btn primary" href="quickstart{suffix}">{esc(i["app_cta"])}</a></p>'
-    )
-    o.append("</div></section>")
+    o.append('<div class="feature-matrix">')
+    for idx, (title, body) in enumerate(i["app_points"]):
+        o.append(
+            f'<article class="matrix-cell"><span class="matrix-idx">0{idx + 1}</span>'
+            f"<h3>{esc(title)}</h3><p>{body}</p></article>"
+        )
+    o.append("</div></div></div></section>")
 
-    # ---- screenshots ------------------------------------------------------
-    o.append('<section class="band alt" id="extension"><div class="wrap">')
-    o.append(f'<p class="seclabel">{esc(i["shot_label"])}</p>')
+    # ---- browser extension: side-by-side frames + marker key --------------
+    o.append('<section class="band alt ext-band" id="extension"><div class="wrap">')
     o.append(f'<h2 class="reveal">{i["shot_h2"]}</h2>')
     o.append(f'<p class="lede read reveal">{i["shot_lede"]}</p>')
-    o.append(extension_showcase_html(z))
+    o.append('<div class="grid gext reveal">')
+    o.append(_shot(i["shots"][0], i["shot_dark"]))
+    o.append('<div class="ecol">')
+    o.append(_shot(i["shots"][1], i["shot_dark_opts"]))
+    o.append("</div></div>")
     legend_title, legend_items = i["shot_legend"]
     o.append(f'<div class="mlegend wide reveal"><h3>{esc(legend_title)}</h3><ul class="mlist">')
     for kind, label, desc in legend_items:
@@ -851,20 +925,19 @@ def page_index(t: dict) -> str:
     o.append(f'<p class="tiny reveal">{i["shot_note"]}</p>')
     o.append("</div></section>")
 
-    # ---- measured ---------------------------------------------------------
-    o.append('<section class="band" id="measured"><div class="wrap">')
-    o.append(f'<p class="seclabel">{esc(i["meas_label"])}</p>')
+    # ---- measured: unified KPI ledger strip + chart/narrative split -------
+    o.append('<section class="band evidence-band" id="measured"><div class="wrap">')
     o.append(f'<h2 class="reveal">{i["meas_h2"]}</h2>')
     o.append(f'<p class="lede read reveal">{i["meas_lede"]}</p>')
-    o.append('<div class="grid g3 reveal" style="margin-bottom:var(--sp-5)">')
+    o.append('<div class="kpi-ledger reveal">')
     for v, k, cls in i["meas_stats"]:
         o.append(
-            f'<div class="stat">'
+            '<div class="stat">'
             f'<div class="v{" " + cls if cls else ""}">{esc(v)}</div>'
             f'<div class="k">{esc(k)}</div></div>'
         )
     o.append("</div>")
-    o.append('<div class="grid g2"><div>')
+    o.append('<div class="grid g2 evidence-split"><div>')
     o.append(f"<h3>{esc(i['meas_bars_title'])}</h3>")
     o.append('<div class="bars">')
     for label, val, pct, win in i["meas_bars"]:
@@ -874,57 +947,53 @@ def page_index(t: dict) -> str:
             f'style="--w:{pct}%"></div></div>'
             f'<div class="vv">{esc(val)}</div></div>'
         )
-    o.append("</div></div><div class='reveal'>")
+    o.append("</div></div><div class=\"reveal\">")
     o.append(i["meas_body"])
-    suffix = ".zh.html" if t["code"] == "zh" else ".html"
-    o.append(f'<p><a class="btn" href="measured{suffix}">{esc(i["meas_cta"])}</a></p>')
+    o.append(f'<p><a class="btn secondary" href="measured{suffix}">{esc(i["meas_cta"])}</a></p>')
     o.append("</div></div></div></section>")
 
-    # ---- interfaces -------------------------------------------------------
-    o.append('<section class="band alt" id="interfaces"><div class="wrap">')
-    o.append(f'<p class="seclabel">{esc(i["if_label"])}</p>')
+    # ---- interfaces: 3x2 numbered architectural index ---------------------
+    o.append('<section class="band alt index-band" id="interfaces"><div class="wrap">')
     o.append(f'<h2 class="reveal">{i["if_h2"]}</h2>')
     o.append('<div class="grid g6 reveal">')
-    for _slug, title, body, href, cta in i["if_cards"]:
+    for idx, (_slug, title, body, href, cta) in enumerate(i["if_cards"]):
         rel = ' target="_blank" rel="noopener"' if href.startswith("http") else ""
         o.append(
-            f'<article class="card"><h3>{esc(title)}</h3><p>{body}</p>'
-            f'<p><a href="{href}"{rel}>{esc(cta)} \u2192</a></p></article>'
+            f'<article class="card if-card"><span class="if-idx">0{idx + 1}</span>'
+            f"<h3>{esc(title)}</h3><p>{body}</p>"
+            f'<p class="if-link"><a href="{href}"{rel}>{esc(cta)} \u2192</a></p></article>'
         )
     o.append("</div></div></section>")
 
-    # ---- faq --------------------------------------------------------------
-    o.append('<section class="band" id="faq"><div class="wrap">')
-    o.append(f'<p class="seclabel">{esc(i["faq_label"])}</p>')
+    # ---- faq: 2-column editorial ledger -----------------------------------
+    o.append('<section class="band qa-band" id="faq"><div class="wrap">')
     o.append(f'<h2 class="reveal">{i["faq_h2"]}</h2>')
     o.append('<div class="qa reveal">')
     for q, a in i["faq"]:
         o.append(f'<div class="qa-i"><h3>{esc(q)}</h3><div class="a">{a}</div></div>')
     o.append("</div></div></section>")
 
-    # ---- boundaries -------------------------------------------------------
-    o.append('<section class="band alt" id="promises"><div class="wrap">')
-    o.append(f'<p class="seclabel">{esc(i["bnd_label"])}</p>')
+    # ---- boundaries: architectural 5-item ledger --------------------------
+    o.append('<section class="band alt promise-band" id="promises"><div class="wrap">')
     o.append(f'<h2 class="reveal">{i["bnd_h2"]}</h2>')
     o.append('<ul class="grid g5 plist reveal">')
     for title, body in i["bnd"]:
         o.append(f"<li>{PMK}<div><h3>{esc(title)}</h3><p>{body}</p></div></li>")
     o.append("</ul></div></section>")
 
-    # ---- end --------------------------------------------------------------
-    o.append('<section class="band closing"><div class="wrap"><div class="cta-panel center hcenter reveal">')
-    o.append(f'<h2>{i["end_h2"]}</h2>')
-    o.append(f'<p class="lede" style="max-width:640px">{i["end_p"]}</p>')
-    o.append('<div class="cta" style="justify-content:center">')
-    for label, href, primary in i["end_cta"]:
+    # ---- closing banner: contained luminous porcelain card ----------------
+    o.append('<section class="band closing-band"><div class="wrap">')
+    o.append('<div class="closing-card reveal">')
+    o.append(f"<h2>{i['end_h2']}</h2>")
+    o.append(f'<p class="lede">{i["end_p"]}</p>')
+    o.append('<div class="cta">')
+    for idx, (label, href, primary) in enumerate(i["end_cta"]):
         rel = ' target="_blank" rel="noopener"' if href.startswith("http") else ""
-        o.append(
-            f'<a class="btn{" primary" if primary else ""}" href="{href}"{rel}>{esc(label)}</a>'
-        )
+        bcls = "btn primary" if primary else "btn secondary"
+        o.append(f'<a class="{bcls}" href="{href}"{rel}>{esc(label)}</a>')
     o.append("</div></div></div></section>")
 
     o.append("</main>")
-    # Headings carry the hierarchy; repeated eyebrow labels add no navigation.
     return re.sub(r'<p class="seclabel">.*?</p>', "", "".join(o))
 
 
@@ -962,21 +1031,68 @@ GUIDE_COMPANIONS = {
 
 def page_doc(t: dict, key: str) -> str:
     d = t[key]
-    o = ['<main id="main">']
-    o.append(
-        f'<div class="pagehead"><div class="wrap"><p class="breadcrumb"><a href="index{".zh" if t["code"] == "zh" else ""}.html">facetmark</a> / {esc(t["nav"][key])}</p><h1>{esc(d["h1"])}</h1>'
-        f'<p class="lede">{d["lede"]}</p></div></div>'
+    z = t["code"] == "zh"
+    suffix = ".zh" if z else ""
+    order = ["quickstart", "webui", "config", "integrations", "guide", "measured"]
+    at = order.index(key)
+    chap_num = f"0{at + 1}"
+    doc_groups = (
+        [
+            ("入门与工作台", [("quickstart", "快速上手"), ("webui", "界面总览"), ("config", "模型与配置")]),
+            ("集成与参考", [("integrations", "扩展与集成"), ("guide", "命令与接口参考"), ("measured", "实测记录")]),
+        ]
+        if z
+        else [
+            ("Start & App", [("quickstart", "Quickstart"), ("webui", "Web UI"), ("config", "Configuration")]),
+            ("Reference & Data", [("integrations", "Integrations"), ("guide", "Command & API Guide"), ("measured", "Measured")]),
+        ]
     )
-    o.append('<div class="wrap"><div class="doc">')
 
+    o = ['<main id="main">']
+    o.append('<div class="pagehead"><div class="wrap doc-wrap">')
+    o.append(
+        f'<div class="pagehead-top"><p class="breadcrumb">'
+        f'<a href="index{suffix}.html">facetmark</a>'
+        f'<span class="bc-sep" aria-hidden="true">/</span>'
+        f'<span>{esc(t["nav"][key])}</span></p>'
+        f'<span class="doc-chap">DOC {chap_num} · {len(d["sections"])} {"节" if z else "sections"}</span></div>'
+    )
+    o.append(f'<h1>{esc(d["h1"])}</h1><p class="lede">{d["lede"]}</p>')
+    o.append("</div></div>")
+
+    o.append('<div class="wrap doc-wrap"><div class="doc">')
+
+    # Left column: persistent site-wide docs navigation sidebar
+    o.append(
+        '<aside class="doc-sidebar" aria-label="'
+        + ("文档目录" if z else "Documentation sections")
+        + '">'
+    )
+    for g_title, g_items in doc_groups:
+        o.append(f'<div class="doc-nav-group"><div class="doc-nav-title">{esc(g_title)}</div><ul>')
+        for slug, label in g_items:
+            active = slug == key
+            cls = ' class="on" aria-current="page"' if active else ""
+            o.append(f'<li><a href="{slug}{suffix}.html"{cls}>{esc(label)}</a></li>')
+        o.append("</ul></div>")
+    o.append(
+        f'<div class="doc-side-card"><span class="doc-side-k">{"桌面安装包" if z else "Desktop App"}</span>'
+        f'<p>{"Windows x64 安装包与浏览器扩展" if z else "Windows x64 installer & extension"}</p>'
+        f'<a class="doc-side-link" href="{REPO}/releases" target="_blank" rel="noopener">'
+        f'{"前往 Releases →" if z else "GitHub Releases →"}</a></div>'
+    )
+    o.append("</aside>")
+
+    # Right column (ordered before article in narrow mobile view via CSS grid):
+    # Sticky "On this page" TOC
     o.append(f'<aside class="toc"><details open><summary>{esc(d["toc_title"])}</summary><ol>')
-    for sid, title, _ in d["sections"]:
-        o.append(f'<li><a href="#{sid}">{esc(title)}</a></li>')
+    for idx, (sid, title, _) in enumerate(d["sections"], 1):
+        o.append(f'<li><a href="#{sid}"><span class="toc-n">{idx:02d}</span><span>{esc(title)}</span></a></li>')
     o.append("</ol></details></aside>")
 
+    # Center column: editorial reading canvas
     o.append("<article>")
-    suffix = ".zh" if t["code"] == "zh" else ""
-    for sid, title, blocks in d["sections"]:
+    for idx, (sid, title, blocks) in enumerate(d["sections"], 1):
         companion = GUIDE_COMPANIONS.get(sid) if key == "guide" else None
         back = ""
         if companion:
@@ -985,24 +1101,23 @@ def page_doc(t: dict, key: str) -> str:
                 f'<a href="{companion}{suffix}.html">{esc(t[companion]["h1"])}</a></p>'
             )
         o.append(
-            f'<section id="{sid}"><h2>{esc(title)}'
+            f'<section id="{sid}"><h2><span class="n">{idx:02d}</span><span>{esc(title)}</span>'
             f'<a class="anchor-link" href="#{sid}" aria-label="{esc(title)}">#</a></h2>{r_blocks(blocks)}{back}</section>'
         )
-    order = ["quickstart", "webui", "config", "integrations", "guide", "measured"]
-    at = order.index(key)
     o.append(
         '<nav class="doc-next" aria-label="'
-        + ("文档导航" if t["code"] == "zh" else "Documentation navigation")
+        + ("文档导航" if z else "Documentation navigation")
         + '">'
     )
-    for offset, label in [
-        (-1, "上一篇" if t["code"] == "zh" else "Previous"),
-        (1, "下一篇" if t["code"] == "zh" else "Next"),
+    for offset, label, dcls in [
+        (-1, "← 上一篇" if z else "← Previous", "prev"),
+        (1, "下一篇 →" if z else "Next →", "next"),
     ]:
         if 0 <= at + offset < len(order):
             dest = order[at + offset]
             o.append(
-                f'<a href="{dest}{suffix}.html"><span>{label}</span><strong>{esc(t[dest]["h1"])}</strong></a>'
+                f'<a class="doc-next-card {dcls}" href="{dest}{suffix}.html">'
+                f'<span>{label}</span><strong>{esc(t[dest]["h1"])}</strong></a>'
             )
     o.append("</nav>")
     o.append("</article></div></div></main>")
