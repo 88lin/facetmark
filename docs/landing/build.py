@@ -26,6 +26,11 @@ sys.path.insert(0, HERE)
 
 from content_en import EN, REPO  # noqa: E402
 from content_zh import ZH  # noqa: E402
+from showcase import (  # noqa: E402
+    bento_capabilities_html,
+    extension_showcase_html,
+    live_workbench_html,
+)
 
 
 def project_version() -> str:
@@ -623,7 +628,7 @@ def shell(t: dict, page: str, body: str) -> str:
         # that was that the icon had not been changed, so it is now the file
         # itself with only the title and aria-label renamed.
         '<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">\n'
-        '<link rel="mask-icon" href="assets/favicon.svg" color="#71519b">\n'
+        '<link rel="mask-icon" href="assets/favicon.svg" color="#2563eb">\n'
         # No font request. The stacks in style.css are system faces, which is
         # what the reference site ships and what keeps the page correct with
         # no network. See `TestTheFontPolicy` in tests/test_web.py.
@@ -638,7 +643,6 @@ def shell(t: dict, page: str, body: str) -> str:
         "<noscript><style>.reveal{opacity:1;transform:none}"
         ".bar-fill{width:var(--w);transition:none}</style></noscript>\n"
         f"<script>{THEME_BOOT}</script>\n"
-        f"{hero_preload(t) if page == 'index' else ''}"
         "</head>\n<body>\n"
         f'<a class="skip" href="#main">{esc(t["skip"])}</a>\n'
         '<div class="progress" aria-hidden="true"></div>\n'
@@ -691,30 +695,33 @@ def _shot(item: tuple, dark: tuple | None = None) -> str:
 
 def page_index(t: dict) -> str:
     i = t["index"]
+    z = t["code"] == "zh"
     lab = t["term_labels"]
     o: list[str] = ['<main id="main">']
 
-    # ---- hero -------------------------------------------------------------
-    o.append('<section class="hero"><div class="hero-inner"><div>')
+    # ---- centered editorial hero + live interactive product stage ---------
+    badge_text = (
+        "v@@VERSION@@ · 本地优先记忆书签引擎 & 13 工具 MCP 中心"
+        if z
+        else "v@@VERSION@@ · Local-First Memory Engine & 13-Tool MCP Hub"
+    )
+    o.append('<section class="hero"><div class="hero-stage">')
+    o.append('<div class="hero-copy">')
+    o.append(f'<div class="hero-pill"><span class="hero-dot" aria-hidden="true"></span><span>{badge_text}</span></div>')
     o.append(f"<h1>{i['h1']}</h1>")
     o.append(f'<p class="lede">{i["lede"]}</p>')
     o.append('<div class="cta">')
-    for label, href, primary in i["cta"]:
+    for idx, (label, href, _primary) in enumerate(i["cta"][:2]):
         rel = ' target="_blank" rel="noopener"' if href.startswith("http") else ""
-        o.append(
-            f'<a class="btn{" primary" if primary else ""}" href="{href}"{rel}>{esc(label)}</a>'
-        )
-    o.append('</div><div class="chips">')
+        cls = "btn primary" if idx == 0 else "btn"
+        o.append(f'<a class="{cls}" href="{href}"{rel}>{esc(label)}</a>')
+    o.append('</div><div class="hero-specs">')
     for k, v in i["chips"]:
-        o.append(f'<span class="chip">{esc(k)} <b>{esc(v)}</b></span>')
-    o.append('</div></div><div class="hero-preview">')
-    o.append(_shot(*hero_shots(t)))
-    o.append("</div></div></section>")
-    preview = i.get('desktop_preview')
-    if preview:
-        title, body, download, note = preview
-        o.append('<section class="band" id="desktop-preview"><div class="wrap">')
-        o.append(f'<h2>{title}</h2><p class="lede read">{body}</p><p>{download}</p><p class="tiny">{note}</p></div></section>')
+        o.append(f'<span class="spec-pill">{esc(k)} <b>{esc(v)}</b></span>')
+    o.append("</div></div>")
+    o.append(live_workbench_html(z))
+    o.append("</div></section>")
+
     terminal = (
         '<div class="win dark term"><div class="win-bar">'
         "<i></i><i></i><i></i>"
@@ -731,11 +738,12 @@ def page_index(t: dict) -> str:
         f'<div class="win-note">{i["term_note"]}</div></div>'
     )
 
-    # ---- three kinds of query --------------------------------------------
+    # ---- asymmetric bento capabilities + three kinds of query -------------
     o.append('<section class="band alt" id="queries"><div class="wrap">')
     o.append(f'<h2 class="reveal">{i["prob_h2"]}</h2>')
     o.append(f'<p class="lede read reveal">{i["prob_lede"]}</p>')
-    o.append('<div class="grid g3 reveal">')
+    o.append(bento_capabilities_html(z))
+    o.append('<div class="grid g3 reveal" style="margin-top:var(--sp-5)">')
     for _eyebrow, title, body, example, _value, _metric, _cls in i["prob_cards"]:
         o.append(
             '<article class="card">'
@@ -747,24 +755,32 @@ def page_index(t: dict) -> str:
     o.append(f'<p class="tiny reveal">{i["prob_note"]}</p>')
     o.append("</div></section>")
 
-    # ---- quick start ------------------------------------------------------
+    # ---- quick start + desktop release card -------------------------------
+    preview = i.get("desktop_preview")
     o.append('<section class="band" id="start"><div class="wrap">')
-    o.append(f'<p class="seclabel">{esc(i["qs_label"])}</p>')
     o.append(f'<h2 class="reveal">{i["qs_h2"]}</h2>')
     o.append(f'<p class="lede read reveal">{i["qs_lede"]}</p>')
     o.append('<div class="grid g2 reveal"><div>')
     o.append(r_cb("shell", i["qs_code"]))
     o.append(f'<div class="callout"><p>{i["qs_offline"]}</p></div>')
+    if preview:
+        d_title, d_body, d_download, d_note = preview
+        o.append(
+            f'<div class="card release-card" id="desktop-preview">'
+            f"<h3>{d_title}</h3><p>{d_body}</p>"
+            f'<p class="release-link">{d_download}</p>'
+            f'<p class="tiny">{d_note}</p></div>'
+        )
     o.append("</div><div>")
     o.append('<ol class="steps">' + "".join(f"<li>{s}</li>" for s in i["qs_steps"]) + "</ol>")
-    o.append("</div></div>")
     o.append(
         '<details class="demo-details"><summary>'
-        + ("查看离线演示输出" if t["code"] == "zh" else "See the offline demo output")
+        + ("查看离线演示输出" if z else "See the offline demo output")
         + "</summary>"
         + terminal
         + "</details>"
     )
+    o.append("</div></div>")
     o.append("</div></section>")
 
     # ---- the four facets --------------------------------------------------
@@ -821,18 +837,7 @@ def page_index(t: dict) -> str:
     o.append(f'<p class="seclabel">{esc(i["shot_label"])}</p>')
     o.append(f'<h2 class="reveal">{i["shot_h2"]}</h2>')
     o.append(f'<p class="lede read reveal">{i["shot_lede"]}</p>')
-    # Two frames, not three. The popup frame swaps its own image with the site
-    # theme, so "it follows your dark mode" is still shown without spending a
-    # third of the band on the same content twice. The freed column explains
-    # what the markers on a result row mean.
-    o.append('<div class="grid gext reveal">')
-    o.append(_shot(i["shots"][0], i["shot_dark"]))
-    o.append('<div class="ecol">')
-    o.append(_shot(i["shots"][1], i["shot_dark_opts"]))
-    o.append("</div></div>")
-    # The legend spans the full band instead of sitting under the options
-    # frame. Stacked in the right column it left the popup column 299px short
-    # of the band floor (31% of the band) with nothing in it.
+    o.append(extension_showcase_html(z))
     legend_title, legend_items = i["shot_legend"]
     o.append(f'<div class="mlegend wide reveal"><h3>{esc(legend_title)}</h3><ul class="mlist">')
     for kind, label, desc in legend_items:
@@ -907,16 +912,16 @@ def page_index(t: dict) -> str:
     o.append("</ul></div></section>")
 
     # ---- end --------------------------------------------------------------
-    o.append('<section class="band feature"><div class="wrap center hcenter">')
-    o.append(f'<h2 class="reveal">{i["end_h2"]}</h2>')
-    o.append(f'<p class="lede reveal" style="max-width:640px">{i["end_p"]}</p>')
-    o.append('<div class="cta reveal" style="justify-content:center">')
+    o.append('<section class="band closing"><div class="wrap"><div class="cta-panel center hcenter reveal">')
+    o.append(f'<h2>{i["end_h2"]}</h2>')
+    o.append(f'<p class="lede" style="max-width:640px">{i["end_p"]}</p>')
+    o.append('<div class="cta" style="justify-content:center">')
     for label, href, primary in i["end_cta"]:
         rel = ' target="_blank" rel="noopener"' if href.startswith("http") else ""
         o.append(
             f'<a class="btn{" primary" if primary else ""}" href="{href}"{rel}>{esc(label)}</a>'
         )
-    o.append("</div></div></section>")
+    o.append("</div></div></div></section>")
 
     o.append("</main>")
     # Headings carry the hierarchy; repeated eyebrow labels add no navigation.
