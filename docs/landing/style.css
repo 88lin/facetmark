@@ -1619,20 +1619,23 @@ kbd {
   letter-spacing: var(--ls-caps);
 }
 
-/* Slender, clean bezier flowchart connectors (no grey dashed clutter, no chunky arrows) */
-.an-edge-on { fill: none; stroke: var(--brand); stroke-width: 1.6; }
+/* Slender, clean bezier flowchart connectors across all 4 parallel recall lanes */
+.an-edge-on { fill: none; stroke: var(--brand); stroke-width: 1.8; transition: opacity 180ms ease, stroke-width 180ms ease; }
+.an-edge-par { fill: none; stroke: var(--brand); stroke-width: 1.35; opacity: 0.45; transition: opacity 180ms ease, stroke-width 180ms ease; }
+.an-edge-par.is-lit { opacity: 1; stroke-width: 1.85; }
 .an-edge-br { fill: none; stroke: var(--iris); stroke-width: 1.5; }
-.an-edge-off { fill: none; stroke: var(--border-strong); stroke-width: 1.15; opacity: 0.55; }
 .an-chv-on { stroke: var(--brand); }
 .an-chv-br { stroke: var(--iris); }
-.an-chv-off { stroke: var(--border-strong); opacity: 0.7; }
+.an-chv-off { stroke: var(--brand); opacity: 0.55; }
 
 .an-bead-on { fill: var(--brand); pointer-events: none; }
+.an-bead-par { fill: var(--brand); opacity: 0.55; pointer-events: none; }
 .an-bead-br { fill: var(--iris); pointer-events: none; }
 .arch-diagram.is-paused .an-bead-on,
+.arch-diagram.is-paused .an-bead-par,
 .arch-diagram.is-paused .an-bead-br { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .an-bead-on, .an-bead-br { display: none; }
+  .an-bead-on, .an-bead-par, .an-bead-br { display: none; }
 }
 
 /* Zero-flicker, zero-black-focus-box interactive SVG nodes */
@@ -1657,14 +1660,14 @@ kbd {
 .an:hover .an-bg { stroke: var(--brand); stroke-width: 1.8; }
 .an.is-picked .an-bg { stroke: var(--brand); stroke-width: 2.2; }
 
-.an-title { font-family: var(--sans); font-size: var(--fs-2); font-weight: 700; fill: var(--ink); }
-.an.is-muted .an-title { font-weight: 600; fill: var(--ink-light); }
-.an-sub { font-family: var(--sans); font-size: var(--fs-0); fill: var(--ink-light); }
+.diagram svg text.an-title { font-family: var(--sans); font-size: var(--fs-2); font-weight: 700; fill: var(--ink); }
+.diagram svg .an.is-muted text.an-title { font-weight: 600; fill: var(--ink-light); }
+.diagram svg text.an-sub { font-family: var(--sans); font-size: var(--fs-0); fill: var(--ink-light); }
 
 .an-pill-on { fill: var(--btn-bg); }
-.an-pill-on-t { font-family: var(--mono); font-size: var(--fs-0); font-weight: 700; fill: var(--btn-fg); }
+.diagram svg text.an-pill-on-t { font-family: var(--mono); font-size: var(--fs-0); font-weight: 700; fill: var(--btn-fg); }
 .an-pill-off { fill: var(--card-bg); stroke: var(--border); stroke-width: 1; }
-.an-pill-off-t { font-family: var(--mono); font-size: var(--fs-0); font-weight: 700; fill: var(--ink-light); }
+.diagram svg text.an-pill-off-t { font-family: var(--mono); font-size: var(--fs-0); font-weight: 700; fill: var(--ink-light); }
 
 .arch-stage-bar {
   display: flex;

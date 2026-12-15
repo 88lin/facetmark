@@ -346,19 +346,21 @@ def diagram(lang: str) -> str:
     fy = (46, 118, 190, 262)  # 4 facet rows (60px tall, 12px gap)
     gy = 352  # 1-hop graph expansion row
 
-    # 1. Quiet solid hairline curves for optional/off facets (NO ugly grey dashed lines)
+    # 1. All 4 parallel recall lanes connect cleanly both in and out (clearly visible + flowing)
+    f_ids = ("lex_tri", "lex_seg", "content", "intent")
     for idx, y in enumerate(fy):
-        if idx == 2:
-            continue
         cy = y + 30
-        p.append(f'<path class="an-edge-off" d="M312,{my} C340,{my} 336,{cy} 362,{cy}" marker-end="url(#chvOff)"/>')
-        p.append(f'<path class="an-edge-off" d="M592,{cy} C622,{cy} 620,{my} 648,{my}" marker-end="url(#chvOff)"/>')
+        fid = f_ids[idx]
+        if idx == 2:
+            p.append(f'<path id="ae-in-{fid}" class="an-edge-on" data-arch-edge="{fid}" d="M312,{my} H362" marker-end="url(#chvOn)"/>')
+            p.append(f'<path id="ae-out-{fid}" class="an-edge-on" data-arch-edge="{fid}" d="M592,{my} H648" marker-end="url(#chvOn)"/>')
+        else:
+            p.append(f'<path id="ae-in-{fid}" class="an-edge-par" data-arch-edge="{fid}" d="M312,{my} C340,{my} 336,{cy} 362,{cy}" marker-end="url(#chvOn)"/>')
+            p.append(f'<path id="ae-out-{fid}" class="an-edge-par" data-arch-edge="{fid}" d="M592,{cy} C622,{cy} 620,{my} 648,{my}" marker-end="url(#chvOn)"/>')
 
-    # 2. Active primary sapphire spine paths
+    # 2. Main spine before & after parallel fan-out
     active_edges = [
         ("ae-1", f"M148,{my} H184"),
-        ("ae-2", f"M312,{my} H362"),
-        ("ae-3", f"M592,{my} H648"),
         ("ae-4", f"M770,{my} H804"),
         ("ae-5", f"M928,{my} H958"),
     ]
@@ -375,7 +377,6 @@ def diagram(lang: str) -> str:
     p.append(_svg_node("query", 16, my - 30, 132, 60, d["q"][0], d["q"][1], "", "is-key"))
     p.append(_svg_node("understand", 188, my - 30, 124, 60, d["u"][0], d["u"][1], "", "is-active"))
 
-    f_ids = ("lex_tri", "lex_seg", "content", "intent")
     for idx, y in enumerate(fy):
         title, sub, _ = d["f"][idx]
         if idx == 2:
@@ -390,11 +391,17 @@ def diagram(lang: str) -> str:
     p.append(_svg_node("graph", 770, gy, 158, 60, d["graph"][0], d["graph"][1], "+2.1pp", "is-branch"))
     p.append(_svg_node("linked", 962, gy, 142, 60, d["linked"][0], d["linked"][1], "1-HOP", "is-branch"))
 
-    # 5. Sleek subtle glowing signal beads gliding smoothly along active paths
+    # 5. Sleek glowing signal beads gliding smoothly along ALL 4 parallel lanes & main spine
     pulses = [
         ("ae-1", "1.6s", "0s", "an-bead-on"),
-        ("ae-2", "1.6s", "0.35s", "an-bead-on"),
-        ("ae-3", "1.6s", "0.7s", "an-bead-on"),
+        ("ae-in-content", "1.6s", "0.35s", "an-bead-on"),
+        ("ae-out-content", "1.6s", "0.7s", "an-bead-on"),
+        ("ae-in-lex_tri", "2.1s", "0.2s", "an-bead-par"),
+        ("ae-out-lex_tri", "2.1s", "0.95s", "an-bead-par"),
+        ("ae-in-lex_seg", "2.0s", "0.45s", "an-bead-par"),
+        ("ae-out-lex_seg", "2.0s", "1.15s", "an-bead-par"),
+        ("ae-in-intent", "2.1s", "0.65s", "an-bead-par"),
+        ("ae-out-intent", "2.1s", "1.35s", "an-bead-par"),
         ("ae-4", "1.6s", "1.05s", "an-bead-on"),
         ("ae-5", "1.6s", "1.35s", "an-bead-on"),
         ("ae-g1", "2.4s", "0.95s", "an-bead-br"),

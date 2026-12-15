@@ -606,6 +606,7 @@
     var outDesc = rootEl.querySelector("[data-arch-desc]");
     var nodes = rootEl.querySelectorAll("[data-arch-node]");
     var picks = rootEl.querySelectorAll("[data-arch-pick]");
+    var edges = rootEl.querySelectorAll("[data-arch-edge]");
 
     function selectById(id) {
       var info = specs[id];
@@ -615,6 +616,9 @@
       }
       for (var j = 0; j < picks.length; j++) {
         picks[j].classList.toggle("is-on", picks[j].getAttribute("data-arch-pick") === id);
+      }
+      for (var k = 0; k < edges.length; k++) {
+        edges[k].classList.toggle("is-lit", edges[k].getAttribute("data-arch-edge") === id);
       }
       if (outTitle) outTitle.textContent = info[0];
       if (outStatus) outStatus.textContent = info[1];
