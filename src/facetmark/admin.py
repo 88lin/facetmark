@@ -26,6 +26,7 @@ import asyncio
 import contextlib
 import hashlib
 import json
+import logging
 import re
 import sqlite3
 import time
@@ -1074,27 +1075,35 @@ async def probe(settings: Settings, channel: str | None = None) -> dict:
     return out
 
 
+_log = logging.getLogger(__name__)
+
+
 async def continue_captured_summaries(state):
     """Consume durable source deliveries using only their originally approved connection and scope."""
     state.source_available.set()
+    backoff = 1.0
     while True:
         await state.source_available.wait()
         state.source_available.clear()
         try:
             async with state.lock:
                 if not state.conn.execute("SELECT 1 FROM summary_continuation WHERE ready=1 LIMIT 1").fetchone():
+                    backoff = 1.0
                     continue
                 if not (state.jobs.running or state.crawls.running or state.health_running or state.model_users
                         or any(not task.done() for task in state.chat_runs.values())):
                     st = state.settings
                     if not st.admin_api or (not st.use_mock_provider and not matching_probe(st, "chat", state.probe_results)):
+                        backoff = 1.0
                         continue
                     ready = processing.ready_summaries(state.conn, probe_fingerprint(st, "chat"))
                     if ready is None:
+                        backoff = 1.0
                         continue
                     job_id, ids = ready
                     previous = job_operations.saved_run(state.conn, job_id=job_id)
                     if previous is None:
+                        backoff = 1.0
                         continue
                     params = previous["params"]
 
@@ -1110,8 +1119,13 @@ async def continue_captured_summaries(state):
                                      limit=params.get("limit"), resume_id=job_id, snapshot_ready=True,
                                      summary_prompt=params["summary_prompt"], summary_language=params["summary_language"],
                                      before_schedule=claim)
+            backoff = 1.0
         except Exception:  # noqa: BLE001 - background continuation loop must not die silently
-            pass
+            _log.warning("Summary continuation loop encountered an error; retrying in %.1fs", backoff, exc_info=True)
+            await asyncio.sleep(backoff)
+            backoff = min(backoff * 2.0, 30.0)
+            state.source_available.set()
+            continue
         await asyncio.sleep(1)
         state.source_available.set()
 

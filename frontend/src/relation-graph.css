@@ -1,11 +1,16 @@
 /* Interactive SVG Relation Graph (Porcelain & Obsidian Glass) */
 .relation-graph-card {
-  margin-bottom: 16px;
-  padding: 14px 16px 10px;
+  margin-bottom: 18px;
+  padding: 16px 18px 12px;
   border: 1px solid var(--rule);
   border-radius: 20px;
   background: var(--face);
   box-shadow: var(--lit), var(--card-shadow);
+  transition: border-color 220ms ease, box-shadow 260ms var(--ease);
+}
+.relation-graph-card:hover {
+  border-color: var(--selected-edge);
+  box-shadow: var(--lit), var(--card-shadow-lift);
 }
 .relation-graph-head {
   display: flex;

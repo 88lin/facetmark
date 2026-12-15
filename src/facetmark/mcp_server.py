@@ -404,9 +404,9 @@ def create_server(  # noqa: C901 - a tool table, not a branchy function
         title: str = "",
         folder: Annotated[str, Field(description="Display path. Stored verbatim; "
                                      "never split on '/'.")] = "",
-        tags: Annotated[list[str], Field(description="User tags, stored verbatim. "
+        tags: Annotated[list[str] | None, Field(description="User tags, stored verbatim. "
                                          "Searchable as free text and exactly "
-                                         "via `tag:...` in queries.")] = (),
+                                         "via `tag:...` in queries.")] = None,
     ) -> dict:
         """Add a URL to the facetmark index.
 
@@ -418,7 +418,7 @@ def create_server(  # noqa: C901 - a tool table, not a branchy function
         enrichment and vectors happen on the next index run.
         """
         return service.save_bookmark(
-            ctx.conn, url, title=title, folder=folder, tags=tags,
+            ctx.conn, url, title=title, folder=folder, tags=tags or (),
             settings=ctx.settings,
         )
 
@@ -538,7 +538,11 @@ def create_server(  # noqa: C901 - a tool table, not a branchy function
     @guarded
     async def bookmark_resource(bookmark_id: str) -> dict:
         """A single bookmark record, addressable as a resource."""
-        rec = service.bookmark_record(ctx.conn, int(bookmark_id), settings=ctx.settings)
+        try:
+            bid = int(bookmark_id)
+        except ValueError as exc:
+            raise ValueError(f"invalid bookmark id: {bookmark_id!r}") from exc
+        rec = service.bookmark_record(ctx.conn, bid, settings=ctx.settings)
         if rec is None:
             raise ValueError(f"no bookmark with id {bookmark_id}")
         return rec
@@ -547,7 +551,11 @@ def create_server(  # noqa: C901 - a tool table, not a branchy function
     @guarded
     async def session_resource(session_id: str) -> dict:
         """One saving episode with its members."""
-        rec = service.session_record(ctx.conn, int(session_id))
+        try:
+            sid = int(session_id)
+        except ValueError as exc:
+            raise ValueError(f"invalid session id: {session_id!r}") from exc
+        rec = service.session_record(ctx.conn, sid)
         if rec is None:
             raise ValueError(f"no session with id {session_id}")
         return rec

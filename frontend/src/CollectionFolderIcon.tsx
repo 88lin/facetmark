@@ -47,24 +47,44 @@ export function CollectionFolderIcon({
         fill={`url(#${id}-back)`}
         d="M2.8 18.2V6.2A2.2 2.2 0 0 1 5 4h3.9a2 2 0 0 1 1.4.6l1.1 1.1a2 2 0 0 0 1.4.6H19a2.2 2.2 0 0 1 2.2 2.2v9.7H2.8Z"
       />
-      <motion.rect
-        className="collection-folder-paper"
-        x="5.6"
-        y="7.6"
-        width="12.8"
-        height="7.5"
-        rx="1.6"
-        initial={false}
-        animate={{ y: open ? -1.8 : 0 }}
-        transition={{ duration: reduced ? 0 : 0.24, ease: [0.16, 1, 0.3, 1] }}
-      />
-      <motion.path
-        className="collection-folder-front"
-        fill={`url(#${id}-front)`}
-        initial={false}
-        animate={{ d: front }}
-        transition={{ duration: reduced ? 0 : 0.24, ease: [0.16, 1, 0.3, 1] }}
-      />
+      {reduced ? (
+        <>
+          <rect
+            className="collection-folder-paper"
+            x="5.6"
+            y={open ? 5.8 : 7.6}
+            width="12.8"
+            height="7.5"
+            rx="1.6"
+          />
+          <path
+            className="collection-folder-front"
+            fill={`url(#${id}-front)`}
+            d={front}
+          />
+        </>
+      ) : (
+        <>
+          <motion.rect
+            className="collection-folder-paper"
+            x="5.6"
+            y="7.6"
+            width="12.8"
+            height="7.5"
+            rx="1.6"
+            initial={false}
+            animate={{ y: open ? -1.8 : 0 }}
+            transition={{ duration: 0.26, ease: [0.2, 0.7, 0.3, 1] }}
+          />
+          <motion.path
+            className="collection-folder-front"
+            fill={`url(#${id}-front)`}
+            initial={false}
+            animate={{ d: front }}
+            transition={{ duration: 0.26, ease: [0.2, 0.7, 0.3, 1] }}
+          />
+        </>
+      )}
       <path
         className="collection-folder-bevel"
         d={open ? "M6.2 11.1H20.4" : "M4.4 10.7H19.6"}
