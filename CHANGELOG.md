@@ -4,6 +4,23 @@
 
 ## [Unreleased]
 
+### 全仓视觉重塑（Luminous Soft-Aura Porcelain & Obsidian Glass）
+
+- **14 页双语文档与官网彻底重塑（`docs/landing/`）**：移除旧版 6 色彩虹便利贴卡片、虚线标签与底纹、浅色页暖白顶栏与深色页紫棕顶栏/终端残留；全面升级为光感柔彩瓷釉（浅色）与纯粹黑曜玻璃（深色）双主题体系，对齐 `component-vault` 视觉语言（晨光柔雾、受光顶边高光、三层靛蓝环境影、液态毛玻璃悬浮导航与触感胶囊按钮），全部 137 项排版/网格/对比度/双语一致性测试通过。
+- **React 19 工作台全面打磨（`frontend/src/`）**：清理暗色模式下残留的浅色硬编码阴影，统一液态毛玻璃顶部导航栏与三段蓝宝石滑块，表单输入框升级为 `14px` 同心圆角，书签卡片移除 `-4deg` 倾斜图标并加入轻量悬停抬升与缎面高光，命令面板升级为毛玻璃浮层；修复 `CollectionFolderIcon` 在动画中途开启 `prefers-reduced-motion` 时未立即定格导致的 `folder-motion.spec.ts` 失败。
+- **浏览器扩展与 Tauri 桌面端统一**：修复扩展输入框鼠标聚焦双层蓝框，为弹窗补齐柔雾背景与受光胶囊按钮；清理桌面启动页与托盘菜单硬编码浅色阴影，确保暗色模式无杂色。
+
+### 后端可靠性、性能与 MCP 加固
+
+- `enrich/pipeline.py`：`iter_targets()` 对大批量显式 `ids` 改用 `db.in_chunks()` 分块查询，避免超过 SQLite 999 变量上限。
+- `admin.py`：`continue_captured_summaries()` 后台续接协程增加异常日志与指数退避（1s → 30s），防止持续错误时静默 1 秒空转。
+- `chat.py`：`list_conversations()` 将逐条 `SELECT COUNT(*)` N+1 查询优化为单次 `LEFT JOIN ... GROUP BY`。
+- `mcp_server.py`：`bookmark://{id}` 与 `session://{id}` 资源对非法非整数 ID 返回清晰的 `ValueError`，并修正 `save_bookmark` 的 `tags` 默认参数类型注解。
+
+### 文档精简与同步
+
+- 精简重写 `README.md` 与 `README.zh-CN.md`（从 900+ 行收敛至 ~190 行结构化速览，保留完整 22 条 CLI、13 工具 MCP、查询语法与 W1–W4 实测基准）；同步更新 `ROADMAP.md` 项目状态表。
+
 ## [2.4.1] - 2026-12-14
 
 ### 修复与可靠性

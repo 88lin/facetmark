@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from itertools import islice
 
 from ..config import Settings, get_settings
-from ..db import jdump, now
+from ..db import in_chunks, jdump, now
 from ..fetch.extract import CONFIGURATION_ERROR, DESCRIPTION_EXTRACTOR, is_application_configuration
 from ..providers import Provider, ProviderError, get_provider
 from ..text import sync_fts, truncate_head_tail
@@ -91,31 +91,43 @@ def iter_targets(
 
     Privacy-excluded rows are absent by construction: they never reach a model.
     """
-    where = ["b.indexable=1", "b.privacy_skipped=0"]
-    params: list[object] = []
-    if ids is not None:
-        if not ids:
-            return
-        where.append(f"b.id IN ({','.join('?' * len(ids))})")
-        params.extend(ids)
+    base_where = ["b.indexable=1", "b.privacy_skipped=0"]
     if require_body:
-        where.append("c.body_hash IS NOT NULL")
+        base_where.append("c.body_hash IS NOT NULL")
     body_sql = "c.body_text"
     if body_chars is not None:
         head = max(0, int(body_chars * 0.75))
         tail = max(0, body_chars - head)
         body_sql = (f"CASE WHEN length(c.body_text)<={body_chars} THEN c.body_text ELSE "
                     f"substr(c.body_text,1,{head})||' … '||substr(c.body_text,-{tail},{tail}) END") if body_chars else "''"
-    sql = (
-        f"SELECT b.id, b.url, b.title, b.folder, {body_sql} AS body_text, c.body_hash, c.extractor, c.source_title, e.source_hash, e.summary, e.prompt_hash, e.basis, "
-        "EXISTS(SELECT 1 FROM enrichment_failure ef WHERE ef.bookmark_id=b.id) AS failed "
-        "FROM bookmark b "
-        "LEFT JOIN content c    ON c.bookmark_id = b.id "
-        "LEFT JOIN enrichment e ON e.bookmark_id = b.id "
-        f"WHERE {' AND '.join(where)} ORDER BY b.id"
-    )
+
+    def _query_batches():
+        if ids is None:
+            sql = (
+                f"SELECT b.id, b.url, b.title, b.folder, {body_sql} AS body_text, c.body_hash, c.extractor, c.source_title, e.source_hash, e.summary, e.prompt_hash, e.basis, "
+                "EXISTS(SELECT 1 FROM enrichment_failure ef WHERE ef.bookmark_id=b.id) AS failed "
+                "FROM bookmark b "
+                "LEFT JOIN content c    ON c.bookmark_id = b.id "
+                "LEFT JOIN enrichment e ON e.bookmark_id = b.id "
+                f"WHERE {' AND '.join(base_where)} ORDER BY b.id"
+            )
+            yield from conn.execute(sql)
+            return
+        unique_ids = sorted(dict.fromkeys(ids))
+        for chunk in in_chunks(unique_ids):
+            where = [*base_where, f"b.id IN ({','.join('?' * len(chunk))})"]
+            sql = (
+                f"SELECT b.id, b.url, b.title, b.folder, {body_sql} AS body_text, c.body_hash, c.extractor, c.source_title, e.source_hash, e.summary, e.prompt_hash, e.basis, "
+                "EXISTS(SELECT 1 FROM enrichment_failure ef WHERE ef.bookmark_id=b.id) AS failed "
+                "FROM bookmark b "
+                "LEFT JOIN content c    ON c.bookmark_id = b.id "
+                "LEFT JOIN enrichment e ON e.bookmark_id = b.id "
+                f"WHERE {' AND '.join(where)} ORDER BY b.id"
+            )
+            yield from conn.execute(sql, chunk)
+
     count = 0
-    for r in conn.execute(sql, params):
+    for r in _query_batches():
         sh = r["body_hash"] or title_only_hash(r["title"] or "", r["url"])
         if (not force and not r["failed"] and r["summary"] and r["basis"] != "title" and r["source_hash"] == sh
                 and (prompt_hash is None or r["prompt_hash"] == prompt_hash)):

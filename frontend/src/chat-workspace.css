@@ -116,8 +116,8 @@
   .chat-model-choice select { width:100%; min-height:44px; font-size:1rem; }
   .chat-model-help { display:none; }
   .chat-model-choice { margin-bottom:6px; }
-  .chat-workspace { padding-top:4px; }
-  .chat-heading { align-items:flex-start; gap:12px; padding-bottom:12px; }
+  .chat-workspace { padding-top:4px; padding-bottom:6px; }
+  .chat-heading { align-items:flex-start; gap:12px; padding-bottom:8px; }
   .chat-heading h1 { font-size:1.25rem; }
   .chat-heading h1 > svg { width:20px; }
   .chat-heading-actions { gap:4px; }

@@ -8,8 +8,8 @@
 .sessions-section-heading p { margin: 0; color: var(--secondary-ink); font-size: 13px; line-height: 1.8; }
 .sessions-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .sessions-list { display: grid; gap: 10px; min-width: 0; }
-.session-row { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto 18px; align-items: center; gap: 16px; width: 100%; min-width: 0; padding: 18px 20px; border: 1px solid var(--rule); border-radius: 20px; background: var(--face); color: var(--ink); text-align: left; font: inherit; cursor: pointer; box-shadow: var(--lit), var(--card-shadow); transition: background 180ms ease, border-color 180ms ease, box-shadow 220ms var(--ease); }
-.session-row:hover { background: linear-gradient(155deg, var(--canvas) 18%, var(--soft) 100%); border-color: var(--selected-edge); box-shadow: var(--lit), var(--card-shadow-lift); }
+.session-row { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto 18px; align-items: center; gap: 16px; width: 100%; min-width: 0; padding: 18px 20px; border: 1px solid var(--rule); border-radius: 20px; background: var(--face); color: var(--ink); text-align: left; font: inherit; cursor: pointer; box-shadow: var(--lit), var(--card-shadow); transition: transform 280ms var(--ease), background 180ms ease, border-color 180ms ease, box-shadow 260ms var(--ease); }
+.session-row:hover { transform: translateY(-2px); background: linear-gradient(155deg, var(--canvas) 18%, var(--soft) 100%); border-color: var(--selected-edge); box-shadow: var(--lit), var(--card-shadow-lift); }
 .session-row:active { background: var(--selected); }
 .session-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .session-row:disabled { cursor: wait; opacity: .6; }
@@ -38,4 +38,4 @@
   .session-copy strong { font-size: 15px; }
   .sessions-actions { width: 100%; justify-content: flex-end; }
 }
-@media (prefers-reduced-motion: reduce) { .session-row { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .session-row { transition: none; } .session-row:hover { transform: none; } }

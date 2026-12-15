@@ -106,9 +106,19 @@ def _connection(state, profile_id: str):
     return candidate, admin.matching_probe(candidate, "chat", state.probe_results) or saved_proof(candidate, profile)
 
 
-def _metadata(conn: sqlite3.Connection, row, runs: dict) -> dict:
-    return {**dict(row), "bookmark_ids": jload(row["bookmark_ids"]),
-            "message_count": conn.execute("SELECT COUNT(*) FROM chat_message WHERE conversation_id=?", (row["id"],)).fetchone()[0],
+def _metadata(conn: sqlite3.Connection, row, runs: dict, message_count: int | None = None) -> dict:
+    data = dict(row)
+    count = (
+        data.pop("message_count")
+        if "message_count" in data
+        else (
+            message_count
+            if message_count is not None
+            else conn.execute("SELECT COUNT(*) FROM chat_message WHERE conversation_id=?", (row["id"],)).fetchone()[0]
+        )
+    )
+    return {**data, "bookmark_ids": jload(row["bookmark_ids"]),
+            "message_count": count,
             "running": row["id"] in runs and not runs[row["id"]].done()}
 
 
@@ -329,7 +339,14 @@ def register(app: FastAPI, auth: list) -> None:
                                  offset: int = Query(default=0, ge=0)) -> dict:
         state = request.app.state.fm
         async with state.lock:
-            rows = state.conn.execute("SELECT * FROM chat_conversation ORDER BY updated_at DESC,id LIMIT ? OFFSET ?", (limit, offset)).fetchall()
+            rows = state.conn.execute(
+                "SELECT c.*, COALESCE(mc.cnt, 0) AS message_count "
+                "FROM chat_conversation c "
+                "LEFT JOIN (SELECT conversation_id, COUNT(*) AS cnt FROM chat_message GROUP BY conversation_id) mc "
+                "ON mc.conversation_id = c.id "
+                "ORDER BY c.updated_at DESC, c.id LIMIT ? OFFSET ?",
+                (limit, offset),
+            ).fetchall()
             return {"items": [_metadata(state.conn, row, state.chat_runs) for row in rows],
                     "total": state.conn.execute("SELECT COUNT(*) FROM chat_conversation").fetchone()[0]}
 
