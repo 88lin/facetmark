@@ -264,24 +264,42 @@ MID = FACET_Y[2] + FACET_H // 2
 ON = 2
 
 
-def _box(x, y, w, h, cls="d-box", r=16, node_id=""):
-    nid = f' data-arch-node="{node_id}" tabindex="0" role="button"' if node_id else ""
-    flt = ' filter="url(#archShadow)"' if "on" in cls or "key" in cls else ""
-    return f'<rect class="{cls}" x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" stroke-width="1.5"{flt}{nid}/>'
-
-
-def _t(x, y, s, cls="d-t", anchor="middle"):
-    return f'<text class="{cls}" x="{x}" y="{y}" text-anchor="{anchor}">{esc(s)}</text>'
-
-
-def _pill(x, y, w, text, cls="d-pill-on"):
+def _svg_node(
+    nid: str,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    title: str,
+    sub: str,
+    badge: str = "",
+    cls: str = "",
+) -> str:
+    """One zero-flicker, zero-black-outline interactive SVG flowchart node."""
+    b_html = ""
+    if badge:
+        bw = max(36, len(badge) * 7 + 16)
+        bx = x + w - bw - 10
+        by = y + 10
+        bcls = "an-pill-on" if "is-primary" in cls or "is-active" in cls else "an-pill-off"
+        b_html = (
+            f'<rect class="{bcls}" x="{bx}" y="{by}" width="{bw}" height="18" rx="9"/>'
+            f'<text class="{bcls}-t" x="{bx + bw / 2:.1f}" y="{by + 12.2:.1f}" text-anchor="middle">{esc(badge)}</text>'
+        )
+    tx = x + 14
+    ty1 = y + (25 if badge else 26)
+    ty2 = y + (44 if badge else 45)
     return (
-        f'<rect class="{cls}" x="{x}" y="{y}" width="{w}" height="18" rx="9"/>'
-        f'<text class="{cls}-t" x="{x + w / 2:.1f}" y="{y + 12.5:.1f}" text-anchor="middle">{esc(text)}</text>'
+        f'<g class="an{(" " + cls) if cls else ""}" data-arch-node="{nid}" tabindex="0" role="button">'
+        f'<rect class="an-bg" x="{x}" y="{y}" width="{w}" height="{h}" rx="14" stroke-width="1.25"/>'
+        f'<text class="an-title" x="{tx}" y="{ty1}" text-anchor="start">{esc(title)}</text>'
+        f'<text class="an-sub" x="{tx}" y="{ty2}" text-anchor="start">{esc(sub)}</text>'
+        f"{b_html}</g>"
     )
 
 
 def diagram(lang: str) -> str:
+    """Crisp modern animated SVG flowchart with slender chevron arrows, wide spacing, and zero-flicker nodes."""
     d = DIAGRAM[lang]
     z = lang == "zh"
     p: list[str] = []
@@ -295,133 +313,102 @@ def diagram(lang: str) -> str:
         f'data-label-pause="{esc(d["pause"])}" data-label-play="{esc(d["play"])}">{esc(d["pause"])}</button>'
         '</div>'
     )
+
     p.append('<div class="dscroll">')
     p.append(
-        '<svg class="arch-svg" viewBox="0 0 1080 460" role="img" xmlns="http://www.w3.org/2000/svg" '
+        '<svg class="arch-svg" viewBox="0 0 1120 432" role="img" xmlns="http://www.w3.org/2000/svg" '
         f'aria-label="{esc(d["q"][0])} \u2192 {esc(d["rrf"][0])} \u2192 {esc(d["hits"][0])}">'
     )
+    # Sleek open chevron arrowheads (never thick heavy triangles)
     p.append(
         "<defs>"
-        '<filter id="archShadow" x="-12%" y="-16%" width="124%" height="140%">'
-        '<feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="rgb(37, 99, 235)" flood-opacity="0.14"/>'
-        "</filter>"
-        '<filter id="pulseGlow" x="-80%" y="-80%" width="260%" height="260%">'
-        '<feGaussianBlur stdDeviation="2.8" result="blur"/>'
-        '<feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>'
-        "</filter>"
-        '<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">'
-        '<path class="d-head" d="M0,0 L10,5 L0,10 z"/></marker>'
-        '<marker id="ahOn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">'
-        '<path class="d-head-on" d="M0,0 L10,5 L0,10 z"/></marker>'
+        '<marker id="chvOn" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">'
+        '<path class="an-chv-on" d="M2,1.5 L7.5,5 L2,8.5" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>'
+        '<marker id="chvOff" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">'
+        '<path class="an-chv-off" d="M2,1.5 L7.5,5 L2,8.5" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>'
+        '<marker id="chvBr" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">'
+        '<path class="an-chv-br" d="M2,1.5 L7.5,5 L2,8.5" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>'
         "</defs>"
     )
 
-    # Four sculpted swimlane zones
-    zones = [
-        (12, 14, 298, 432, d["zones"][0]),
-        (322, 14, 256, 432, d["zones"][1]),
-        (590, 14, 314, 432, d["zones"][2]),
-        (916, 14, 152, 432, d["zones"][3]),
+    # Subtle column header labels (clean typographic flow, no heavy boxes)
+    col_heads = [
+        (16, d["zones"][0]),
+        (366, d["zones"][1]),
+        (652, d["zones"][2]),
+        (962, d["zones"][3]),
     ]
-    for zx, zy, zw, zh, zlab in zones:
-        p.append(f'<rect class="d-zone" x="{zx}" y="{zy}" width="{zw}" height="{zh}" rx="20"/>')
-        p.append(_t(zx + 18, zy + 26, zlab, "d-zone-label", "start"))
+    for cx, clab in col_heads:
+        p.append(f'<text class="an-zone-t" x="{cx}" y="22" text-anchor="start">{esc(clab)}</text>')
 
-    m = MID + 6
+    # Geometry with generous horizontal & vertical breathing room
+    my = 220  # central active spine Y
+    fy = (46, 118, 190, 262)  # 4 facet rows (60px tall, 12px gap)
+    gy = 352  # 1-hop graph expansion row
 
-    # Active glowing spine paths (soft halo + core + animated stream)
-    spine_paths = [
-        ("sp-1", f"M152,{m} H186"),
-        ("sp-2", f"M298,{m} H336"),
-        ("sp-3", f"M564,{m} H606"),
-        ("sp-4", f"M714,{m} H752"),
-        ("sp-5", f"M886,{m} H926"),
-    ]
-    for pid, dpath in spine_paths:
-        p.append(f'<path class="d-halo-on" d="{dpath}" stroke-width="7"/>')
-        p.append(f'<path id="{pid}" class="d-arrow-on" d="{dpath}" stroke-width="2.2" marker-end="url(#ahOn)"/>')
-        p.append(f'<path class="d-flow-on" d="{dpath}" stroke-width="2.4"/>')
-
-    # Inactive parallel facet fan-out / fan-in curves
-    for i, y in enumerate(FACET_Y):
-        if i == ON:
+    # 1. Quiet solid hairline curves for optional/off facets (NO ugly grey dashed lines)
+    for idx, y in enumerate(fy):
+        if idx == 2:
             continue
-        cy = y + 6 + FACET_H // 2
-        p.append(f'<path class="d-arrow" d="M298,{m} C318,{m} 316,{cy} 336,{cy}" stroke-width="1.4" marker-end="url(#ah)"/>')
-        p.append(f'<path class="d-arrow" d="M564,{cy} C584,{cy} 586,{m} 606,{m}" stroke-width="1.4" marker-end="url(#ah)"/>')
+        cy = y + 30
+        p.append(f'<path class="an-edge-off" d="M312,{my} C340,{my} 336,{cy} 362,{cy}" marker-end="url(#chvOff)"/>')
+        p.append(f'<path class="an-edge-off" d="M592,{cy} C622,{cy} 620,{my} 648,{my}" marker-end="url(#chvOff)"/>')
 
-    # 1-hop graph expansion branch (active)
-    gy = 358
-    gpath1 = f"M661,{m + 31} V{gy + 16} Q661,{gy + 29} 674,{gy + 29} H716"
-    gpath2 = f"M886,{gy + 29} H926"
-    p.append(f'<path class="d-halo-on" d="{gpath1}" stroke-width="6"/>')
-    p.append(f'<path id="sp-g1" class="d-arrow-on" d="{gpath1}" stroke-width="2" marker-end="url(#ahOn)"/>')
-    p.append(f'<path class="d-flow-on" d="{gpath1}" stroke-width="2.2"/>')
-    p.append(f'<path class="d-halo-on" d="{gpath2}" stroke-width="6"/>')
-    p.append(f'<path id="sp-g2" class="d-arrow-on" d="{gpath2}" stroke-width="2" marker-end="url(#ahOn)"/>')
-    p.append(f'<path class="d-flow-on" d="{gpath2}" stroke-width="2.2"/>')
+    # 2. Active primary sapphire spine paths
+    active_edges = [
+        ("ae-1", f"M148,{my} H184"),
+        ("ae-2", f"M312,{my} H362"),
+        ("ae-3", f"M592,{my} H648"),
+        ("ae-4", f"M770,{my} H804"),
+        ("ae-5", f"M928,{my} H958"),
+    ]
+    for eid, dpath in active_edges:
+        p.append(f'<path id="{eid}" class="an-edge-on" d="{dpath}" marker-end="url(#chvOn)"/>')
 
-    # Nodes with status badges & crisp hierarchy
-    p.append(_box(24, m - 31, 128, 62, "d-box-key", 16, "query"))
-    p.append(_t(88, m - 5, d["q"][0]))
-    p.append(_t(88, m + 14, d["q"][1], "d-s"))
+    # 3. 1-hop graph expansion branch (clean rounded lavender curve)
+    bpath1 = f"M708,{my + 30} V{gy + 16} Q708,{gy + 30} 722,{gy + 30} H766"
+    bpath2 = f"M928,{gy + 30} H958"
+    p.append(f'<path id="ae-g1" class="an-edge-br" d="{bpath1}" marker-end="url(#chvBr)"/>')
+    p.append(f'<path id="ae-g2" class="an-edge-br" d="{bpath2}" marker-end="url(#chvBr)"/>')
 
-    p.append(_box(188, m - 31, 110, 62, "d-box-on", 16, "understand"))
-    p.append(_t(243, m - 5, d["u"][0]))
-    p.append(_t(243, m + 14, d["u"][1], "d-s"))
+    # 4. Interactive zero-flicker nodes
+    p.append(_svg_node("query", 16, my - 30, 132, 60, d["q"][0], d["q"][1], "", "is-key"))
+    p.append(_svg_node("understand", 188, my - 30, 124, 60, d["u"][0], d["u"][1], "", "is-active"))
 
     f_ids = ("lex_tri", "lex_seg", "content", "intent")
-    for i, y in enumerate(FACET_Y):
-        ny = y + 6
-        on = i == ON
-        p.append(_box(338, ny, 226, FACET_H, "d-box-on is-picked" if on else "d-box", 16, f_ids[i]))
-        title, sub, off = d["f"][i]
-        p.append(_t(354, ny + 24, title, "d-t", "start"))
-        p.append(_t(354, ny + 43, sub, "d-s", "start"))
-        if on:
-            p.append(_pill(512, ny + 12, 42, "ON", "d-pill-on"))
+    for idx, y in enumerate(fy):
+        title, sub, _ = d["f"][idx]
+        if idx == 2:
+            p.append(_svg_node(f_ids[idx], 366, y, 226, 60, title, sub, "0.643", "is-primary is-picked"))
         else:
-            p.append(_pill(510, ny + 12, 44, "OFF", "d-pill-off"))
+            p.append(_svg_node(f_ids[idx], 366, y, 226, 60, title, sub, "OFF", "is-muted"))
 
-    p.append(_box(608, m - 31, 106, 62, "d-box-on", 16, "rrf"))
-    p.append(_t(661, m - 5, d["rrf"][0]))
-    p.append(_t(661, m + 14, d["rrf"][1], "d-s"))
+    p.append(_svg_node("rrf", 652, my - 30, 118, 60, d["rrf"][0], d["rrf"][1], "", "is-active"))
+    p.append(_svg_node("post", 808, my - 30, 120, 60, d["post"][0], " · ".join(d["post"][1][:2]), "", "is-active"))
+    p.append(_svg_node("hits", 962, my - 30, 142, 60, d["hits"][0], d["hits"][1], "TOP-K", "is-key"))
 
-    p.append(_box(754, m - 48, 132, 96, "d-box-on", 16, "post"))
-    p.append(_t(820, m - 24, d["post"][0]))
-    for k, line in enumerate(d["post"][1]):
-        p.append(_t(820, m - 3 + k * 17, line, "d-s"))
+    p.append(_svg_node("graph", 770, gy, 158, 60, d["graph"][0], d["graph"][1], "+2.1pp", "is-branch"))
+    p.append(_svg_node("linked", 962, gy, 142, 60, d["linked"][0], d["linked"][1], "1-HOP", "is-branch"))
 
-    p.append(_box(928, m - 31, 126, 62, "d-box-key", 16, "hits"))
-    p.append(_t(991, m - 5, d["hits"][0]))
-    p.append(_t(991, m + 14, d["hits"][1], "d-s"))
-
-    p.append(_box(718, gy, 168, 58, "d-box-on", 16, "graph"))
-    p.append(_t(802, gy + 24, d["graph"][0]))
-    p.append(_t(802, gy + 42, d["graph"][1], "d-s"))
-
-    p.append(_box(928, gy, 126, 58, "d-box-key", 16, "linked"))
-    p.append(_t(991, gy + 24, d["linked"][0]))
-    p.append(_t(991, gy + 42, d["linked"][1], "d-s"))
-
-    # Glowing animated signal packets traveling along active default routes
+    # 5. Sleek subtle glowing signal beads gliding smoothly along active paths
     pulses = [
-        ("sp-1", "1.5s", "0s"),
-        ("sp-2", "1.5s", "0.35s"),
-        ("sp-3", "1.5s", "0.7s"),
-        ("sp-4", "1.5s", "1.05s"),
-        ("sp-5", "1.5s", "1.4s"),
-        ("sp-g1", "2.3s", "0.95s"),
-        ("sp-g2", "1.5s", "1.6s"),
+        ("ae-1", "1.6s", "0s", "an-bead-on"),
+        ("ae-2", "1.6s", "0.35s", "an-bead-on"),
+        ("ae-3", "1.6s", "0.7s", "an-bead-on"),
+        ("ae-4", "1.6s", "1.05s", "an-bead-on"),
+        ("ae-5", "1.6s", "1.35s", "an-bead-on"),
+        ("ae-g1", "2.4s", "0.95s", "an-bead-br"),
+        ("ae-g2", "1.6s", "1.65s", "an-bead-br"),
     ]
-    for href_id, dur, begin in pulses:
+    for href_id, dur, begin, bcls in pulses:
         p.append(
-            f'<circle class="d-pulse" r="4.2" filter="url(#pulseGlow)">'
+            f'<circle class="{bcls}" r="3.2">'
             f'<animateMotion dur="{dur}" begin="{begin}" repeatCount="indefinite">'
             f'<mpath href="#{href_id}"/></animateMotion></circle>'
         )
 
     p.append("</svg></div>")
+
     # Quick interactive stage pills + Semantic Passport Inspector
     quick_ids = (
         [("content", "内容向量"), ("rrf", "RRF 融合"), ("post", "后置阶段"), ("graph", "一跳图扩展"), ("lex_tri", "词面兜底")]
@@ -1022,7 +1009,7 @@ def page_index(t: dict) -> str:
     o.append(r_table(i["fac_head"], [list(r) for r in i["fac_rows"]]))
     o.append("</div></div></section>")
 
-    # ---- 05 pipeline: animated archify blueprint + 3 open columns ----------
+    # ---- 05 pipeline: modern 4-column interactive glass-card flow ----------
     o.append('<section class="band feature blueprint" id="pipeline"><div class="wrap hcenter">')
     o.append(f'<h2 class="reveal">{i["pipe_h2"]}</h2>')
     o.append(f'<p class="lede read reveal">{i["pipe_lede"]}</p>')

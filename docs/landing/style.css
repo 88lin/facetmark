@@ -8,19 +8,19 @@
    ========================================================================== */
 
 @font-face {
-  font-family: "Geist";
+  font-family: "Plus Jakarta Sans";
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 200 800;
   font-display: swap;
-  src: url("assets/fonts/geist-latin-ext.woff2") format("woff2");
+  src: url("assets/fonts/plus-jakarta-sans-latin-ext.woff2") format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
-  font-family: "Geist";
+  font-family: "Plus Jakarta Sans";
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 200 800;
   font-display: swap;
-  src: url("assets/fonts/geist-latin.woff2") format("woff2");
+  src: url("assets/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
@@ -37,22 +37,6 @@
   font-weight: 100 900;
   font-display: swap;
   src: url("assets/fonts/geist-mono-latin.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Instrument Serif";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("assets/fonts/instrument-serif-400-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "Instrument Serif";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("assets/fonts/instrument-serif-400-latin.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -105,12 +89,12 @@
   --readw: 740px;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
 
-  --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Geist",
-          "Microsoft YaHei", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
-  --display: "Geist", -apple-system, BlinkMacSystemFont, "PingFang SC",
-          "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+          "Plus Jakarta Sans", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display",
+          "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   --mono: "Geist Mono", ui-monospace, SFMono-Regular, Consolas, Menlo, monospace;
-  --editorial: "Instrument Serif", Georgia, serif;
+  --editorial: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
 
   /* 9-step type ladder */
   --fs-0: 0.6875rem;
@@ -167,40 +151,40 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  /* True Obsidian Glass — monotonic elevation stack, crisp 1px glass refraction */
-  --cream: #121928;
-  --cream-dark: #161f33;
-  --cream-deep: #19233a;
-  --surface-2: #1d2842;
-  --card-bg: #233150;
-  --ink: #f3f6fc;
-  --ink-light: #bac8e0;
-  --ink-faint: #899ec2;
-  --border: #283654;
-  --border-strong: #3b4f78;
-  --hairline: #1b253c;
+  /* Sleek Carbon Obsidian Glass — low-chroma dark slate, zero muddy navy plastic */
+  --cream: #161921;
+  --cream-dark: #1a1e28;
+  --cream-deep: #1d222e;
+  --surface-2: #212634;
+  --card-bg: #272d3d;
+  --ink: #f5f7fb;
+  --ink-light: #b8c0d4;
+  --ink-faint: #8a94ad;
+  --border: #2c3345;
+  --border-strong: #3d465e;
+  --hairline: #1e2330;
   --brand: #60a5fa;
   --brand-deep: #93c5fd;
   --accent-ink: #93c5fd;
   --accent-ink-2: #bfdbfe;
-  --btn-bg: #60a5fa;
-  --btn-bg-h: #93c5fd;
-  --btn-fg: #0a0f1c;
+  --btn-bg: #2563eb;
+  --btn-bg-h: #3b82f6;
+  --btn-fg: #ffffff;
   --success: #7dd3fc;
   --warning: #f9a8d4;
   --danger-strong: #fda4af;
-  --info-soft: #15233c;
-  --success-soft: #13273d;
-  --warning-soft: #291833;
-  --highlight-soft: #18233c;
-  --danger-soft: #301726;
-  --win-bar: #161f33;
-  --win-body: #131b2c;
-  --win-line: #283654;
-  --win-dim: #bac8e0;
-  --lit: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 -1px 0 rgba(4, 10, 24, 0.32);
-  --shadow-1: 0 2px 10px rgba(4, 10, 24, 0.5), var(--lit);
-  --shadow-2: 0 10px 28px rgba(4, 10, 24, 0.62), 0 24px 52px rgba(4, 10, 24, 0.72), var(--lit);
+  --info-soft: #182136;
+  --success-soft: #142436;
+  --warning-soft: #271a2e;
+  --highlight-soft: #1a2133;
+  --danger-soft: #2c1925;
+  --win-bar: #1c202c;
+  --win-body: #171a23;
+  --win-line: #2c3345;
+  --win-dim: #b8c0d4;
+  --lit: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(4, 6, 12, 0.36);
+  --shadow-1: 0 2px 10px rgba(4, 6, 12, 0.48), var(--lit);
+  --shadow-2: 0 10px 28px rgba(4, 6, 12, 0.6), 0 24px 52px rgba(4, 6, 12, 0.72), var(--lit);
   --indigo: #93c5fd;
   --indigo-ink: #bfdbfe;
   --iris: #c4b5fd;
@@ -211,12 +195,12 @@
   --plum-ink: #fbcfe8;
   --rose: #fda4af;
   --rose-ink: #fecdd3;
-  --indigo-soft: #15233c;
-  --indigo-ink-soft: #131f36;
-  --iris-soft: #1d1939;
-  --orchid-soft: #13273d;
-  --plum-soft: #281731;
-  --rose-soft: #2e1726;
+  --indigo-soft: #182136;
+  --indigo-ink-soft: #151d30;
+  --iris-soft: #1f1b33;
+  --orchid-soft: #142436;
+  --plum-soft: #27192d;
+  --rose-soft: #2b1925;
 }
 
 * { box-sizing: border-box; }
@@ -375,17 +359,17 @@ header.site[data-scrolled="true"] .nav-util-island {
 :root[data-theme="dark"] .logo,
 :root[data-theme="dark"] .nav-dock-island,
 :root[data-theme="dark"] .nav-util-island {
-  background: rgba(22, 31, 51, 0.82);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(24, 28, 38, 0.84);
+  border-color: rgba(255, 255, 255, 0.09);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 14px 36px -10px rgba(4, 10, 24, 0.78);
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 14px 36px -10px rgba(4, 6, 12, 0.76);
 }
 
 :root[data-theme="dark"] header.site[data-scrolled="true"] .logo,
 :root[data-theme="dark"] header.site[data-scrolled="true"] .nav-dock-island,
 :root[data-theme="dark"] header.site[data-scrolled="true"] .nav-util-island {
-  background: rgba(22, 31, 51, 0.94);
+  background: rgba(24, 28, 38, 0.95);
 }
 
 .logo {
@@ -443,7 +427,7 @@ nav.top {
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 0;
   min-width: 0;
 }
 .nav-links a {
@@ -1073,17 +1057,17 @@ section.band.alt { background: var(--cream-dark); }
 .card-num {
   position: absolute;
   right: var(--sp-4);
-  bottom: var(--sp-1);
+  bottom: var(--sp-2);
   font-family: var(--editorial);
-  font-style: italic;
+  font-style: normal;
   font-size: var(--fs-8);
-  font-weight: 400;
+  font-weight: 800;
   line-height: 1;
-  transform: scale(1.6);
+  transform: scale(1.42);
   transform-origin: right bottom;
   pointer-events: none;
   user-select: none;
-  opacity: 0.1;
+  opacity: 0.08;
   color: var(--indigo);
 }
 [data-tint="lav"] /* Cursor-following satin porcelain sheen on hero cards, bento cards & footer */
@@ -1625,33 +1609,62 @@ kbd {
 .arch-motion-btn:hover { border-color: var(--brand); color: var(--accent-ink); }
 
 .diagram .dscroll { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
-.diagram svg { width: 100%; min-width: 880px; height: auto; display: block; }
-.d-zone { fill: var(--cream-dark); stroke: var(--border); stroke-width: 1; }
-.d-zone-label { font-family: var(--mono); font-size: var(--fs-0); font-weight: 700; fill: var(--ink-light); letter-spacing: var(--ls-caps); }
-.d-halo-on { stroke: var(--brand); fill: none; opacity: 0.16; stroke-linecap: round; }
-.d-flow-on {
-  stroke: var(--brand-deep);
-  fill: none;
-  stroke-dasharray: 8 24;
-  stroke-linecap: round;
-  opacity: 0.85;
-  animation: archFlow 1.5s linear infinite;
+.diagram svg.arch-svg { width: 100%; min-width: 900px; height: auto; display: block; }
+
+.an-zone-t {
+  font-family: var(--mono);
+  font-size: var(--fs-0);
+  font-weight: 700;
+  fill: var(--ink-light);
+  letter-spacing: var(--ls-caps);
 }
-@keyframes archFlow { to { stroke-dashoffset: -32; } }
-.d-pulse { fill: var(--brand); }
-.d-pill-on { fill: var(--brand); }
-.d-pill-on-t { font-family: var(--mono); font-size: var(--fs-0); font-weight: 700; fill: var(--btn-fg); }
-.d-pill-off { fill: var(--surface-2); stroke: var(--border); stroke-width: 1; }
-.d-pill-off-t { font-family: var(--mono); font-size: var(--fs-0); font-weight: 700; fill: var(--ink-light); }
-.arch-diagram.is-paused .d-flow-on { animation-play-state: paused; }
-.arch-diagram.is-paused .d-pulse { display: none; }
+
+/* Slender, clean bezier flowchart connectors (no grey dashed clutter, no chunky arrows) */
+.an-edge-on { fill: none; stroke: var(--brand); stroke-width: 1.6; }
+.an-edge-br { fill: none; stroke: var(--iris); stroke-width: 1.5; }
+.an-edge-off { fill: none; stroke: var(--border-strong); stroke-width: 1.15; opacity: 0.55; }
+.an-chv-on { stroke: var(--brand); }
+.an-chv-br { stroke: var(--iris); }
+.an-chv-off { stroke: var(--border-strong); opacity: 0.7; }
+
+.an-bead-on { fill: var(--brand); pointer-events: none; }
+.an-bead-br { fill: var(--iris); pointer-events: none; }
+.arch-diagram.is-paused .an-bead-on,
+.arch-diagram.is-paused .an-bead-br { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .d-flow-on { animation: none; opacity: 0; }
-  .d-pulse { display: none; }
+  .an-bead-on, .an-bead-br { display: none; }
 }
-.arch-svg [data-arch-node] { cursor: pointer; transition: stroke-width 150ms ease, fill 150ms ease; }
-.arch-svg [data-arch-node]:hover { stroke: var(--brand); stroke-width: 2.3; }
-.arch-svg [data-arch-node].is-picked { stroke: var(--brand); stroke-width: 2.6; }
+
+/* Zero-flicker, zero-black-focus-box interactive SVG nodes */
+.an { cursor: pointer; outline: none; }
+.an:focus { outline: none; }
+.an:focus-visible .an-bg { stroke: var(--brand); stroke-width: 2.4; }
+.an text,
+.an-pill-on,
+.an-pill-off { pointer-events: none; }
+
+.an-bg {
+  fill: var(--card-bg);
+  stroke: var(--border);
+  transition: stroke 160ms ease, stroke-width 160ms ease, fill 160ms ease;
+}
+.an.is-primary .an-bg { fill: var(--indigo-soft); stroke: var(--brand); stroke-width: 1.6; }
+.an.is-active .an-bg { fill: var(--card-bg); stroke: var(--border-strong); }
+.an.is-branch .an-bg { fill: var(--iris-soft); stroke: var(--border-strong); }
+.an.is-key .an-bg { fill: var(--card-bg); stroke: var(--border-strong); }
+.an.is-muted .an-bg { fill: var(--surface-2); stroke: var(--hairline); }
+
+.an:hover .an-bg { stroke: var(--brand); stroke-width: 1.8; }
+.an.is-picked .an-bg { stroke: var(--brand); stroke-width: 2.2; }
+
+.an-title { font-family: var(--sans); font-size: var(--fs-2); font-weight: 700; fill: var(--ink); }
+.an.is-muted .an-title { font-weight: 600; fill: var(--ink-light); }
+.an-sub { font-family: var(--sans); font-size: var(--fs-0); fill: var(--ink-light); }
+
+.an-pill-on { fill: var(--btn-bg); }
+.an-pill-on-t { font-family: var(--mono); font-size: var(--fs-0); font-weight: 700; fill: var(--btn-fg); }
+.an-pill-off { fill: var(--card-bg); stroke: var(--border); stroke-width: 1; }
+.an-pill-off-t { font-family: var(--mono); font-size: var(--fs-0); font-weight: 700; fill: var(--ink-light); }
 
 .arch-stage-bar {
   display: flex;
@@ -1669,8 +1682,11 @@ kbd {
   font-size: var(--fs-1);
   font-weight: 600;
   cursor: pointer;
+  outline: none;
   transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
 }
+.arch-stage-pill:focus { outline: none; }
+.arch-stage-pill:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .arch-stage-pill:hover { border-color: var(--brand); color: var(--ink); }
 .arch-stage-pill.is-on {
   background: var(--btn-bg);
@@ -1956,8 +1972,8 @@ kbd {
 /* Spacious editorial reading column on left + lightweight sticky TOC rail on right */
 .doc.doc-editorial {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 236px;
-  gap: var(--sp-8);
+  grid-template-columns: minmax(0, 1fr) 268px;
+  gap: var(--sp-7);
   align-items: start;
   padding: var(--sp-6) 0 var(--sp-8);
 }
@@ -1969,7 +1985,7 @@ kbd {
   max-height: calc(100vh - 108px);
   overflow-y: auto;
   scrollbar-width: thin;
-  padding: var(--sp-4);
+  padding: var(--sp-5);
   border-radius: var(--radius);
   border: 1px solid var(--border);
   background: var(--card-bg);
@@ -1981,13 +1997,11 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: var(--sp-3);
-  font-family: var(--mono);
-  font-size: var(--fs-1);
+  margin-bottom: var(--sp-4);
+  font-family: var(--sans);
+  font-size: var(--fs-2);
   font-weight: 700;
-  letter-spacing: var(--ls-caps);
-  text-transform: uppercase;
-  color: var(--ink-light);
+  color: var(--ink);
 }
 .toc.toc-rail summary::-webkit-details-marker { display: none; }
 .toc-count {
@@ -2003,21 +2017,23 @@ kbd {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
 }
 .toc.toc-rail li { margin: 0; }
 .toc.toc-rail a {
   display: flex;
   align-items: baseline;
   gap: var(--sp-2);
-  padding: var(--sp-1) var(--sp-3);
-  margin-left: -1px;
-  border-left: 2px solid transparent;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-pill);
   color: var(--ink-light);
   text-decoration: none;
-  font-size: var(--fs-2);
+  font-size: var(--fs-3);
+  font-weight: 500;
   line-height: var(--lh-snug);
-  transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+  transition: color 150ms ease, background-color 150ms ease;
 }
 .toc.toc-rail a .toc-n {
   font-family: var(--mono);
@@ -2026,10 +2042,10 @@ kbd {
   font-variant-numeric: tabular-nums;
   flex: none;
 }
-.toc.toc-rail a:hover { color: var(--ink); }
+.toc.toc-rail a:hover { color: var(--ink); background: var(--surface-2); }
 .toc.toc-rail a.on {
   color: var(--accent-ink);
-  border-left-color: var(--brand);
+  background: var(--info-soft);
   font-weight: 700;
 }
 
