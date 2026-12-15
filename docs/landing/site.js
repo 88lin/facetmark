@@ -560,6 +560,90 @@
     });
   }
 
+  /* ---------- sliding nav dock thumb ------------------------------------- */
+
+  function initNavThumb() {
+    var dock = document.querySelector(".nav-dock-island");
+    if (!dock) return;
+    var thumb = dock.querySelector(".nav-thumb");
+    var links = dock.querySelectorAll(".nav-links a");
+    if (!thumb || !links.length) return;
+    var active = dock.querySelector(".nav-links a.on") || links[0];
+
+    function move(el) {
+      if (!el || !el.offsetWidth) {
+        thumb.classList.remove("is-ready");
+        return;
+      }
+      var dRect = dock.getBoundingClientRect();
+      var r = el.getBoundingClientRect();
+      thumb.style.width = Math.round(r.width) + "px";
+      thumb.style.transform = "translateX(" + Math.round(r.left - dRect.left) + "px)";
+      thumb.classList.add("is-ready");
+    }
+
+    move(active);
+    for (var i = 0; i < links.length; i++) {
+      links[i].addEventListener("mouseenter", function () { move(this); });
+      links[i].addEventListener("focus", function () { move(this); });
+    }
+    dock.addEventListener("mouseleave", function () { move(active); });
+    addEventListener("resize", function () { move(active); });
+  }
+
+  /* ---------- interactive archify pipeline diagram ----------------------- */
+
+  function initArchDiagram() {
+    var rootEl = document.querySelector("[data-arch-root]");
+    if (!rootEl) return;
+    var pass = rootEl.querySelector("[data-arch-specs]");
+    var specs = {};
+    if (pass) {
+      try { specs = JSON.parse(pass.getAttribute("data-arch-specs") || "{}"); } catch (e) {}
+    }
+    var outTitle = rootEl.querySelector("[data-arch-title]");
+    var outStatus = rootEl.querySelector("[data-arch-status]");
+    var outDesc = rootEl.querySelector("[data-arch-desc]");
+    var nodes = rootEl.querySelectorAll("[data-arch-node]");
+
+    function selectNode(el) {
+      var id = el.getAttribute("data-arch-node");
+      var info = specs[id];
+      if (!info) return;
+      for (var i = 0; i < nodes.length; i++) {
+        nodes[i].classList.toggle("is-picked", nodes[i] === el);
+      }
+      if (outTitle) outTitle.textContent = info[0];
+      if (outStatus) outStatus.textContent = info[1];
+      if (outDesc) outDesc.textContent = info[2];
+    }
+
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].addEventListener("click", function () { selectNode(this); });
+      nodes[i].addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          selectNode(this);
+        }
+      });
+    }
+
+    var btn = rootEl.querySelector("[data-arch-toggle]");
+    var svg = rootEl.querySelector("svg.arch-svg");
+    if (btn) {
+      btn.addEventListener("click", function () {
+        var paused = rootEl.classList.toggle("is-paused");
+        btn.textContent = paused
+          ? (btn.getAttribute("data-label-play") || "Play")
+          : (btn.getAttribute("data-label-pause") || "Pause");
+        if (svg && svg.pauseAnimations && svg.unpauseAnimations) {
+          if (paused) svg.pauseAnimations();
+          else svg.unpauseAnimations();
+        }
+      });
+    }
+  }
+
   /* ---------- go --------------------------------------------------------- */
 
   function boot() {
@@ -571,6 +655,8 @@
     initToc();
     initTerm();
     initWorkbench();
+    initNavThumb();
+    initArchDiagram();
   }
 
   if (document.readyState === "loading")
