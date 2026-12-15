@@ -252,6 +252,7 @@ test("limit drafts retain native keyboard behavior and fit narrow light and dark
   await page.getByRole("tab", { name: "AI connections", exact: true }).click();
   await expect(input).toHaveValue("3");
   const discard = panel.getByRole("button", { name: "Discard limit changes", exact: true });
+  await expect(discard).toBeEnabled();
   await discard.focus(); await discard.press("Space");
   await expect(input).toHaveValue("2");
   expect(writes).toHaveLength(0);

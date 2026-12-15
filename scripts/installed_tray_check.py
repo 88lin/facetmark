@@ -188,7 +188,14 @@ with sync_playwright() as playwright:
         request = output / f"tray-open-request-{process}.json"
         temporary = request.with_suffix(".tmp")
         temporary.write_text(json.dumps({"sequence": sequence, **values}), encoding="utf-8")
-        temporary.replace(request)
+        for attempt in range(20):
+            try:
+                temporary.replace(request)
+                break
+            except PermissionError:
+                if attempt == 19:
+                    raise
+                time.sleep(0.05)
         return sequence
 
     def hide_main():
