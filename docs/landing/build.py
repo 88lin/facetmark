@@ -26,11 +26,6 @@ sys.path.insert(0, HERE)
 
 from content_en import EN, REPO  # noqa: E402
 from content_zh import ZH  # noqa: E402
-from showcase import (  # noqa: E402
-    bento_capabilities_html,
-    extension_showcase_html,
-    live_workbench_html,
-)
 
 
 def project_version() -> str:
@@ -671,7 +666,7 @@ def shell(t: dict, page: str, body: str) -> str:
         # that was that the icon had not been changed, so it is now the file
         # itself with only the title and aria-label renamed.
         '<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">\n'
-        '<link rel="mask-icon" href="assets/favicon.svg" color="#2563eb">\n'
+        '<link rel="mask-icon" href="assets/favicon.svg" color="#71519b">\n'
         # No font request. The stacks in style.css are system faces, which is
         # what the reference site ships and what keeps the page correct with
         # no network. See `TestTheFontPolicy` in tests/test_web.py.
@@ -686,6 +681,7 @@ def shell(t: dict, page: str, body: str) -> str:
         "<noscript><style>.reveal{opacity:1;transform:none}"
         ".bar-fill{width:var(--w);transition:none}</style></noscript>\n"
         f"<script>{THEME_BOOT}</script>\n"
+        f"{hero_preload(t) if page == 'index' else ''}"
         "</head>\n<body>\n"
         f'<a class="skip" href="#main">{esc(t["skip"])}</a>\n'
         '<div class="progress" aria-hidden="true"></div>\n'
@@ -738,7 +734,6 @@ def _shot(item: tuple, dark: tuple | None = None) -> str:
 
 def page_index(t: dict) -> str:
     i = t["index"]
-    z = t["code"] == "zh"
     lab = t["term_labels"]
     z = t["code"] == "zh"
     suffix = ".zh.html" if z else ".html"

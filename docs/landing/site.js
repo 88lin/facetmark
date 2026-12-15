@@ -510,52 +510,6 @@
 
      If the count is wanted back, read it at build time and bake it in. */
 
-  /* ---------- interactive hero workbench showcase ------------------------ */
-
-  function initShowcase() {
-    var rootEl = document.querySelector("[data-showcase]");
-    if (!rootEl) return;
-    var tabs = rootEl.querySelectorAll("[data-sw-tab]");
-    var panels = rootEl.querySelectorAll("[data-sw-panel]");
-    for (var i = 0; i < tabs.length; i++) {
-      tabs[i].addEventListener("click", function () {
-        var target = this.getAttribute("data-sw-tab");
-        for (var j = 0; j < tabs.length; j++) {
-          var active = tabs[j].getAttribute("data-sw-tab") === target;
-          tabs[j].classList.toggle("is-on", active);
-          tabs[j].setAttribute("aria-selected", active ? "true" : "false");
-        }
-        for (var k = 0; k < panels.length; k++) {
-          var show = panels[k].getAttribute("data-sw-panel") === target;
-          panels[k].classList.toggle("is-on", show);
-          panels[k].hidden = !show;
-        }
-      });
-    }
-    var qChips = rootEl.querySelectorAll("[data-sw-query]");
-    var qDisplay = rootEl.querySelector("[data-sw-active-query]");
-    var items = rootEl.querySelectorAll("[data-sw-item]");
-    function selectItem(key, text) {
-      if (qDisplay && text) qDisplay.textContent = text;
-      for (var c = 0; c < qChips.length; c++) {
-        qChips[c].classList.toggle("is-on", qChips[c].getAttribute("data-sw-query") === key);
-      }
-      for (var m = 0; m < items.length; m++) {
-        items[m].classList.toggle("is-on", items[m].getAttribute("data-sw-item") === key);
-      }
-    }
-    for (var a = 0; a < qChips.length; a++) {
-      qChips[a].addEventListener("click", function () {
-        selectItem(this.getAttribute("data-sw-query"), this.textContent);
-      });
-    }
-    for (var b = 0; b < items.length; b++) {
-      items[b].addEventListener("click", function () {
-        selectItem(this.getAttribute("data-sw-item"), "");
-      });
-    }
-  }
-
   /* ---------- go --------------------------------------------------------- */
 
   function boot() {
@@ -566,7 +520,6 @@
     initCopy();
     initToc();
     initTerm();
-    initShowcase();
   }
 
   if (document.readyState === "loading")
