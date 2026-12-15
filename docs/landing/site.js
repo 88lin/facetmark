@@ -212,7 +212,7 @@
 
   function initToc() {
     var contents = document.querySelector(".toc details");
-    if (contents && matchMedia("(max-width: 1120px)").matches) contents.open = false;
+    if (contents && matchMedia("(max-width: 700px)").matches) contents.open = false;
     var menu = document.querySelector(".mobile-nav");
     if (menu) {
       document.addEventListener("click", function (e) {
@@ -510,6 +510,168 @@
 
      If the count is wanted back, read it at build time and bake it in. */
 
+  /* ---------- live hero workbench ---------------------------------------- */
+
+  function initWorkbench() {
+    var rootEl = document.querySelector("[data-wb-root]");
+    if (!rootEl) return;
+    var tabs = rootEl.querySelectorAll("[data-wb-tab]");
+    var panels = rootEl.querySelectorAll("[data-wb-panel]");
+    var outTitle = rootEl.querySelector("[data-wb-out-title]");
+    var outMeta = rootEl.querySelector("[data-wb-out-meta]");
+    var outSum = rootEl.querySelector("[data-wb-out-summary]");
+
+    function pickRow(row) {
+      if (!row) return;
+      var panel = row.closest("[data-wb-panel]");
+      if (panel) {
+        var siblings = panel.querySelectorAll("[data-wb-row]");
+        for (var i = 0; i < siblings.length; i++) {
+          siblings[i].classList.toggle("is-selected", siblings[i] === row);
+        }
+      }
+      if (outTitle) outTitle.textContent = row.getAttribute("data-wb-title") || "";
+      if (outMeta) outMeta.textContent = row.getAttribute("data-wb-meta") || "";
+      if (outSum) outSum.textContent = row.getAttribute("data-wb-summary") || "";
+    }
+
+    rootEl.addEventListener("click", function (e) {
+      var tab = e.target.closest && e.target.closest("[data-wb-tab]");
+      if (tab) {
+        var id = tab.getAttribute("data-wb-tab");
+        for (var i = 0; i < tabs.length; i++) {
+          var on = tabs[i].getAttribute("data-wb-tab") === id;
+          tabs[i].classList.toggle("is-on", on);
+          tabs[i].setAttribute("aria-pressed", on ? "true" : "false");
+        }
+        for (var j = 0; j < panels.length; j++) {
+          var match = panels[j].getAttribute("data-wb-panel") === id;
+          panels[j].hidden = !match;
+          if (match) {
+            var first = panels[j].querySelector("[data-wb-row].is-selected") ||
+              panels[j].querySelector("[data-wb-row]");
+            pickRow(first);
+          }
+        }
+        return;
+      }
+      var row = e.target.closest && e.target.closest("[data-wb-row]");
+      if (row) pickRow(row);
+    });
+  }
+
+  /* ---------- sliding nav dock thumb ------------------------------------- */
+
+  function initNavThumb() {
+    var dock = document.querySelector(".nav-dock-island");
+    if (!dock) return;
+    var thumb = dock.querySelector(".nav-thumb");
+    var links = dock.querySelectorAll(".nav-links a");
+    if (!thumb || !links.length) return;
+    var active = dock.querySelector(".nav-links a.on") || links[0];
+
+    function move(el) {
+      if (!el || !el.offsetWidth) {
+        thumb.classList.remove("is-ready");
+        return;
+      }
+      var dRect = dock.getBoundingClientRect();
+      var r = el.getBoundingClientRect();
+      thumb.style.width = Math.round(r.width) + "px";
+      thumb.style.transform = "translateX(" + Math.round(r.left - dRect.left) + "px)";
+      thumb.classList.add("is-ready");
+    }
+
+    move(active);
+    for (var i = 0; i < links.length; i++) {
+      links[i].addEventListener("mouseenter", function () { move(this); });
+      links[i].addEventListener("focus", function () { move(this); });
+    }
+    dock.addEventListener("mouseleave", function () { move(active); });
+    addEventListener("resize", function () { move(active); });
+  }
+
+  /* ---------- interactive archify pipeline diagram ----------------------- */
+
+  function initArchDiagram() {
+    var rootEl = document.querySelector("[data-arch-root]");
+    if (!rootEl) return;
+    var pass = rootEl.querySelector("[data-arch-specs]");
+    var specs = {};
+    if (pass) {
+      try { specs = JSON.parse(pass.getAttribute("data-arch-specs") || "{}"); } catch (e) {}
+    }
+    var outTitle = rootEl.querySelector("[data-arch-title]");
+    var outStatus = rootEl.querySelector("[data-arch-status]");
+    var outDesc = rootEl.querySelector("[data-arch-desc]");
+    var nodes = rootEl.querySelectorAll("[data-arch-node]");
+    var picks = rootEl.querySelectorAll("[data-arch-pick]");
+    var edges = rootEl.querySelectorAll("[data-arch-edge]");
+
+    function selectById(id) {
+      var info = specs[id];
+      if (!info) return;
+      for (var i = 0; i < nodes.length; i++) {
+        nodes[i].classList.toggle("is-picked", nodes[i].getAttribute("data-arch-node") === id);
+      }
+      for (var j = 0; j < picks.length; j++) {
+        picks[j].classList.toggle("is-on", picks[j].getAttribute("data-arch-pick") === id);
+      }
+      for (var k = 0; k < edges.length; k++) {
+        edges[k].classList.toggle("is-lit", edges[k].getAttribute("data-arch-edge") === id);
+      }
+      if (outTitle) outTitle.textContent = info[0];
+      if (outStatus) outStatus.textContent = info[1];
+      if (outDesc) outDesc.textContent = info[2];
+    }
+
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].addEventListener("click", function () {
+        selectById(this.getAttribute("data-arch-node"));
+      });
+      nodes[i].addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          selectById(this.getAttribute("data-arch-node"));
+        }
+      });
+    }
+    for (var p = 0; p < picks.length; p++) {
+      picks[p].addEventListener("click", function () {
+        selectById(this.getAttribute("data-arch-pick"));
+      });
+    }
+
+    var btn = rootEl.querySelector("[data-arch-toggle]");
+    var svg = rootEl.querySelector("svg.arch-svg");
+    if (btn) {
+      btn.addEventListener("click", function () {
+        var paused = rootEl.classList.toggle("is-paused");
+        btn.textContent = paused
+          ? (btn.getAttribute("data-label-play") || "Play")
+          : (btn.getAttribute("data-label-pause") || "Pause");
+        if (svg && svg.pauseAnimations && svg.unpauseAnimations) {
+          if (paused) svg.pauseAnimations();
+          else svg.unpauseAnimations();
+        }
+      });
+    }
+  }
+
+  /* ---------- cursor satin sheen ----------------------------------------- */
+
+  function initSheen() {
+    if (matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var cards = document.querySelectorAll(".tint-bento, .foot-card, .closing-card, .hero-art");
+    for (var i = 0; i < cards.length; i++) {
+      cards[i].addEventListener("pointermove", function (e) {
+        var r = this.getBoundingClientRect();
+        this.style.setProperty("--mx", Math.round(e.clientX - r.left) + "px");
+        this.style.setProperty("--my", Math.round(e.clientY - r.top) + "px");
+      }, { passive: true });
+    }
+  }
+
   /* ---------- go --------------------------------------------------------- */
 
   function boot() {
@@ -520,6 +682,10 @@
     initCopy();
     initToc();
     initTerm();
+    initWorkbench();
+    initNavThumb();
+    initArchDiagram();
+    initSheen();
   }
 
   if (document.readyState === "loading")
