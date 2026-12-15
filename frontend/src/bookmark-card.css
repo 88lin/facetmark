@@ -1,7 +1,7 @@
 /* BookmarkCard owns record typography, material, selection and local light feedback. */
-.result-row { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 16px 17px; border: 1px solid var(--rule); border-radius: 20px; background: var(--face); box-shadow: var(--lit), var(--card-shadow); cursor: pointer; transition: transform 300ms var(--ease), border-color 220ms ease, box-shadow 300ms var(--ease), background 220ms ease; }
+.result-row { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 16px 17px; border: 1px solid var(--rule); border-radius: 20px; background: var(--face); box-shadow: var(--lit), var(--card-shadow); cursor: pointer; transition: border-color 220ms ease, box-shadow 300ms var(--ease), background 220ms ease; }
 .result-row::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; background: radial-gradient(360px circle at var(--glint-x, 50%) var(--glint-y, 0%), color-mix(in srgb, var(--brand-detail) 15%, transparent), transparent 75%); transition: opacity 280ms ease; }
-.result-row:hover { transform: translateY(-2px); border-color: var(--selected-edge); box-shadow: var(--lit), var(--card-shadow-lift); }
+.result-row:hover { border-color: var(--selected-edge); box-shadow: var(--lit), var(--card-shadow-lift); }
 .result-row:hover::before { opacity: 1; }
 .result-row:is(.selected, .batch-selected) { border-color: var(--selected-edge); background: linear-gradient(155deg, var(--canvas) 18%, var(--soft) 100%); box-shadow: var(--lit), 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent), var(--card-shadow); }
 .result-row .result-source { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--secondary-ink); font-size: .8125rem; }
@@ -121,7 +121,7 @@
   .result-row .source-symbol { width: 32px; height: 32px; }
   .result-row .result-meta { padding-top: 8px; }
 }
-@media (prefers-reduced-motion: reduce) { .result-row, .result-row::before, .result-row :is(.source-symbol, .bookmark-check-frame > svg, .summary-expand svg) { transition: none; } .result-row:hover { transform: none; } .result-row::before { display: none; } .result-row:hover .source-symbol { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .result-row, .result-row::before, .result-row :is(.source-symbol, .bookmark-check-frame > svg, .summary-expand svg) { transition: none; } .result-row::before { display: none; } .result-row:hover .source-symbol { transform: none; } }
 @media (forced-colors: active) {
   .result-row .bookmark-check { position: static; width: 18px; height: 18px; opacity: 1; }
   .result-row .bookmark-check-frame { display: none; }
