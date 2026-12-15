@@ -122,12 +122,18 @@
 
   function initProgress() {
     var bar = document.querySelector(".progress");
-    if (!bar) return;
+    var hdr = document.querySelector("header.site");
+    if (!bar && !hdr) return;
     var tick = false;
     function draw() {
       var h = document.documentElement;
-      var max = h.scrollHeight - h.clientHeight;
-      bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + "%";
+      if (bar) {
+        var max = h.scrollHeight - h.clientHeight;
+        bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + "%";
+      }
+      if (hdr) {
+        hdr.setAttribute("data-scrolled", h.scrollTop > 12 ? "true" : "false");
+      }
       tick = false;
     }
     addEventListener(
@@ -206,7 +212,7 @@
 
   function initToc() {
     var contents = document.querySelector(".toc details");
-    if (contents && matchMedia("(max-width: 980px)").matches) contents.open = false;
+    if (contents && matchMedia("(max-width: 1120px)").matches) contents.open = false;
     var menu = document.querySelector(".mobile-nav");
     if (menu) {
       document.addEventListener("click", function (e) {
