@@ -510,6 +510,56 @@
 
      If the count is wanted back, read it at build time and bake it in. */
 
+  /* ---------- live hero workbench ---------------------------------------- */
+
+  function initWorkbench() {
+    var rootEl = document.querySelector("[data-wb-root]");
+    if (!rootEl) return;
+    var tabs = rootEl.querySelectorAll("[data-wb-tab]");
+    var panels = rootEl.querySelectorAll("[data-wb-panel]");
+    var outTitle = rootEl.querySelector("[data-wb-out-title]");
+    var outMeta = rootEl.querySelector("[data-wb-out-meta]");
+    var outSum = rootEl.querySelector("[data-wb-out-summary]");
+
+    function pickRow(row) {
+      if (!row) return;
+      var panel = row.closest("[data-wb-panel]");
+      if (panel) {
+        var siblings = panel.querySelectorAll("[data-wb-row]");
+        for (var i = 0; i < siblings.length; i++) {
+          siblings[i].classList.toggle("is-selected", siblings[i] === row);
+        }
+      }
+      if (outTitle) outTitle.textContent = row.getAttribute("data-wb-title") || "";
+      if (outMeta) outMeta.textContent = row.getAttribute("data-wb-meta") || "";
+      if (outSum) outSum.textContent = row.getAttribute("data-wb-summary") || "";
+    }
+
+    rootEl.addEventListener("click", function (e) {
+      var tab = e.target.closest && e.target.closest("[data-wb-tab]");
+      if (tab) {
+        var id = tab.getAttribute("data-wb-tab");
+        for (var i = 0; i < tabs.length; i++) {
+          var on = tabs[i].getAttribute("data-wb-tab") === id;
+          tabs[i].classList.toggle("is-on", on);
+          tabs[i].setAttribute("aria-pressed", on ? "true" : "false");
+        }
+        for (var j = 0; j < panels.length; j++) {
+          var match = panels[j].getAttribute("data-wb-panel") === id;
+          panels[j].hidden = !match;
+          if (match) {
+            var first = panels[j].querySelector("[data-wb-row].is-selected") ||
+              panels[j].querySelector("[data-wb-row]");
+            pickRow(first);
+          }
+        }
+        return;
+      }
+      var row = e.target.closest && e.target.closest("[data-wb-row]");
+      if (row) pickRow(row);
+    });
+  }
+
   /* ---------- go --------------------------------------------------------- */
 
   function boot() {
@@ -520,6 +570,7 @@
     initCopy();
     initToc();
     initTerm();
+    initWorkbench();
   }
 
   if (document.readyState === "loading")

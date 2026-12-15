@@ -532,7 +532,7 @@ def nav_html(t: dict, page: str) -> str:
     out.append('<div class="nav-utils">')
     out.append(
         '<details class="mobile-nav"><summary>'
-        + ("导航" if z else "Menu")
+        + ("更多" if z else "More")
         + "</summary><div>"
     )
     for key, href, on, small in items:
@@ -732,6 +732,90 @@ def _shot(item: tuple, dark: tuple | None = None) -> str:
     )
 
 
+def hero_workbench(z: bool) -> str:
+    """Live interactive Facetmark workbench collage for the dealt collage hero."""
+    modes = (
+        [
+            ("semantic", "语义描述", "让应用在断网时也能搜索", [
+                ("sqlite-vec: 本地向量索引笔记", "alexgarcia.xyz · 内容面", "0.94", "正文提及在单文件 SQLite 中嵌入 1536 维向量，无需独立服务即可完成离线语义检索。"),
+                ("Local-first software: You own your data", "inkandswitch.com · 内容面", "0.89", "系统论述本地优先软件架构：离线可读可搜，云端仅作可选同步介质。"),
+                ("FTS5 Trigram 中文无分词检索实战", "sqlite.org · 词面", "0.81", "通过字符三元组索引解决中英文混排与报错堆栈的精确子串定位。"),
+            ]),
+            ("keyword", "关键词", "domain:github.com sqlite-vec", [
+                ("asg017/sqlite-vec · Vector search SQLite", "github.com · 词面", "0.98", "零依赖 C 扩展，在单个 SQLite 文件内执行余弦相似度与 KNN 查询。"),
+                ("88lin/facetmark · 本地优先书签检索", "github.com · 词面", "0.95", "支持浏览器只读导入、多面检索、AI 摘要阅读与 13 工具 MCP 服务。"),
+                ("simonw/llm · CLI utility for LLMs", "github.com · 词面", "0.79", "将嵌入向量与对话记录全部写入本地 SQLite，方便回溯与二次过滤。"),
+            ]),
+            ("session", "保存批次", "上个月收藏的数据库文章", [
+                ("Evaluating pgvector HNSW vs IVFFlat", "jkatz05.com · 会话批次", "同批次", "与 sqlite-vec 笔记在同一晚 22:14 连续收藏，属于向量数据库选型调研。"),
+                ("SQLite WAL 模式并发读写的边界条件", "sqlite.org · 会话批次", "同批次", "同一次浏览会话保存，解释桌面端读写并发与锁等待处理。"),
+                ("Hybrid Search RRF 融合消融实验记录", "facetmark · 关联图", "一跳扩展", "通过语义边与会话边一跳扩展发现，单独分组展示不污染主排名。"),
+            ]),
+        ]
+        if z
+        else [
+            ("semantic", "By idea", "search that works without a connection", [
+                ("sqlite-vec: local vector search notes", "alexgarcia.xyz · content", "0.94", "Embeds 1536-dim vectors right inside a single SQLite file for offline semantic recall."),
+                ("Local-first software: You own your data", "inkandswitch.com · content", "0.89", "Explains local-first architecture where your data stays searchable on your own machine."),
+                ("SQLite FTS5 Trigram substring matching", "sqlite.org · lexical", "0.81", "Character trigrams for exact identifiers, stack traces, and CJK substrings."),
+            ]),
+            ("keyword", "By words", "domain:github.com sqlite-vec", [
+                ("asg017/sqlite-vec · Vector search SQLite", "github.com · lexical", "0.98", "Zero-dependency C extension for fast cosine similarity inside SQLite."),
+                ("88lin/facetmark · Local-first bookmark search", "github.com · lexical", "0.95", "Read-only browser import, faceted recall, AI reading summaries, and 13-tool MCP hub."),
+                ("simonw/llm · CLI utility for LLMs", "github.com · lexical", "0.79", "Stores embeddings and logs in local SQLite for inspectable personal workflows."),
+            ]),
+            ("session", "By session", "database articles saved last month", [
+                ("Evaluating pgvector HNSW vs IVFFlat", "jkatz05.com · session", "batch", "Saved in the same 22:14 research session alongside your sqlite-vec notes."),
+                ("SQLite WAL concurrency boundaries", "sqlite.org · session", "batch", "Saved in the same sitting; covers local desktop read/write concurrency."),
+                ("Hybrid RRF fusion ablation notes", "facetmark · 1-hop graph", "linked", "Surfaced via 1-hop session & semantic edges in a separate group."),
+            ]),
+        ]
+    )
+    tabs_html = "".join(
+        f'<button type="button" class="wb-tab{" is-on" if idx == 0 else ""}" '
+        f'data-wb-tab="{mid}" aria-pressed="{"true" if idx == 0 else "false"}">{esc(label)}</button>'
+        for idx, (mid, label, _, _) in enumerate(modes)
+    )
+    panels_html = []
+    for idx, (mid, _label, query, rows) in enumerate(modes):
+        hidden = "" if idx == 0 else " hidden"
+        row_items = []
+        for ridx, (rtitle, rmeta, rscore, rsum) in enumerate(rows):
+            sel = " is-selected" if ridx == 0 else ""
+            row_items.append(
+                f'<button type="button" class="wb-row{sel}" data-wb-row '
+                f'data-wb-title="{html.escape(rtitle, quote=True)}" '
+                f'data-wb-meta="{html.escape(rmeta, quote=True)}" '
+                f'data-wb-summary="{html.escape(rsum, quote=True)}">'
+                f'<span class="wb-row-main"><b>{esc(rtitle)}</b><small>{esc(rmeta)}</small></span>'
+                f'<span class="wb-score">{esc(rscore)}</span></button>'
+            )
+        panels_html.append(
+            f'<div class="wb-panel" data-wb-panel="{mid}"{hidden}>'
+            f'<div class="wb-query"><span class="wb-q-mark" aria-hidden="true">/</span>'
+            f'<span class="wb-q-text">{esc(query)}</span></div>'
+            f'<div class="wb-rows">{"".join(row_items)}</div></div>'
+        )
+    first_row = modes[0][3][0]
+    card_tag = "AI 摘要 · 原文线索" if z else "AI Summary · Source"
+    return (
+        '<div class="hero-art" data-wb-root>'
+        '<div class="wb-win">'
+        '<div class="wb-bar">'
+        '<span class="wb-brand">facetmark</span>'
+        f'<div class="wb-tabs" role="tablist">{tabs_html}</div>'
+        '</div>'
+        f'<div class="wb-body">{"".join(panels_html)}</div>'
+        '</div>'
+        '<div class="wb-float">'
+        f'<div class="wb-float-head"><span class="wb-float-tag">{esc(card_tag)}</span>'
+        f'<span class="wb-float-meta" data-wb-out-meta>{esc(first_row[1])}</span></div>'
+        f'<h3 class="wb-float-title" data-wb-out-title>{esc(first_row[0])}</h3>'
+        f'<p class="wb-float-sum" data-wb-out-summary>{esc(first_row[3])}</p>'
+        '</div></div>'
+    )
+
+
 def page_index(t: dict) -> str:
     i = t["index"]
     lab = t["term_labels"]
@@ -739,10 +823,9 @@ def page_index(t: dict) -> str:
     suffix = ".zh.html" if z else ".html"
     o: list[str] = ['<main id="main">']
 
-    # ---- 00 hero: centered editorial masthead + full-width product stage ---
-    o.append('<section class="hero"><div class="hero-inner">')
+    # ---- 00 hero: dealt `collage` split (left copy + right live workbench) -
+    o.append('<section class="hero hero--collage"><div class="hero-inner">')
     o.append('<div class="hero-copy">')
-    o.append(f'<p class="hero-kicker"><span class="kicker-dot" aria-hidden="true"></span>{esc(i["kicker"])}</p>')
     o.append(f"<h1>{i['h1']}</h1>")
     o.append(f'<p class="lede">{i["lede"]}</p>')
     o.append('<div class="cta">')
@@ -755,52 +838,27 @@ def page_index(t: dict) -> str:
         else:
             bcls = "btn ghost"
         o.append(f'<a class="{bcls}" href="{href}"{rel}>{esc(label)}</a>')
-    o.append('</div><div class="spec-strip">')
-    for k, v in i["chips"]:
-        o.append(f'<div class="spec-item"><span class="spec-k">{esc(k)}</span><b>{esc(v)}</b></div>')
-    o.append('</div></div>')
-    o.append('<div class="hero-stage"><div class="stage-chrome" aria-hidden="true">')
-    o.append('<span class="stage-label">facetmark · workbench</span>')
-    o.append(f'<span class="stage-meta">{"本地优先 · 双主题工作台" if z else "Local-first · Dual-theme workbench"}</span>')
-    o.append('</div><div class="hero-preview">')
-    o.append(_shot(*hero_shots(t)))
-    o.append("</div></div></div></section>")
+    o.append('</div><p class="hero-proof">')
+    o.append(" · ".join(f"{esc(k)} <b>{esc(v)}</b>" for k, v in i["chips"]))
+    o.append("</p></div>")
+    o.append(hero_workbench(z))
+    o.append("</div></section>")
 
-    # ---- desktop release spotlight ----------------------------------------
+    # ---- 01 desktop workbench preview (real light/dark screenshot stage) ---
     preview = i.get("desktop_preview")
     if preview:
         title, body, download, note = preview
-        highlights = (
-            [
-                ("Ctrl+Shift+P", "全局命令中心", "跨视图跳转、MCP 与主题切换"),
-                ("Ctrl+B", "可折叠目录栏", "宽屏沉浸阅读不丢上下文"),
-                ("SVG Graph", "记忆关系星图", "交互探索会话与语义连边"),
-                ("13 Tools", "MCP 协作中心", "AI 客户端直连检索与整理"),
-            ]
-            if z
-            else [
-                ("Ctrl+Shift+P", "Command Palette", "Jump views, MCP hub & themes"),
-                ("Ctrl+B", "Collapsible Tree", "Wide reading without losing context"),
-                ("SVG Graph", "Relation Graph", "Explore session & semantic edges"),
-                ("13 Tools", "MCP Hub", "Direct AI client search & triage"),
-            ]
-        )
         o.append('<section class="band spotlight" id="desktop-preview"><div class="wrap">')
-        o.append('<div class="spot-grid">')
-        o.append('<div class="spot-copy">')
-        o.append(f'<p class="sec-kicker">{"桌面端发行" if z else "Desktop Release"}</p>')
+        o.append('<div class="spot-head reveal">')
         o.append(f"<h2>{title}</h2>")
         o.append(f'<p class="lede read">{body}</p>')
         o.append(f'<div class="spot-act">{download}</div>')
-        o.append(f'<p class="tiny">{note}</p>')
         o.append("</div>")
-        o.append('<div class="spot-matrix">')
-        for code_k, h_title, h_sub in highlights:
-            o.append(
-                f'<div class="spot-cell"><span class="spot-key">{esc(code_k)}</span>'
-                f"<strong>{esc(h_title)}</strong><p>{esc(h_sub)}</p></div>"
-            )
-        o.append("</div></div></div></section>")
+        o.append('<div class="stage-frame reveal">')
+        o.append(_shot(*hero_shots(t)))
+        o.append("</div>")
+        o.append(f'<p class="tiny reveal">{note}</p>')
+        o.append("</div></section>")
 
     terminal = (
         '<div class="win dark term"><div class="win-bar">'
@@ -817,13 +875,13 @@ def page_index(t: dict) -> str:
         f'<div class="win-note">{i["term_note"]}</div></div>'
     )
 
-    # ---- three kinds of query: porcelain-tinted 01/02/03 bento ------------
+    # ---- 02 three recall paths: luminous porcelain 01/02/03 bento ----------
     o.append('<section class="band alt bento-band" id="queries"><div class="wrap">')
     o.append('<div class="sec-head">')
     o.append(f'<h2 class="reveal">{i["prob_h2"]}</h2>')
     o.append(f'<p class="lede read reveal">{i["prob_lede"]}</p>')
     o.append("</div>")
-    tints = ("blue", "lav", "rose")
+    tints = ("blue", "rose", "lav")
     o.append('<div class="grid g3 bento-3 reveal">')
     for idx, (eyebrow, title, body, example, _value, _metric, _cls) in enumerate(i["prob_cards"]):
         num = f"0{idx + 1}"
@@ -840,7 +898,7 @@ def page_index(t: dict) -> str:
     o.append(f'<p class="tiny reveal">{i["prob_note"]}</p>')
     o.append("</div></section>")
 
-    # ---- quick start: 5:7 timeline + terminal workbench -------------------
+    # ---- 03 quick start: 5:7 timeline + terminal workbench -----------------
     o.append('<section class="band start-band" id="start"><div class="wrap">')
     o.append('<div class="start-grid reveal">')
     o.append('<div class="start-left">')
@@ -860,17 +918,17 @@ def page_index(t: dict) -> str:
     )
     o.append("</div></div></div></section>")
 
-    # ---- the four facets: split header + comparison ledger ----------------
+    # ---- 04 the four facets: split header + comparison ledger --------------
     o.append('<section class="band alt spec-band" id="facets"><div class="wrap">')
     o.append('<div class="sec-head split reveal">')
-    o.append(f"<div><h2>{i['fac_h2']}</h2><p class=\"lede read\">{i['fac_lede']}</p></div>")
+    o.append(f'<div><h2>{i["fac_h2"]}</h2><p class="lede read">{i["fac_lede"]}</p></div>')
     o.append(f'<div class="sec-head-aside"><p class="tiny">{i["fac_note"]}</p></div>')
     o.append("</div>")
     o.append('<div class="reveal">')
     o.append(r_table(i["fac_head"], [list(r) for r in i["fac_rows"]]))
     o.append("</div></div></section>")
 
-    # ---- pipeline: architectural blueprint + 3 hairline columns -----------
+    # ---- 05 pipeline: porcelain blueprint + 3 open editorial columns -------
     o.append('<section class="band feature blueprint" id="pipeline"><div class="wrap hcenter">')
     o.append(f'<h2 class="reveal">{i["pipe_h2"]}</h2>')
     o.append(f'<p class="lede read reveal">{i["pipe_lede"]}</p>')
@@ -887,7 +945,7 @@ def page_index(t: dict) -> str:
         )
     o.append("</div></div></section>")
 
-    # ---- the local page: 1:2 sticky intro + 2x2 hairline matrix -----------
+    # ---- 06 local page: 1:2 sticky intro + 2x2 hairline matrix -------------
     o.append('<section class="band app-band" id="app"><div class="wrap">')
     o.append('<div class="sticky-split reveal">')
     o.append('<div class="sticky-intro">')
@@ -903,7 +961,7 @@ def page_index(t: dict) -> str:
         )
     o.append("</div></div></div></section>")
 
-    # ---- browser extension: side-by-side frames + marker key --------------
+    # ---- 07 browser extension: framed light/dark showcase + marker key -----
     o.append('<section class="band alt ext-band" id="extension"><div class="wrap">')
     o.append(f'<h2 class="reveal">{i["shot_h2"]}</h2>')
     o.append(f'<p class="lede read reveal">{i["shot_lede"]}</p>')
@@ -925,7 +983,7 @@ def page_index(t: dict) -> str:
     o.append(f'<p class="tiny reveal">{i["shot_note"]}</p>')
     o.append("</div></section>")
 
-    # ---- measured: unified KPI ledger strip + chart/narrative split -------
+    # ---- 08 measured: unified KPI ledger strip + chart/narrative split -----
     o.append('<section class="band evidence-band" id="measured"><div class="wrap">')
     o.append(f'<h2 class="reveal">{i["meas_h2"]}</h2>')
     o.append(f'<p class="lede read reveal">{i["meas_lede"]}</p>')
@@ -952,7 +1010,7 @@ def page_index(t: dict) -> str:
     o.append(f'<p><a class="btn secondary" href="measured{suffix}">{esc(i["meas_cta"])}</a></p>')
     o.append("</div></div></div></section>")
 
-    # ---- interfaces: 3x2 numbered architectural index ---------------------
+    # ---- 09 interfaces: 3x2 numbered architectural index -------------------
     o.append('<section class="band alt index-band" id="interfaces"><div class="wrap">')
     o.append(f'<h2 class="reveal">{i["if_h2"]}</h2>')
     o.append('<div class="grid g6 reveal">')
@@ -965,7 +1023,7 @@ def page_index(t: dict) -> str:
         )
     o.append("</div></div></section>")
 
-    # ---- faq: 2-column editorial ledger -----------------------------------
+    # ---- 10 faq: 2-column open editorial ledger ----------------------------
     o.append('<section class="band qa-band" id="faq"><div class="wrap">')
     o.append(f'<h2 class="reveal">{i["faq_h2"]}</h2>')
     o.append('<div class="qa reveal">')
@@ -973,7 +1031,7 @@ def page_index(t: dict) -> str:
         o.append(f'<div class="qa-i"><h3>{esc(q)}</h3><div class="a">{a}</div></div>')
     o.append("</div></div></section>")
 
-    # ---- boundaries: architectural 5-item ledger --------------------------
+    # ---- 11 boundaries: 5-item local-first guarantees ----------------------
     o.append('<section class="band alt promise-band" id="promises"><div class="wrap">')
     o.append(f'<h2 class="reveal">{i["bnd_h2"]}</h2>')
     o.append('<ul class="grid g5 plist reveal">')
@@ -981,7 +1039,7 @@ def page_index(t: dict) -> str:
         o.append(f"<li>{PMK}<div><h3>{esc(title)}</h3><p>{body}</p></div></li>")
     o.append("</ul></div></section>")
 
-    # ---- closing banner: contained luminous porcelain card ----------------
+    # ---- 12 closing banner: contained luminous porcelain card --------------
     o.append('<section class="band closing-band"><div class="wrap">')
     o.append('<div class="closing-card reveal">')
     o.append(f"<h2>{i['end_h2']}</h2>")
