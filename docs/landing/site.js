@@ -212,7 +212,7 @@
 
   function initToc() {
     var contents = document.querySelector(".toc details");
-    if (contents && matchMedia("(max-width: 1120px)").matches) contents.open = false;
+    if (contents && matchMedia("(max-width: 700px)").matches) contents.open = false;
     var menu = document.querySelector(".mobile-nav");
     if (menu) {
       document.addEventListener("click", function (e) {
@@ -605,13 +605,16 @@
     var outStatus = rootEl.querySelector("[data-arch-status]");
     var outDesc = rootEl.querySelector("[data-arch-desc]");
     var nodes = rootEl.querySelectorAll("[data-arch-node]");
+    var picks = rootEl.querySelectorAll("[data-arch-pick]");
 
-    function selectNode(el) {
-      var id = el.getAttribute("data-arch-node");
+    function selectById(id) {
       var info = specs[id];
       if (!info) return;
       for (var i = 0; i < nodes.length; i++) {
-        nodes[i].classList.toggle("is-picked", nodes[i] === el);
+        nodes[i].classList.toggle("is-picked", nodes[i].getAttribute("data-arch-node") === id);
+      }
+      for (var j = 0; j < picks.length; j++) {
+        picks[j].classList.toggle("is-on", picks[j].getAttribute("data-arch-pick") === id);
       }
       if (outTitle) outTitle.textContent = info[0];
       if (outStatus) outStatus.textContent = info[1];
@@ -619,12 +622,19 @@
     }
 
     for (var i = 0; i < nodes.length; i++) {
-      nodes[i].addEventListener("click", function () { selectNode(this); });
+      nodes[i].addEventListener("click", function () {
+        selectById(this.getAttribute("data-arch-node"));
+      });
       nodes[i].addEventListener("keydown", function (e) {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          selectNode(this);
+          selectById(this.getAttribute("data-arch-node"));
         }
+      });
+    }
+    for (var p = 0; p < picks.length; p++) {
+      picks[p].addEventListener("click", function () {
+        selectById(this.getAttribute("data-arch-pick"));
       });
     }
 
@@ -644,6 +654,20 @@
     }
   }
 
+  /* ---------- cursor satin sheen ----------------------------------------- */
+
+  function initSheen() {
+    if (matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var cards = document.querySelectorAll(".tint-bento, .foot-card, .closing-card, .hero-art");
+    for (var i = 0; i < cards.length; i++) {
+      cards[i].addEventListener("pointermove", function (e) {
+        var r = this.getBoundingClientRect();
+        this.style.setProperty("--mx", Math.round(e.clientX - r.left) + "px");
+        this.style.setProperty("--my", Math.round(e.clientY - r.top) + "px");
+      }, { passive: true });
+    }
+  }
+
   /* ---------- go --------------------------------------------------------- */
 
   function boot() {
@@ -657,6 +681,7 @@
     initWorkbench();
     initNavThumb();
     initArchDiagram();
+    initSheen();
   }
 
   if (document.readyState === "loading")

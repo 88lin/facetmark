@@ -264,17 +264,26 @@ MID = FACET_Y[2] + FACET_H // 2
 ON = 2
 
 
-def _box(x, y, w, h, cls="d-box", r=14, node_id=""):
+def _box(x, y, w, h, cls="d-box", r=16, node_id=""):
     nid = f' data-arch-node="{node_id}" tabindex="0" role="button"' if node_id else ""
-    return f'<rect class="{cls}" x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" stroke-width="1.5"{nid}/>'
+    flt = ' filter="url(#archShadow)"' if "on" in cls or "key" in cls else ""
+    return f'<rect class="{cls}" x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" stroke-width="1.5"{flt}{nid}/>'
 
 
 def _t(x, y, s, cls="d-t", anchor="middle"):
     return f'<text class="{cls}" x="{x}" y="{y}" text-anchor="{anchor}">{esc(s)}</text>'
 
 
+def _pill(x, y, w, text, cls="d-pill-on"):
+    return (
+        f'<rect class="{cls}" x="{x}" y="{y}" width="{w}" height="18" rx="9"/>'
+        f'<text class="{cls}-t" x="{x + w / 2:.1f}" y="{y + 12.5:.1f}" text-anchor="middle">{esc(text)}</text>'
+    )
+
+
 def diagram(lang: str) -> str:
     d = DIAGRAM[lang]
+    z = lang == "zh"
     p: list[str] = []
     p.append(
         '<div class="arch-toolbar">'
@@ -288,11 +297,18 @@ def diagram(lang: str) -> str:
     )
     p.append('<div class="dscroll">')
     p.append(
-        '<svg class="arch-svg" viewBox="0 0 1060 448" role="img" xmlns="http://www.w3.org/2000/svg" '
+        '<svg class="arch-svg" viewBox="0 0 1080 460" role="img" xmlns="http://www.w3.org/2000/svg" '
         f'aria-label="{esc(d["q"][0])} \u2192 {esc(d["rrf"][0])} \u2192 {esc(d["hits"][0])}">'
     )
     p.append(
         "<defs>"
+        '<filter id="archShadow" x="-12%" y="-16%" width="124%" height="140%">'
+        '<feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="rgb(37, 99, 235)" flood-opacity="0.14"/>'
+        "</filter>"
+        '<filter id="pulseGlow" x="-80%" y="-80%" width="260%" height="260%">'
+        '<feGaussianBlur stdDeviation="2.8" result="blur"/>'
+        '<feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>'
+        "</filter>"
         '<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">'
         '<path class="d-head" d="M0,0 L10,5 L0,10 z"/></marker>'
         '<marker id="ahOn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">'
@@ -300,111 +316,128 @@ def diagram(lang: str) -> str:
         "</defs>"
     )
 
-    # Four architectural swimlane zones
+    # Four sculpted swimlane zones
     zones = [
-        (10, 12, 294, 420, d["zones"][0]),
-        (316, 12, 252, 420, d["zones"][1]),
-        (580, 12, 310, 420, d["zones"][2]),
-        (902, 12, 148, 420, d["zones"][3]),
+        (12, 14, 298, 432, d["zones"][0]),
+        (322, 14, 256, 432, d["zones"][1]),
+        (590, 14, 314, 432, d["zones"][2]),
+        (916, 14, 152, 432, d["zones"][3]),
     ]
     for zx, zy, zw, zh, zlab in zones:
-        p.append(f'<rect class="d-zone" x="{zx}" y="{zy}" width="{zw}" height="{zh}" rx="18"/>')
-        p.append(_t(zx + 16, zy + 24, zlab, "d-zone-label", "start"))
+        p.append(f'<rect class="d-zone" x="{zx}" y="{zy}" width="{zw}" height="{zh}" rx="20"/>')
+        p.append(_t(zx + 18, zy + 26, zlab, "d-zone-label", "start"))
 
-    m = MID
+    m = MID + 6
 
-    # Active animated spine paths (id'd for <animateMotion> pulses)
+    # Active glowing spine paths (soft halo + core + animated stream)
     spine_paths = [
-        ("sp-1", f"M148,{m} H182"),
-        ("sp-2", f"M294,{m} H332"),
-        ("sp-3", f"M554,{m} H596"),
-        ("sp-4", f"M704,{m} H742"),
-        ("sp-5", f"M874,{m} H914"),
+        ("sp-1", f"M152,{m} H186"),
+        ("sp-2", f"M298,{m} H336"),
+        ("sp-3", f"M564,{m} H606"),
+        ("sp-4", f"M714,{m} H752"),
+        ("sp-5", f"M886,{m} H926"),
     ]
     for pid, dpath in spine_paths:
+        p.append(f'<path class="d-halo-on" d="{dpath}" stroke-width="7"/>')
         p.append(f'<path id="{pid}" class="d-arrow-on" d="{dpath}" stroke-width="2.2" marker-end="url(#ahOn)"/>')
-        p.append(f'<path class="d-flow-on" d="{dpath}" stroke-width="2.2"/>')
+        p.append(f'<path class="d-flow-on" d="{dpath}" stroke-width="2.4"/>')
 
-    # Inactive parallel facet fan-out / fan-in paths
+    # Inactive parallel facet fan-out / fan-in curves
     for i, y in enumerate(FACET_Y):
         if i == ON:
             continue
-        cy = y + FACET_H // 2
-        p.append(f'<path class="d-arrow" d="M294,{m} C314,{m} 312,{cy} 332,{cy}" stroke-width="1.4" marker-end="url(#ah)"/>')
-        p.append(f'<path class="d-arrow" d="M554,{cy} C574,{cy} 576,{m} 596,{m}" stroke-width="1.4" marker-end="url(#ah)"/>')
+        cy = y + 6 + FACET_H // 2
+        p.append(f'<path class="d-arrow" d="M298,{m} C318,{m} 316,{cy} 336,{cy}" stroke-width="1.4" marker-end="url(#ah)"/>')
+        p.append(f'<path class="d-arrow" d="M564,{cy} C584,{cy} 586,{m} 606,{m}" stroke-width="1.4" marker-end="url(#ah)"/>')
 
     # 1-hop graph expansion branch (active)
-    gy = 352
-    gpath1 = f"M650,{m + 29} V{gy + 16} Q650,{gy + 28} 662,{gy + 28} H704"
-    gpath2 = f"M874,{gy + 28} H914"
-    p.append(f'<path id="sp-g1" class="d-arrow-on" d="{gpath1}" stroke-width="1.8" marker-end="url(#ahOn)"/>')
-    p.append(f'<path class="d-flow-on" d="{gpath1}" stroke-width="1.8"/>')
-    p.append(f'<path id="sp-g2" class="d-arrow-on" d="{gpath2}" stroke-width="1.8" marker-end="url(#ahOn)"/>')
-    p.append(f'<path class="d-flow-on" d="{gpath2}" stroke-width="1.8"/>')
+    gy = 358
+    gpath1 = f"M661,{m + 31} V{gy + 16} Q661,{gy + 29} 674,{gy + 29} H716"
+    gpath2 = f"M886,{gy + 29} H926"
+    p.append(f'<path class="d-halo-on" d="{gpath1}" stroke-width="6"/>')
+    p.append(f'<path id="sp-g1" class="d-arrow-on" d="{gpath1}" stroke-width="2" marker-end="url(#ahOn)"/>')
+    p.append(f'<path class="d-flow-on" d="{gpath1}" stroke-width="2.2"/>')
+    p.append(f'<path class="d-halo-on" d="{gpath2}" stroke-width="6"/>')
+    p.append(f'<path id="sp-g2" class="d-arrow-on" d="{gpath2}" stroke-width="2" marker-end="url(#ahOn)"/>')
+    p.append(f'<path class="d-flow-on" d="{gpath2}" stroke-width="2.2"/>')
 
-    # Nodes
-    p.append(_box(24, m - 29, 124, 58, "d-box-key", 14, "query"))
-    p.append(_t(86, m - 4, d["q"][0]))
-    p.append(_t(86, m + 14, d["q"][1], "d-s"))
+    # Nodes with status badges & crisp hierarchy
+    p.append(_box(24, m - 31, 128, 62, "d-box-key", 16, "query"))
+    p.append(_t(88, m - 5, d["q"][0]))
+    p.append(_t(88, m + 14, d["q"][1], "d-s"))
 
-    p.append(_box(184, m - 29, 110, 58, "d-box-on", 14, "understand"))
-    p.append(_t(239, m - 4, d["u"][0]))
-    p.append(_t(239, m + 14, d["u"][1], "d-s"))
+    p.append(_box(188, m - 31, 110, 62, "d-box-on", 16, "understand"))
+    p.append(_t(243, m - 5, d["u"][0]))
+    p.append(_t(243, m + 14, d["u"][1], "d-s"))
 
     f_ids = ("lex_tri", "lex_seg", "content", "intent")
     for i, y in enumerate(FACET_Y):
+        ny = y + 6
         on = i == ON
-        p.append(_box(334, y, 220, FACET_H, "d-box-on is-picked" if on else "d-box", 14, f_ids[i]))
+        p.append(_box(338, ny, 226, FACET_H, "d-box-on is-picked" if on else "d-box", 16, f_ids[i]))
         title, sub, off = d["f"][i]
-        p.append(_t(444, y + 22, title))
-        p.append(_t(444, y + 38, sub, "d-s"))
-        if off:
-            p.append(_t(444, y + 53, off, "d-s-off"))
+        p.append(_t(354, ny + 24, title, "d-t", "start"))
+        p.append(_t(354, ny + 43, sub, "d-s", "start"))
+        if on:
+            p.append(_pill(512, ny + 12, 42, "ON", "d-pill-on"))
+        else:
+            p.append(_pill(510, ny + 12, 44, "OFF", "d-pill-off"))
 
-    p.append(_box(598, m - 29, 106, 58, "d-box-on", 14, "rrf"))
-    p.append(_t(651, m - 4, d["rrf"][0]))
-    p.append(_t(651, m + 14, d["rrf"][1], "d-s"))
+    p.append(_box(608, m - 31, 106, 62, "d-box-on", 16, "rrf"))
+    p.append(_t(661, m - 5, d["rrf"][0]))
+    p.append(_t(661, m + 14, d["rrf"][1], "d-s"))
 
-    p.append(_box(744, m - 46, 130, 92, "d-box-on", 14, "post"))
-    p.append(_t(809, m - 24, d["post"][0]))
+    p.append(_box(754, m - 48, 132, 96, "d-box-on", 16, "post"))
+    p.append(_t(820, m - 24, d["post"][0]))
     for k, line in enumerate(d["post"][1]):
-        p.append(_t(809, m - 4 + k * 17, line, "d-s"))
+        p.append(_t(820, m - 3 + k * 17, line, "d-s"))
 
-    p.append(_box(916, m - 29, 120, 58, "d-box-key", 14, "hits"))
-    p.append(_t(976, m - 4, d["hits"][0]))
-    p.append(_t(976, m + 14, d["hits"][1], "d-s"))
+    p.append(_box(928, m - 31, 126, 62, "d-box-key", 16, "hits"))
+    p.append(_t(991, m - 5, d["hits"][0]))
+    p.append(_t(991, m + 14, d["hits"][1], "d-s"))
 
-    p.append(_box(706, gy, 168, 56, "d-box-on", 14, "graph"))
-    p.append(_t(790, gy + 23, d["graph"][0]))
-    p.append(_t(790, gy + 40, d["graph"][1], "d-s"))
+    p.append(_box(718, gy, 168, 58, "d-box-on", 16, "graph"))
+    p.append(_t(802, gy + 24, d["graph"][0]))
+    p.append(_t(802, gy + 42, d["graph"][1], "d-s"))
 
-    p.append(_box(916, gy, 120, 56, "d-box-key", 14, "linked"))
-    p.append(_t(976, gy + 23, d["linked"][0]))
-    p.append(_t(976, gy + 40, d["linked"][1], "d-s"))
+    p.append(_box(928, gy, 126, 58, "d-box-key", 16, "linked"))
+    p.append(_t(991, gy + 24, d["linked"][0]))
+    p.append(_t(991, gy + 42, d["linked"][1], "d-s"))
 
-    # Animated signal pulses traveling smoothly along active default routes
+    # Glowing animated signal packets traveling along active default routes
     pulses = [
-        ("sp-1", "1.4s", "0s"),
-        ("sp-2", "1.4s", "0.35s"),
-        ("sp-3", "1.4s", "0.7s"),
-        ("sp-4", "1.4s", "1.05s"),
-        ("sp-5", "1.4s", "1.35s"),
-        ("sp-g1", "2.2s", "0.9s"),
-        ("sp-g2", "1.5s", "1.5s"),
+        ("sp-1", "1.5s", "0s"),
+        ("sp-2", "1.5s", "0.35s"),
+        ("sp-3", "1.5s", "0.7s"),
+        ("sp-4", "1.5s", "1.05s"),
+        ("sp-5", "1.5s", "1.4s"),
+        ("sp-g1", "2.3s", "0.95s"),
+        ("sp-g2", "1.5s", "1.6s"),
     ]
     for href_id, dur, begin in pulses:
         p.append(
-            f'<circle class="d-pulse" r="3.6">'
+            f'<circle class="d-pulse" r="4.2" filter="url(#pulseGlow)">'
             f'<animateMotion dur="{dur}" begin="{begin}" repeatCount="indefinite">'
             f'<mpath href="#{href_id}"/></animateMotion></circle>'
         )
 
     p.append("</svg></div>")
-    # Interactive Archify-style Semantic Passport Inspector Bar
+    # Quick interactive stage pills + Semantic Passport Inspector
+    quick_ids = (
+        [("content", "内容向量"), ("rrf", "RRF 融合"), ("post", "后置阶段"), ("graph", "一跳图扩展"), ("lex_tri", "词面兜底")]
+        if z
+        else [("content", "Content Vector"), ("rrf", "RRF Fusion"), ("post", "Post-Stages"), ("graph", "1-Hop Graph"), ("lex_tri", "Lexical")]
+    )
+    pills_html = "".join(
+        f'<button type="button" class="arch-stage-pill{" is-on" if idx == 0 else ""}" '
+        f'data-arch-pick="{sid}">{esc(slab)}</button>'
+        for idx, (sid, slab) in enumerate(quick_ids)
+    )
     default_spec = d["specs"]["content"]
     specs_json = html.escape(json.dumps(d["specs"], ensure_ascii=False), quote=True)
     p.append(
         f'<div class="arch-passport" data-arch-specs="{specs_json}">'
+        f'<div class="arch-stage-bar">{pills_html}</div>'
         '<div class="arch-pass-head">'
         f'<strong data-arch-title>{esc(default_spec[0])}</strong>'
         f'<span class="arch-pass-status" data-arch-status>{esc(default_spec[1])}</span>'
@@ -1175,7 +1208,7 @@ def page_doc(t: dict, key: str) -> str:
     )
 
     o = ['<main id="main">']
-    o.append('<div class="pagehead"><div class="wrap doc-editorial-wrap">')
+    o.append('<div class="pagehead"><div class="wrap doc-shell-wrap">')
     # Top horizontal chapter pill switcher (replaces cramped left sidebar)
     o.append('<nav class="doc-ribbon" aria-label="' + ("文档切换" if z else "Switch documentation") + '">')
     for slug, label in doc_tabs:
@@ -1193,17 +1226,8 @@ def page_doc(t: dict, key: str) -> str:
     o.append(f'<h1>{esc(d["h1"])}</h1><p class="lede">{d["lede"]}</p>')
     o.append("</div></div>")
 
-    # Spacious, unobstructed single-column editorial reading layout
-    o.append('<div class="wrap doc-editorial-wrap"><div class="doc doc-single">')
-    o.append(
-        f'<aside class="toc toc-inline"><details>'
-        f'<summary><span>{esc(d["toc_title"])}</span>'
-        f'<span class="toc-count">{len(d["sections"])} {"节" if z else "sections"}</span></summary><ol>'
-    )
-    for idx, (sid, title, _) in enumerate(d["sections"], 1):
-        o.append(f'<li><a href="#{sid}"><span class="toc-n">{idx:02d}</span><span>{esc(title)}</span></a></li>')
-    o.append("</ol></details></aside>")
-
+    # Spacious centered editorial canvas + always-visible lightweight right-edge TOC rail
+    o.append('<div class="wrap doc-shell-wrap"><div class="doc doc-editorial">')
     o.append("<article>")
     for idx, (sid, title, blocks) in enumerate(d["sections"], 1):
         companion = GUIDE_COMPANIONS.get(sid) if key == "guide" else None
@@ -1233,7 +1257,18 @@ def page_doc(t: dict, key: str) -> str:
                 f'<span>{label}</span><strong>{esc(t[dest]["h1"])}</strong></a>'
             )
     o.append("</nav>")
-    o.append("</article></div></div></main>")
+    o.append("</article>")
+
+    # Always-visible sticky right-edge TOC rail (never crowds left side)
+    o.append(
+        f'<aside class="toc toc-rail"><details open>'
+        f'<summary><span>{esc(d["toc_title"])}</span>'
+        f'<span class="toc-count">{len(d["sections"])}</span></summary><ol>'
+    )
+    for idx, (sid, title, _) in enumerate(d["sections"], 1):
+        o.append(f'<li><a href="#{sid}"><span class="toc-n">{idx:02d}</span><span>{esc(title)}</span></a></li>')
+    o.append("</ol></details></aside>")
+    o.append("</div></div></main>")
     return "".join(o)
 
 
