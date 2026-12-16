@@ -92,18 +92,95 @@ def esc(text: str) -> str:
 # --------------------------------------------------------------------------
 
 
+_SH_FLAG = re.compile(r"(?<!\S)(--?[a-zA-Z0-9][\w.-]*)")
+_SH_STR = re.compile(r'("[^"]*"|\'[^\']*\')')
+_KV_JSON = re.compile(r'^(\s*)("[^"]+")(\s*:\s*)(.*)$')
+_KV_TOML = re.compile(r"^(\s*)([A-Za-z0-9_.-]+)(\s*=\s*)(.*)$")
+
+
+def _hl_shell_line(raw: str) -> str:
+    stripped = raw.strip()
+    if not stripped:
+        return '<span class="cl cl-blank"></span>'
+    if stripped.startswith("#"):
+        return f'<span class="cl cl-cm"><span class="tok-cm">{esc(raw)}</span></span>'
+    # Split trailing inline comment if preceded by whitespace
+    body, cm = raw, ""
+    m_cm = re.search(r"(\s+#.*)$", raw)
+    if m_cm:
+        body = raw[: m_cm.start()]
+        cm = m_cm.group(1)
+    # Highlight command name (first token), flags, and quoted strings
+    lead = len(body) - len(body.lstrip())
+    indent = body[:lead]
+    rest = body[lead:]
+    parts = rest.split(" ", 1)
+    cmd = parts[0]
+    tail = (" " + parts[1]) if len(parts) > 1 else ""
+
+    def _hl_tail(seg: str) -> str:
+        out: list[str] = []
+        pos = 0
+        for m in _SH_STR.finditer(seg):
+            before = seg[pos : m.start()]
+            out.append(_SH_FLAG.sub(r'<span class="tok-flag">\1</span>', esc(before)))
+            out.append(f'<span class="tok-str">{esc(m.group(0))}</span>')
+            pos = m.end()
+        out.append(_SH_FLAG.sub(r'<span class="tok-flag">\1</span>', esc(seg[pos:])))
+        return "".join(out)
+
+    # Continuation lines (e.g. indented args after `\`) don't get a new `$` prompt
+    cls = "cl cl-cont" if lead >= 2 else "cl cl-sh"
+    html_line = f'{esc(indent)}<span class="tok-cmd">{esc(cmd)}</span>{_hl_tail(tail)}'
+    if cm:
+        html_line += f'<span class="tok-cm">{esc(cm)}</span>'
+    return f'<span class="{cls}">{html_line}</span>'
+
+
+def _hl_config_line(raw: str) -> str:
+    stripped = raw.strip()
+    if not stripped:
+        return ""
+    if stripped.startswith("#") or stripped.startswith("//"):
+        return f'<span class="tok-cm">{esc(raw)}</span>'
+    if stripped.startswith("[") and stripped.endswith("]"):
+        return f'<span class="tok-cmd">{esc(raw)}</span>'
+    m = _KV_JSON.match(raw) or _KV_TOML.match(raw)
+    if m:
+        indent, key, sep, val = m.groups()
+        val_hl = _SH_STR.sub(r'<span class="tok-str">\1</span>', esc(val))
+        return f'{esc(indent)}<span class="tok-key">{esc(key)}</span>{esc(sep)}{val_hl}'
+    return _SH_STR.sub(r'<span class="tok-str">\1</span>', esc(raw))
+
+
+def _highlight_code(label: str, code: str) -> tuple[str, str]:
+    text = code.strip("\n")
+    low = label.strip().lower()
+    if any(k in low for k in ("shell", "bash", "sh", "zsh", "powershell", "cmd")):
+        lines = [_hl_shell_line(ln) for ln in text.split("\n")]
+        return "shell", "\n".join(lines)
+    if any(k in low for k in ("json", "toml", "yaml", "yml", "ini", "config")):
+        lines = [_hl_config_line(ln) for ln in text.split("\n")]
+        return "config", "\n".join(lines)
+    return "plain", esc(text)
+
+
 def r_cb(label: str, code: str) -> str:
-    """A code block with a copy button.  ``code`` is escaped, never trusted."""
+    """A code block with macOS traffic-light dots, syntax colors, and a copy button."""
+    lang_kind, highlighted = _highlight_code(label, code)
     return (
-        '<div class="win lite cb">'
+        f'<div class="win lite cb" data-lang="{lang_kind}">'
         '<div class="win-bar">'
+        '<span class="win-left">'
+        '<span class="win-dots" aria-hidden="true"><i></i><i></i><i></i></span>'
         f'<span class="win-name">{esc(label)}</span>'
+        "</span>"
         f'<button type="button" data-copy data-label="{esc(COPY["label"])}" '
         f'data-done="{esc(COPY["done"])}">{esc(COPY["label"])}</button></div>'
         # tabindex: the block scrolls sideways on a narrow screen, and a
         # scrollable region a keyboard cannot reach is an axe violation
         # (`scrollable-region-focusable`) on every page that has one.
-        f'<pre tabindex="0"><code>{esc(code.strip(chr(10)))}</code></pre>'
+        f'<pre tabindex="0"><code>{highlighted}</code></pre>'
         "</div>"
     )
 
@@ -950,7 +1027,10 @@ def page_index(t: dict) -> str:
 
     terminal = (
         '<div class="win dark term"><div class="win-bar">'
+        '<span class="win-left">'
+        '<span class="win-dots" aria-hidden="true"><i></i><i></i><i></i></span>'
         f'<span class="win-name">{esc(i["term_title"])}</span>'
+        "</span>"
         '<span class="pad"></span></div>'
         f'<div class="term-body" id="term-body"'
         f' data-t-hits="{html.escape(lab["hits"], quote=True)}"'
