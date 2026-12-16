@@ -1,6 +1,6 @@
 {
   "name": "facetmark-extension",
-  "version": "2.4.1",
+  "version": "2.5.0",
   "private": true,
   "description": "Facetmark browser extension: search your own bookmarks, save pages, and fetch what the server cannot reach.",
   "license": "MIT",

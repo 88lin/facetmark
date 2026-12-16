@@ -37,5 +37,5 @@ keywords:
   - sqlite
   - karakeep
 license: MIT
-version: 2.4.1
-date-released: '2026-12-14'
+version: 2.5.0
+date-released: '2026-12-16'
