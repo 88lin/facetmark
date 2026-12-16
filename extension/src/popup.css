@@ -69,28 +69,28 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --desk: #13151c;
-    --surface: #1c202b;
-    --face: linear-gradient(180deg, #212533 0%, #1b1f2b 100%);
-    --inset: #222634;
-    --ink: #f4f6fb;
-    --muted: #bac3d8;
-    --faint: #8c96b0;
-    --rule: rgba(255, 255, 255, 0.085);
-    --field-edge: rgba(255, 255, 255, 0.15);
-    --accent: #60a5fa;
-    --accent-hover: #93c5fd;
-    --accent-solid: #2563eb;
-    --accent-solid-hover: #3b82f6;
-    --accent-soft: rgba(96, 165, 250, 0.15);
-    --selected-edge: rgba(96, 165, 250, 0.38);
+    --desk: #07090f;
+    --surface: #0f141f;
+    --face: linear-gradient(180deg, #131a28 0%, #0e131e 100%);
+    --inset: #151c2b;
+    --ink: #f3f6fc;
+    --muted: #b4c0d4;
+    --faint: #7b89a2;
+    --rule: rgba(255, 255, 255, 0.08);
+    --field-edge: rgba(255, 255, 255, 0.16);
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --accent-solid: #3b82f6;
+    --accent-solid-hover: #2563eb;
+    --accent-soft: rgba(59, 130, 246, 0.16);
+    --selected-edge: rgba(96, 165, 250, 0.40);
     --on-accent: #ffffff;
     --danger: #fb7185;
     --danger-soft: rgba(251, 113, 133, 0.14);
-    --success: #38bdf8;
-    --lit: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(4, 6, 14, 0.40);
-    --shadow: 0 8px 24px rgba(4, 6, 14, 0.50);
-    --pill-shadow: 0 2px 8px rgba(37, 99, 235, 0.28), 0 10px 22px -6px rgba(37, 99, 235, 0.40);
+    --success: #60a5fa;
+    --lit: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(4, 10, 24, 0.4);
+    --shadow: 0 8px 24px rgba(4, 10, 24, 0.55);
+    --pill-shadow: 0 6px 16px -6px rgba(37, 99, 235, 0.34);
   }
 }
 * { box-sizing: border-box; }
@@ -165,8 +165,7 @@ body {
 @media (prefers-color-scheme: dark) {
   .popup {
     background:
-      radial-gradient(64% 180px at 88% 0%, rgba(96, 165, 250, 0.11), transparent 72%),
-      radial-gradient(56% 160px at 12% 0%, rgba(167, 139, 250, 0.06), transparent 70%),
+      radial-gradient(64% 180px at 88% 0%, rgba(59, 130, 246, 0.12), transparent 72%),
       var(--surface);
   }
 }
@@ -242,10 +241,7 @@ body {
 }
 @media (prefers-color-scheme: dark) {
   .options {
-    background:
-      radial-gradient(64% 380px at 84% 0%, rgba(96, 165, 250, 0.10), transparent 72%),
-      radial-gradient(54% 320px at 14% 8%, rgba(167, 139, 250, 0.06), transparent 70%),
-      var(--desk);
+    background: var(--desk);
   }
 }
 .options-main { width: min(100%, 680px); margin: 0 auto; }
