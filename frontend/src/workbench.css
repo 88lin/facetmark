@@ -188,7 +188,7 @@
   .query-tool { width: 36px; }
   .filter-trigger { width: 40px; padding: 8px; flex: none; }
   .filter-trigger > span:not(.filter-indicator):not(.sr-only) { display: none; }
-  .search-header { grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; padding-bottom: 8px; }
+  .search-header { grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; padding: 0 0 8px; margin-bottom: 0; border-bottom: 0; }
   .search-header .library-tools { grid-column: 1 / -1; grid-row: 1; }
   .search-header .collection-tools { display: contents; }
   .search-header .collection-state { grid-column:1; grid-row:2; }

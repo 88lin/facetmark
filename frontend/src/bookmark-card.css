@@ -96,7 +96,8 @@
 .has-reader-index .result-row .bookmark-preview > span { display: none; }
 .has-reader-index .result-row .source-symbol { width: 28px; height: 28px; border-radius: 10px; font-size: .875rem; }
 @media (max-width: 719px) {
-  .result-row, .list-mode .result-row { padding: 14px; gap: 7px; border-radius: 20px; }
+  .result-row, .list-mode .result-row { padding: 12px 13px; gap: 6px; border-radius: 16px; }
+  .result-row .bookmark-status { min-height: 22px; padding: 1px 7px; }
   .result-row .result-title { font-size: 1.0625rem; line-height: 1.65; }
   .result-row .result-summary { -webkit-line-clamp: 2; font-size: .875rem; }
   .result-row .bookmark-date { display: none; }
