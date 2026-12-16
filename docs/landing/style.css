@@ -500,7 +500,8 @@ nav.top {
   height: 36px;
   padding: 0 var(--sp-4);
   border-radius: var(--r-pill);
-  background: linear-gradient(180deg, var(--brand) 0%, var(--brand-deep) 100%);
+  background-color: var(--btn-bg);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 100%);
   color: var(--btn-fg);
   font-size: var(--fs-2);
   font-weight: 600;
@@ -508,23 +509,23 @@ nav.top {
   text-decoration: none;
   white-space: nowrap;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 4px 12px -2px rgba(37, 99, 235, 0.34);
-  transition: transform 180ms var(--ease), box-shadow 180ms var(--ease), background-color 160ms ease;
+  transition: background-color 180ms ease, box-shadow 200ms var(--ease), transform 140ms var(--ease);
 }
 .nav-dl:hover {
   color: var(--btn-fg);
-  background: var(--btn-bg-h);
-  transform: translateY(-1px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 6px 18px -2px rgba(37, 99, 235, 0.42);
+  background-color: var(--btn-bg-h);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 6px 18px -2px rgba(37, 99, 235, 0.44);
 }
-.nav-dl:active { transform: scale(0.97); }
+.nav-dl:active { transform: scale(0.975); }
 :root[data-theme="dark"] .nav-dl {
-  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  background-color: var(--btn-bg);
   color: var(--btn-fg);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 18px -4px rgba(37, 99, 235, 0.5);
 }
 :root[data-theme="dark"] .nav-dl:hover {
-  background: linear-gradient(180deg, #60a5fa 0%, #3b82f6 100%);
+  background-color: var(--btn-bg-h);
   color: var(--btn-fg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 8px 22px -4px rgba(59, 130, 246, 0.58);
 }
 
 .mobile-nav { display: none; position: relative; font-size: var(--fs-2); }
@@ -588,21 +589,23 @@ nav.top {
   text-decoration: none;
   border: 1px solid var(--border-strong);
   color: var(--ink);
-  background: linear-gradient(180deg, var(--card-bg) 0%, var(--cream-dark) 100%);
+  background-color: var(--card-bg);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 100%);
   box-shadow: var(--lit), var(--shadow-1);
   transition: border-color 180ms ease, color 180ms ease, background-color 180ms ease,
-              box-shadow 220ms var(--ease), transform 220ms var(--ease);
+              box-shadow 220ms var(--ease), transform 140ms var(--ease);
 }
 .btn:hover {
   border-color: var(--brand);
+  background-color: var(--cream-dark);
   color: var(--accent-ink);
-  transform: translateY(-1px);
   box-shadow: var(--lit), var(--shadow-2);
 }
-.btn:active { transform: translateY(0) scale(0.975); }
+.btn:active { transform: scale(0.98); }
 
 .btn.primary {
-  background: linear-gradient(180deg, var(--brand) 0%, var(--brand-deep) 100%);
+  background-color: var(--btn-bg);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 100%);
   border-color: var(--btn-bg);
   color: var(--btn-fg);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36),
@@ -610,7 +613,7 @@ nav.top {
               0 12px 26px -6px rgba(37, 99, 235, 0.3);
 }
 .btn.primary:hover {
-  background: var(--btn-bg-h);
+  background-color: var(--btn-bg-h);
   border-color: var(--btn-bg-h);
   color: var(--btn-fg);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.44),
@@ -619,45 +622,49 @@ nav.top {
 }
 
 .btn.ghost {
-  background: transparent;
+  background-color: transparent;
+  background-image: none;
   border-color: transparent;
   box-shadow: none;
   color: var(--accent-ink);
   padding: var(--sp-3) var(--sp-4);
 }
 .btn.ghost:hover {
-  background: var(--info-soft);
+  background-color: var(--info-soft);
   border-color: transparent;
   box-shadow: none;
   color: var(--accent-ink);
 }
 
 :root[data-theme="dark"] .btn {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.015) 100%), var(--card-bg);
+  background-color: var(--card-bg);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0) 100%);
   border-color: rgba(255, 255, 255, 0.11);
   box-shadow: var(--lit), var(--shadow-1);
 }
 :root[data-theme="dark"] .btn:hover {
   border-color: rgba(96, 165, 250, 0.45);
-  background: linear-gradient(180deg, rgba(96, 165, 250, 0.1) 0%, rgba(255, 255, 255, 0.02) 100%), var(--card-bg);
+  background-color: var(--surface-2);
 }
 :root[data-theme="dark"] .btn.primary {
-  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  background-color: var(--btn-bg);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 100%);
   border-color: rgba(147, 197, 253, 0.35);
   color: var(--btn-fg);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 10px 26px -6px rgba(37, 99, 235, 0.52);
 }
 :root[data-theme="dark"] .btn.primary:hover {
-  background: linear-gradient(180deg, #60a5fa 0%, #3b82f6 100%);
+  background-color: var(--btn-bg-h);
   border-color: rgba(191, 219, 254, 0.45);
   color: var(--btn-fg);
 }
 :root[data-theme="dark"] .btn.ghost {
-  background: transparent;
+  background-color: transparent;
+  background-image: none;
   border-color: transparent;
   box-shadow: none;
 }
-:root[data-theme="dark"] .btn.ghost:hover { background: var(--info-soft); }
+:root[data-theme="dark"] .btn.ghost:hover { background-color: var(--info-soft); }
 
 /* ==========================================================================
    04. Dealt `collage` Split Hero + Live Interactive Workbench Window
@@ -993,22 +1000,28 @@ section.band.alt { background: var(--cream-dark); }
   align-items: center;
   padding: var(--sp-3) var(--sp-5);
   border-radius: var(--r-pill);
-  background: linear-gradient(180deg, var(--brand) 0%, var(--brand-deep) 100%);
+  background-color: var(--btn-bg);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 100%);
   color: var(--btn-fg);
   font-size: var(--fs-3);
   font-weight: 600;
   text-decoration: none;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 10px 24px -6px rgba(37, 99, 235, 0.32);
-  transition: transform 180ms var(--ease), background-color 160ms ease;
+  transition: background-color 180ms ease, box-shadow 200ms var(--ease), transform 140ms var(--ease);
 }
-.spot-act a:hover { background: var(--btn-bg-h); color: var(--btn-fg); transform: translateY(-1px); }
+.spot-act a:hover {
+  background-color: var(--btn-bg-h);
+  color: var(--btn-fg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 14px 28px -6px rgba(37, 99, 235, 0.42);
+}
+.spot-act a:active { transform: scale(0.98); }
 :root[data-theme="dark"] .spot-act a {
-  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  background-color: var(--btn-bg);
   color: var(--btn-fg);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 10px 26px -6px rgba(37, 99, 235, 0.5);
 }
 :root[data-theme="dark"] .spot-act a:hover {
-  background: linear-gradient(180deg, #60a5fa 0%, #3b82f6 100%);
+  background-color: var(--btn-bg-h);
   color: var(--btn-fg);
 }
 
@@ -2057,15 +2070,24 @@ kbd {
   box-shadow: var(--lit);
   transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease, transform 160ms var(--ease);
 }
-.doc-ribbon a:hover { border-color: var(--brand); color: var(--ink); transform: translateY(-1px); }
+.doc-ribbon a:hover { border-color: var(--brand); color: var(--ink); background-color: var(--cream-dark); }
 .doc-ribbon a.on {
-  background: linear-gradient(180deg, var(--brand) 0%, var(--brand-deep) 100%);
+  background-color: var(--btn-bg);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 100%);
   border-color: var(--btn-bg);
   color: var(--btn-fg);
 }
+.doc-ribbon a.on:hover {
+  background-color: var(--btn-bg-h);
+  color: var(--btn-fg);
+}
 :root[data-theme="dark"] .doc-ribbon a.on {
-  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  background-color: var(--btn-bg);
   border-color: rgba(147, 197, 253, 0.35);
+  color: var(--btn-fg);
+}
+:root[data-theme="dark"] .doc-ribbon a.on:hover {
+  background-color: var(--btn-bg-h);
   color: var(--btn-fg);
 }
 
@@ -2422,7 +2444,7 @@ footer.site { padding: var(--sp-6) 0 var(--sp-7); background: var(--cream); }
   text-decoration: none;
   transition: border-color 160ms ease, color 160ms ease, transform 160ms var(--ease);
 }
-.foot-top:hover { border-color: var(--brand); color: var(--accent-ink); transform: translateY(-1px); }
+.foot-top:hover { border-color: var(--brand); color: var(--accent-ink); background-color: var(--cream-dark); }
 
 /* ==========================================================================
    09. Responsive Breakpoints
