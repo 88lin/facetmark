@@ -52,9 +52,9 @@
   border: 1px solid var(--rule);
   border-radius: 7px;
   background: var(--inset);
-  color: var(--muted);
+  color: var(--secondary-ink);
   font-size: 0.6875rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
 }
 .fm-cmd-list {
   flex: 1;

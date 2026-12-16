@@ -17,8 +17,8 @@
 .session-copy { display: grid; gap: 6px; min-width: 0; }
 .session-copy strong { font-size: 16px; line-height: 1.65; font-weight: 650; overflow-wrap: anywhere; }
 .session-meta { display: flex; flex-wrap: wrap; gap: 3px 12px; min-width: 0; color: var(--secondary-ink); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
-.session-count { display: grid; gap: 3px; min-width: 60px; text-align: right; font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.session-count small { font-size: 12px; font-weight: 400; color: var(--secondary-ink); }
+.session-count { display: grid; gap: 2px; min-width: 60px; text-align: right; font-family: var(--font-numeral); font-size: 1.25rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.session-count small { font-family: var(--font-ui); font-size: 12px; font-weight: 400; color: var(--secondary-ink); }
 .session-open { color: var(--accent); }
 .sessions-loading { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--secondary-ink); }
 .sessions-error { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; color: var(--danger); font-size: 14px; overflow-wrap: anywhere; }

@@ -1,5 +1,5 @@
 .utility-cluster > .task-recovery-trigger { color: var(--accent); background: var(--soft); min-height: 44px; }
-.task-recovery { position: fixed; inset: calc(var(--app-header-height) + 8px) 8px auto auto; width: min(480px, calc(100vw - 16px)); max-height: min(320px, calc(100dvh - var(--app-header-height) - 16px)); overflow: auto; overscroll-behavior: contain; margin: 0; padding: 16px 20px; border: 1px solid var(--rule); border-radius: 20px; background: var(--canvas); color: var(--ink); box-shadow: 0 14px 40px -12px #0c244752; }
+.task-recovery { position: fixed; inset: calc(var(--app-header-height) + 8px) 8px auto auto; width: min(480px, calc(100vw - 16px)); max-height: min(320px, calc(100dvh - var(--app-header-height) - 16px)); overflow: auto; overscroll-behavior: contain; margin: 0; padding: 16px 20px; border: 1px solid var(--glass-edge); border-radius: 22px; background: var(--glass); backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); color: var(--ink); box-shadow: var(--sheet-shadow); }
 .task-recovery-item { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 24px; }
 .task-recovery-item + .task-recovery-item { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--rule); }
 .task-recovery-copy { flex: 1 1 320px; min-width: 0; }

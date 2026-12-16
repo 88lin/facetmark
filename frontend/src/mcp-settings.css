@@ -15,10 +15,10 @@
 .mcp-recovery p { color: var(--secondary-ink); }
 .mcp-recovery .mcp-original-change { color: var(--ink); }
 .mcp-recovery .mcp-actions { margin: 0; }
-.mcp-connection-fields { display: grid; min-width: 0; gap: 14px; padding: 22px; margin: 18px 0; border: 1px solid var(--rule); border-radius: 24px; background: var(--canvas); }
+.mcp-connection-fields { display: grid; min-width: 0; gap: 14px; padding: 22px; margin: 18px 0; border: 1px solid var(--rule); border-radius: 22px; background: var(--face); box-shadow: var(--lit), var(--card-shadow); }
 .mcp-field { display: grid; gap: 8px; min-width: 0; font-size: var(--type-ui); font-weight: 600; }
 .mcp-copy-field { display: flex; gap: 10px; min-width: 0; }
-.mcp-field input, .mcp-field textarea { width: 100%; min-width: 0; padding: 11px 14px; color: var(--ink); background: var(--inset); border: 1px solid var(--rule); border-radius: 16px; font-family: ui-monospace, Consolas, monospace; font-size: .875rem; font-weight: 400; line-height: 1.7; }
+.mcp-field input, .mcp-field textarea { width: 100%; min-width: 0; padding: 11px 14px; color: var(--ink); background: var(--inset); border: 1px solid var(--rule); border-radius: 14px; font-family: var(--font-mono); font-size: var(--type-meta); font-weight: 400; line-height: 1.7; }
 .mcp-field input { min-height: 44px; border-radius: var(--radius-pill); flex: 1; }
 .mcp-field textarea { resize: vertical; min-height: 190px; }
 .mcp-field input:focus-visible, .mcp-field textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -92,6 +92,12 @@
   color: var(--secondary-ink);
 }
 .mcp-tool-card code {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--soft);
+  font-family: var(--font-mono);
   font-size: 0.75rem;
-  color: var(--ink);
+  color: var(--accent);
 }
