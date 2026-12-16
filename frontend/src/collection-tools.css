@@ -2,13 +2,14 @@
 .collection-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; width: 100%; order: 2; }
 .collection-status, .collection-options { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .collection-state { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
-.collection-status { gap: 3px; padding: 4px; border: 1px solid var(--rule); border-radius: var(--radius-pill); background: var(--inset); box-shadow: inset 0 2px 4px #23456106; }
-.collection-status .fm-button { --button-bg-hover: transparent; --button-bg-pressed: transparent; position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 7px; min-height: 35px; padding: 7px 11px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--secondary-ink); font-size: 0.8125rem; }
-.collection-status .fm-button:hover { background: var(--inset); }
-.collection-status .fm-button[aria-pressed="true"] { color: var(--accent); font-weight: 650; }
-.collection-status .fm-button .selection-pill { background: var(--canvas); box-shadow: 0 3px 8px -4px #294e7845; }
-.collection-status .fm-button > span { min-width: 18px; color: inherit; font-size: 0.6875rem; font-variant-numeric: tabular-nums; }
-.collection-status .fm-button[data-status="failed"] > span { color: var(--danger); }
+.collection-status { gap: 2px; padding: 3px; border: 1px solid var(--rule); border-radius: var(--radius-pill); background: var(--inset); }
+.collection-status .fm-button { --button-bg-hover: transparent; --button-bg-pressed: transparent; position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 11px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--secondary-ink); font-size: 0.8125rem; font-weight: 500; }
+.collection-status .fm-button:hover { color: var(--ink); }
+.collection-status .fm-button[aria-pressed="true"] { color: var(--accent); font-weight: 640; }
+.collection-status .fm-button .selection-pill { background: var(--canvas); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04); }
+.collection-status .fm-button > span { min-width: 18px; padding: 0 5px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--muted); font-size: 0.6875rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.5; }
+.collection-status .fm-button[aria-pressed="true"] > span { background: var(--soft); color: var(--accent); }
+.collection-status .fm-button[data-status="failed"] > span { color: var(--danger); background: var(--danger-soft); }
 .collection-status-menu { position:relative; min-width:0; }
 .collection-status-menu > summary { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px; min-height:44px; padding:4px 10px; border:1px solid var(--rule); border-radius:var(--radius-pill); background:var(--inset); color:var(--accent); font-size:.8125rem; line-height:1.35; list-style:none; cursor:pointer; }
 .collection-status-indicator { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:7px; min-width:0; }
@@ -21,12 +22,12 @@
 .collection-status-menu .collection-status .fm-button { flex-direction:row; justify-content:space-between; min-height:44px; padding:9px 12px; gap:8px; font-size:.875rem; }
 .collection-status-menu .collection-status .fm-button > span { font-size:.75rem; }
 .collection-sort { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--secondary-ink); }
-.collection-sort select { min-width: 0; width: auto; max-width: 100%; min-height: 36px; padding: 6px 26px 6px 12px; border: 1px solid var(--rule); border-radius: var(--radius-pill); background-color: var(--canvas); color: var(--ink); font-size: 0.8125rem; cursor: pointer; transition: border-color 180ms ease; }
-.collection-sort select:hover { border-color: var(--selected-edge); }
+.collection-sort select { min-width: 0; width: auto; max-width: 100%; min-height: 34px; padding: 5px 24px 5px 11px; border: 1px solid var(--rule); border-radius: var(--radius-pill); background-color: var(--inset); color: var(--secondary-ink); font-size: 0.8125rem; font-weight: 500; cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease; }
+.collection-sort select:hover { border-color: var(--rule-strong); background-color: var(--canvas); color: var(--ink); }
 .collection-options-menu { position: relative; }
-.collection-options-menu > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border: 1px solid var(--rule); border-radius: var(--radius-pill); color: var(--ink); background: var(--canvas); font-size: 0.8125rem; font-weight: 550; white-space: nowrap; list-style: none; cursor: pointer; transition: border-color 180ms ease, background-color 180ms ease; }
+.collection-options-menu > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 5px 11px; border: 1px solid var(--rule); border-radius: var(--radius-pill); color: var(--secondary-ink); background: var(--inset); font-size: 0.8125rem; font-weight: 550; white-space: nowrap; list-style: none; cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease; }
 .collection-options-menu > summary::-webkit-details-marker { display: none; }
-.collection-options-menu > summary:hover { border-color: var(--selected-edge); background: var(--inset); }
+.collection-options-menu > summary:hover { border-color: var(--rule-strong); background: var(--canvas); color: var(--ink); }
 .collection-options-menu[open] .disclosure-chevron { transform: rotate(180deg); }
 .collection-options { position: absolute; z-index: 15; right: 0; top: 100%; min-width: 230px; gap: 10px; padding: 10px; margin-top: 6px; border: 1px solid var(--rule); border-radius: 22px; background: var(--canvas); box-shadow: var(--sheet-shadow); }
 .summary-display { display: flex; gap: 3px; padding: 3px; background: var(--inset); border-radius: var(--radius-pill); }

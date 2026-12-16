@@ -301,6 +301,7 @@
   color: var(--muted);
 }
 .sync-backup code {
+  font-family: var(--font-mono);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }

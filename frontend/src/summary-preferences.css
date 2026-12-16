@@ -1,4 +1,4 @@
-.summary-preferences { margin-top:24px; padding:24px; background:var(--canvas); border:1px solid var(--rule); border-radius:24px; }
+.summary-preferences { margin-top:24px; padding:24px; background:var(--face); border:1px solid var(--rule); border-radius:22px; box-shadow:var(--lit), var(--card-shadow); }
 .summary-preferences-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:24px; }
 .summary-preferences h3 { display:flex; align-items:center; gap:8px; margin:0 0 8px; font-size:var(--type-body); }
 .summary-preferences-heading p { margin:0; font-size:var(--type-ui); line-height:1.7; color:var(--secondary-ink); max-width:60ch; }

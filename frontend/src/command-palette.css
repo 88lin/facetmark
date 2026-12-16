@@ -13,8 +13,8 @@
   transform: translateX(-50%);
   z-index: 95;
   width: min(580px, calc(100vw - 28px));
-  border: 1px solid var(--selected-edge);
-  border-radius: 26px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 18px;
   background: var(--glass);
   backdrop-filter: blur(24px) saturate(1.8);
   -webkit-backdrop-filter: blur(24px) saturate(1.8);
@@ -49,12 +49,13 @@
 .fm-cmd-kbd {
   flex: none;
   padding: 2px 7px;
-  border: 1px solid var(--rule);
-  border-radius: 7px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
   background: var(--inset);
-  color: var(--muted);
+  box-shadow: 0 1px 0 var(--rule);
+  color: var(--secondary-ink);
   font-size: 0.6875rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
 }
 .fm-cmd-list {
   flex: 1;
@@ -78,11 +79,11 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 42px;
-  padding: 8px 12px;
-  border-radius: 14px;
+  min-height: 40px;
+  padding: 7px 11px;
+  border-radius: 10px;
   color: var(--ink);
-  font-size: 0.875rem;
+  font-size: var(--type-ui);
   font-weight: 500;
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease;
