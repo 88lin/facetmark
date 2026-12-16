@@ -1,7 +1,8 @@
 /* Reading surfaces; collection and navigation live in workbench.css. */
-.reader-summary, .reading-empty { padding: 20px 22px; border: 1px solid var(--selected-edge); border-radius: 20px; background: linear-gradient(155deg, var(--canvas) 18%, var(--soft) 100%); box-shadow: var(--lit), var(--card-shadow); }
-.reading-empty { border-color: var(--rule); background: var(--face); }
-.reader-summary { margin-bottom: 28px; }
+.reader-summary, .reading-empty { padding: 18px 20px; border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--rule)); border-radius: 16px; background: linear-gradient(155deg, var(--canvas) 20%, color-mix(in srgb, var(--soft) 78%, var(--canvas)) 100%); box-shadow: var(--lit), var(--card-shadow); }
+.reading-empty { border-color: var(--rule); background: var(--face); box-shadow: var(--lit), var(--card-shadow); }
+.reader-summary { margin-bottom: 24px; }
+.reader-summary li::marker { color: var(--accent); }
 .reading-empty { color: var(--secondary-ink); font-size: var(--type-ui); line-height: 1.7; }
 .reading-empty h3 { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--ink); font-size: 1.125rem; }
 .reading-empty h3 > svg { flex: none; color: var(--accent); }
@@ -40,16 +41,16 @@
   .reader-section-actions { gap: 4px; }
   .reader-source-jump > svg { display: none; }
 }
-.preview-heading, .preview-tabs { background: linear-gradient(120deg, var(--canvas), var(--rail)); }
+.preview-heading, .preview-tabs { background: var(--canvas); }
 .preview-drawer { box-shadow: var(--sheet-shadow); }
 
 .preview-heading {
   position: static;
   z-index: 2;
   width: 100%;
-  height: 52px;
-  min-height: 52px;
-  padding: 0 18px;
+  height: 46px;
+  min-height: 46px;
+  padding: 0 16px;
   justify-content: space-between;
   border-bottom: 1px solid var(--rule);
 }
@@ -88,8 +89,8 @@
   flex: none;
 }
 .preview-tabs {
-  height: 56px;
-  padding: 0 18px;
+  height: 44px;
+  padding: 0 16px;
   gap: 4px;
   align-items: center;
   border-bottom: 1px solid var(--rule);
@@ -98,10 +99,10 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--type-ui);
+  font-size: var(--type-meta);
   font-weight: 600;
-  height: 36px;
-  padding: 0 13px;
+  height: 32px;
+  padding: 0 12px;
   border-radius: var(--radius-pill);
   z-index: 1;
 }
@@ -110,8 +111,8 @@
 }
 .preview-tabs .tab-indicator {
   bottom: auto;
-  top: 10px;
-  height: 36px;
+  top: 6px;
+  height: 32px;
   border-radius: var(--radius-pill);
   background: var(--soft);
 }
@@ -156,12 +157,12 @@
 }
 .preview-title h1 {
   font-family: var(--font-display);
-  font-size: 1.8125rem;
-  font-weight: 720;
-  letter-spacing: -0.024em;
-  line-height: 1.42;
+  font-size: 1.75rem;
+  font-weight: 740;
+  letter-spacing: -0.026em;
+  line-height: 1.35;
   margin-bottom: 14px;
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 .article-context {
   gap: 8px;
