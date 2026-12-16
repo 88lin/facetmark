@@ -1,5 +1,5 @@
 .library-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex-shrink:0;width:100%}
-.library-summary-selection{position:relative;display:flex;align-items:center;gap:7px;min-width:0;min-height:36px;padding:6px 12px;margin-inline-start:auto;border:1px solid var(--rule);border-radius:var(--radius-pill);background:var(--inset);color:var(--secondary-ink);font-size:.8125rem;font-weight:580;line-height:1.45;cursor:pointer;transition:background-color 160ms ease,border-color 160ms ease,color 160ms ease}
+.library-summary-selection{position:relative;display:flex;align-items:center;gap:7px;min-width:0;min-height:40px;padding:7px 12px;margin-inline-start:auto;border:1px solid var(--rule);border-radius:var(--radius-pill);background:var(--inset);color:var(--secondary-ink);font-size:.8125rem;font-weight:580;line-height:1.45;cursor:pointer;transition:background-color 160ms ease,border-color 160ms ease,color 160ms ease}
 .library-summary-selection:hover{background:var(--canvas);border-color:var(--rule-strong);color:var(--ink)}
 .library-summary-selection[data-selected=true]{color:var(--accent);background:var(--soft);border-color:var(--selected-edge)}
 .library-summary-selection input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
@@ -28,7 +28,7 @@
 @keyframes library-menu-enter { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .library-manage-menu button{display:flex;align-items:center;gap:10px;width:100%;padding:8px 11px;min-height:38px;text-align:left;font-size:var(--type-meta);border-radius:10px}
 .library-manage-menu button:hover:not(:disabled){background:var(--inset);color:var(--accent)}
-.library-tools .primary,.library-tools .secondary{min-height:36px;padding:6px 14px;font-size:.8125rem;gap:6px}
+.library-tools .primary,.library-tools .secondary{min-height:38px;padding:7px 14px;font-size:.875rem;gap:6px}
 .library-tools .primary{--button-bg:var(--soft);--button-fg:var(--accent);--button-bg-hover:var(--selected);--button-bg-pressed:var(--selected);border:1px solid var(--selected-edge);background-image:none;box-shadow:none}
 .library-tools .text-button{font-size:var(--type-ui);font-weight:600;min-height:40px}
 .library-tools .selection-total{font-size:var(--type-ui);font-weight:600;margin-right:4px;color:var(--accent);font-variant-numeric:tabular-nums}

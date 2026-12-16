@@ -9,7 +9,7 @@
 .facet-browser .facet-expand > svg { width: 13px; height: 13px; transition: transform 220ms var(--ease), color 160ms ease; }
 .facet-browser .facet-expand[aria-expanded="true"] > svg { transform: rotate(90deg); color: var(--accent); }
 .facet-browser .facet-option.facet-folder-select { grid-template-columns: 20px minmax(0, 1fr) auto; gap: 7px; min-height: 36px; padding: 6px 8px; }
-.facet-browser .facet-folder-select .facet-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; max-height: 2.9em; overflow: hidden; white-space: normal; overflow-wrap: anywhere; font-size: var(--type-meta); line-height: 1.45; }
+.facet-browser .facet-folder-select .facet-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; max-height: 2.9em; overflow: hidden; white-space: normal; overflow-wrap: anywhere; font-size: 0.875rem; line-height: 1.45; }
 .facet-browser .facet-folder-select .collection-folder-icon { width: 20px; height: 20px; filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--accent) 12%, transparent)); }
 .facet-browser .facet-tree-children { overflow: hidden; }
 .facet-browser .facet-tree-children > .facet-tree-branch { padding: 3px 0 4px; }

@@ -1,10 +1,10 @@
 /* BookmarkCard owns record typography, material, selection and local light feedback. */
-.result-row { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 9px; min-width: 0; padding: 15px 16px; border: 1px solid var(--rule); border-radius: 16px; background: var(--face); box-shadow: var(--lit), var(--card-shadow); cursor: pointer; transition: transform 220ms var(--ease), border-color 180ms ease, box-shadow 240ms var(--ease), background 180ms ease; }
+.result-row { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 9px; min-width: 0; padding: 15px 16px; border: 1px solid var(--rule); border-radius: 16px; background: var(--face); box-shadow: var(--lit), var(--card-shadow); cursor: pointer; transition: border-color 180ms ease, box-shadow 240ms var(--ease), background 180ms ease; }
 .result-row::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; background: radial-gradient(340px circle at var(--glint-x, 50%) var(--glint-y, 0%), color-mix(in srgb, var(--brand-detail) 14%, transparent), transparent 72%); transition: opacity 260ms ease; }
-.result-row:hover { transform: translateY(-1.5px); border-color: var(--selected-edge); box-shadow: var(--lit), var(--card-shadow-lift); }
+.result-row:hover { border-color: var(--selected-edge); box-shadow: var(--lit), var(--card-shadow-lift); }
 .result-row:hover::before { opacity: 1; }
 .result-row:is(.selected, .batch-selected) { border-color: var(--selected-edge); background: linear-gradient(155deg, var(--canvas) 22%, var(--soft) 100%); box-shadow: var(--lit), 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent), var(--card-shadow); }
-.result-row .result-source { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--secondary-ink); font-size: var(--type-caption); }
+.result-row .result-source { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--secondary-ink); font-size: .8125rem; }
 .result-row .source-symbol { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border: 1px solid rgba(37, 99, 235, 0.14); border-radius: 8px; background: linear-gradient(155deg, #ffffff 10%, #eaf2ff 100%); color: #1d4ed8; font-family: var(--font-display); font-size: .8125rem; font-weight: 720; transition: transform 240ms var(--ease); }
 .result-row:hover .source-symbol { transform: scale(1.04); }
 .result-row[data-source-tone="1"] .source-symbol { background: linear-gradient(145deg, #ffffff, #e0f2fe); color: #0284c7; border-color: #bae6fd; }
@@ -35,14 +35,14 @@
 .result-row .bookmark-description-heading { grid-column: 2; grid-row: 1; }
 .result-row .bookmark-description-heading:empty { display: none; }
 .result-row .summary-basis { display: inline-flex; align-items: center; margin-right: 6px; padding: 1px 6px; border-radius: 5px; background: var(--soft); color: var(--accent); font-size: .6875rem; font-weight: 650; line-height: 1.45; vertical-align: 1px; }
-.result-row .result-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 72ch; margin: 0; overflow: hidden; overflow-wrap: anywhere; color: var(--secondary-ink); font-size: var(--type-meta); line-height: 1.65; }
+.result-row .result-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 72ch; margin: 0; overflow: hidden; overflow-wrap: anywhere; color: var(--secondary-ink); font-size: .9375rem; line-height: 1.65; }
 .result-row .bookmark-description .result-summary { grid-column: 1; grid-row: 1; }
 .result-row .bookmark-description.expanded .result-summary { display: block; -webkit-line-clamp: unset; }
 .result-row .summary-expand { display: inline-flex; align-items: center; gap: 2px; min-width: 0; min-height: 28px; padding: 3px 6px; border: 0; border-radius: var(--radius-pill); background: var(--canvas); color: var(--accent); font-size: .75rem; line-height: 1.5; white-space: nowrap; }
 .result-row .summary-expand svg { transition: transform 240ms var(--ease); }
 .result-row .summary-expand[aria-expanded="true"] svg { transform: rotate(180deg); }
 .result-row .bookmark-metadata { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 9px; min-width: 0; }
-.result-row .bookmark-status { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; min-height: 22px; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--inset); color: var(--secondary-ink); font-size: 0.71875rem; font-weight: 550; line-height: 1.4; }
+.result-row .bookmark-status { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; min-height: 24px; padding: 2px 9px; border-radius: var(--radius-pill); background: var(--inset); color: var(--secondary-ink); font-size: .8125rem; font-weight: 550; line-height: 1.45; }
 .result-row .bookmark-status-short { display: none; }
 .result-row .bookmark-status[data-summary-status="done"] { background: var(--success-soft); color: var(--success); }
 .result-row .bookmark-status[data-summary-status="failed"] { background: var(--danger-soft); color: var(--danger); }
@@ -50,13 +50,13 @@
 .result-row .bookmark-tags { display: flex; flex: 1 1 148px; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0; margin: 0; padding: 0; list-style: none; }
 .result-row .bookmark-tags:not(.expanded) { flex-wrap: nowrap; }
 .result-row .bookmark-tags.expanded { flex-basis: 100%; }
-.result-row .bookmark-tags li { max-width: 100%; padding: 2px 9px; border: 1px solid var(--rule); border-radius: var(--radius-pill); background: var(--inset); color: var(--secondary-ink); font-size: var(--type-caption); font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.result-row .bookmark-tags li { max-width: 100%; padding: 2px 9px; border: 1px solid var(--rule); border-radius: var(--radius-pill); background: var(--inset); color: var(--secondary-ink); font-size: .8125rem; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }
 .result-row .bookmark-tags:not(.expanded) li:not(.bookmark-tags-more) { min-width: 0; max-width: min(24ch, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .result-row .bookmark-tags .bookmark-tags-more { flex: none; padding: 0; background: transparent; }
 .result-row .bookmark-tags-more.is-mobile-disclosure, .result-row .bookmark-tags-label-short { display: none; }
 .result-row .bookmark-tags-more .fm-button { min-height: 28px; padding: 3px 7px; border: 0; color: var(--accent); font-size: .8125rem; }
 .result-row .result-meta { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: auto; padding-top: 9px; border-top: 1px solid var(--rule); }
-.result-row .result-folder { display: flex; align-items: center; flex: 1; gap: 6px; min-width: 0; color: var(--muted); font-size: var(--type-caption); font-weight: 500; line-height: 1.45; }
+.result-row .result-folder { display: flex; align-items: center; flex: 1; gap: 6px; min-width: 0; color: var(--muted); font-size: .8125rem; font-weight: 500; line-height: 1.45; }
 .result-row .result-folder > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .result-row .bookmark-actions { display: flex; align-items: center; flex: none; gap: 4px; }
 .result-row .bookmark-action, .result-row .bookmark-preview { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 30px; border: 1px solid transparent; border-radius: var(--radius-pill); color: var(--secondary-ink); font-size: .75rem; font-weight: 580; line-height: 1.4; transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease; }

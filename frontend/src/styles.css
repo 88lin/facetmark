@@ -9,7 +9,7 @@
 }
 
 @font-face {
-  font-family: "Plus Jakarta Sans";
+  font-family: "Facetmark Latin";
   src: url("./assets/fonts/plus-jakarta-sans-latin-ext.woff2") format("woff2");
   font-style: normal;
   font-weight: 200 800;
@@ -18,7 +18,7 @@
 }
 
 @font-face {
-  font-family: "Plus Jakarta Sans";
+  font-family: "Facetmark Latin";
   src: url("./assets/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
   font-style: normal;
   font-weight: 200 800;
@@ -52,25 +52,17 @@
   font-display: swap;
 }
 
-@font-face {
-  font-family: "Facetmark Latin";
-  src: url("./assets/fonts/inter-latin.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-}
-
 :root {
   view-transition-name: root;
-  --font-ui: "Plus Jakarta Sans", "Facetmark CJK", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", sans-serif;
-  --font-display: "Plus Jakarta Sans", "Facetmark CJK", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  --font-ui: "Facetmark Latin", "Facetmark CJK", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", sans-serif;
+  --font-display: "Facetmark Latin", "Facetmark CJK", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Consolas, Menlo, monospace;
-  --font-numeral: "Smiley Display", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-numeral: "Smiley Display", "Facetmark Latin", -apple-system, BlinkMacSystemFont, sans-serif;
   --type-body: 0.9375rem;
   --type-ui: 0.875rem;
   --type-meta: 0.8125rem;
   --type-caption: 0.75rem;
-  --type-card-title: 1.03125rem;
+  --type-card-title: 1.125rem;
   --secondary-ink: #424d6c;
   font-family: var(--font-ui);
   color-scheme: light;
