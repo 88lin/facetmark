@@ -98,6 +98,7 @@ def browse(conn, *, limit=40, offset=0, folder=None, tag=None, domain=None, sess
     base_from = " FROM bookmark b"
     order_sql = _BROWSE_ORDERS.get(effective_sort, _BROWSE_ORDERS["newest"])
     join_url = ""
+    join_title = ""
     url_first = ""
     no_text_match = False
 
@@ -105,6 +106,8 @@ def browse(conn, *, limit=40, offset=0, folder=None, tag=None, domain=None, sess
         seg_w = ", ".join(str(w) for w in WEIGHTS_SEG)
         tri_w = ", ".join(str(w) for w in WEIGHTS_TRI)
         unions: list[str] = []
+        title_selects: list[str] = []
+        title_params: list = []
         if seg_match:
             cte_items.append((
                 f"seg_rank AS (SELECT rowid AS id, ROW_NUMBER() OVER ("
@@ -112,6 +115,8 @@ def browse(conn, *, limit=40, offset=0, folder=None, tag=None, domain=None, sess
                 [seg_match],
             ))
             unions.append(f"SELECT id, rnk, {DEFAULT_FACET_WEIGHTS['lex_seg']} AS weight FROM seg_rank")
+            title_selects.append("SELECT rowid AS id FROM fts_seg WHERE fts_seg MATCH ?")
+            title_params.append(f"title:({seg_match})")
         if tri_match:
             cte_items.append((
                 f"tri_rank AS (SELECT rowid AS id, ROW_NUMBER() OVER ("
@@ -119,6 +124,8 @@ def browse(conn, *, limit=40, offset=0, folder=None, tag=None, domain=None, sess
                 [tri_match],
             ))
             unions.append(f"SELECT id, rnk, {DEFAULT_FACET_WEIGHTS['lex_tri']} AS weight FROM tri_rank")
+            title_selects.append("SELECT rowid AS id FROM fts_tri WHERE fts_tri MATCH ?")
+            title_params.append(f"title:({tri_match})")
         cte_items.append((
             "rrf AS (SELECT id, sum(weight / ("
             + f"{float(DEFAULT_K)} + rnk)) AS score FROM ("
@@ -126,6 +133,16 @@ def browse(conn, *, limit=40, offset=0, folder=None, tag=None, domain=None, sess
             + ") GROUP BY id)",
             [],
         ))
+        tiers_sql = ""
+        if title_selects:
+            cte_items.append(("title_hits AS (" + " UNION ".join(title_selects) + ")", title_params))
+            # FTS5 bm25 normalizes by total row token count, so empty-body title stubs
+            # otherwise outrank equally strong title matches that have saved text.
+            tiers_sql = (
+                "CASE WHEN th.id IS NOT NULL THEN 0 ELSE 1 END,"
+                "CASE WHEN COALESCE(c.char_count,0) > 0 OR COALESCE(e.summary,'') != '' THEN 0 ELSE 1 END,"
+            )
+            join_title = " LEFT JOIN title_hits th ON th.id=b.id"
         if url_patterns:
             cte_items.append((f"url_hits AS (SELECT b0.id AS id FROM bookmark b0 WHERE {url_or_sql})", list(url_patterns)))
             cte_items.append((
@@ -134,12 +151,12 @@ def browse(conn, *, limit=40, offset=0, folder=None, tag=None, domain=None, sess
                 [],
             ))
             base_from = " FROM pool p JOIN bookmark b ON b.id=p.id"
-            order_sql = "p.score DESC,COALESCE(b.date_added,b.created_at) DESC,b.id DESC"
+            order_sql = tiers_sql + "p.score DESC,COALESCE(b.date_added,b.created_at) DESC,b.id DESC"
             join_url = " LEFT JOIN url_hits uh ON uh.id=b.id"
             url_first = "CASE WHEN uh.id IS NOT NULL THEN 0 ELSE 1 END,"
         else:
             base_from = " FROM rrf r JOIN bookmark b ON b.id=r.id"
-            order_sql = "r.score DESC,COALESCE(b.date_added,b.created_at) DESC,b.id DESC"
+            order_sql = tiers_sql + "r.score DESC,COALESCE(b.date_added,b.created_at) DESC,b.id DESC"
     elif parsed.text and (relevance_available or url_patterns):
         selects: list[str] = []
         select_params: list = []
@@ -169,7 +186,7 @@ def browse(conn, *, limit=40, offset=0, folder=None, tag=None, domain=None, sess
         " LEFT JOIN enrichment e ON e.bookmark_id=b.id "
         "LEFT JOIN content c ON c.bookmark_id=b.id "
         "LEFT JOIN enrichment_failure ef ON ef.bookmark_id=b.id"
-        + join_url
+        + join_url + join_title
     )
     from_sql = base_from + tail_joins
     count_from = (

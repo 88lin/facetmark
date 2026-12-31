@@ -389,6 +389,26 @@ def test_rediscovery_ranks_before_paging_without_changing_the_collection_scope(c
     assert all("match" not in item for item in filtered["items"])
 
 
+def test_relevance_prefers_content_bearing_pages_over_identical_title_stubs(client):
+    state = client.app.state.fm
+    for i in range(4):
+        service.save_bookmark(
+            state.conn, f"https://stub.test/{i}", title="Quokka Atlas",
+            date_added=1800000000 + i, folder="Stubs", settings=state.settings,
+        )
+    real_ids = []
+    for i in range(4):
+        bid = service.save_bookmark(
+            state.conn, f"https://real.test/{i}", title="Quokka Atlas",
+            date_added=1700000000 + i, folder="Real", settings=state.settings,
+        )["bookmark_id"]
+        store_body(state.conn, bid, body="Full saved notes about quokka navigation and fieldwork.")
+        real_ids.append(bid)
+    page = client.get("/bookmarks", params={"q": "Quokka Atlas", "sort": "relevance", "limit": 4}).json()
+    assert page["sort"] == "relevance" and page["total"] == 8
+    assert all(item["bookmark_id"] in real_ids and item["snippet"] for item in page["items"])
+
+
 def test_deep_source_context_is_shared_by_library_quick_and_ranked_search(client):
     state = client.app.state.fm
     bid = service.save_bookmark(state.conn, "https://example.test/story", title="Archive",
