@@ -28,7 +28,6 @@ from .search.rrf import DEFAULT_K
 from .search_context import add_match_context
 from .text import build_fts_query
 
-
 _BROWSE_ORDERS = {
     "newest": "COALESCE(b.date_added,b.created_at) DESC,b.id DESC",
     "oldest": "COALESCE(b.date_added,b.created_at),b.id",
