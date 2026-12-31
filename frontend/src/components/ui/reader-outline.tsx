@@ -131,7 +131,7 @@ export function ReaderOutline({
           className="reader-outline-plane" aria-hidden="true" ref={planeRef}
           style={{ transform: `translate3d(0, ${planeY}px, 0)` }}
         >
-          <span><span style={{ width: 6, height: 6, borderRadius: "50%", background: "currentColor" }} /></span>
+          <span style={{ width: 6, height: 6, borderRadius: "50%", background: "currentColor" }} />
         </div>
       </div>
     </nav>
