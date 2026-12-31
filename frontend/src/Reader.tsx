@@ -1,5 +1,6 @@
 import { CapsuleButton } from "./ui/controls";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import {
   ArrowDown,
   ArrowLeft,
@@ -170,6 +171,7 @@ export default function Reader({
   useLayoutEffect(() => { if (readingMenu.current) readingMenu.current.open = false; }, [selected, tab, compact]);
   const scroller = useRef<HTMLDivElement>(null);
   const sourceDetails = useRef<HTMLDetailsElement>(null);
+  const sourceMatch = useRef<HTMLElement>(null);
   const [sourceExpanded, setSourceExpanded] = useState(false);
   const scrollPositions = useRef<Record<string, number>>({});
   const tabs = useTabIndicator(`${tab}-${language}`);
@@ -183,6 +185,45 @@ export default function Reader({
         .filter((p, i) => p.trim() && (i !== 0 || p.trim() !== record?.title)),
     [record?.body_text, record?.title],
   );
+  const bodyMatch = hit?.match?.source === "body" ? hit.match : undefined;
+  const clue = bodyMatch?.text ?? "";
+  const matchSpan = useMemo(() => {
+    const body = record?.body_text || "";
+    if (!body || !bodyMatch || !clue) return null;
+    const exactStart = bodyMatch.start;
+    const exactEnd = bodyMatch.end;
+    let cursor = 0;
+    let fallback: { index: number; localStart: number; length: number } | null = null;
+    for (let i = 0; i < paragraphs.length; i++) {
+      const raw = paragraphs[i];
+      const at = body.indexOf(raw, cursor);
+      if (at < 0) continue;
+      cursor = at + raw.length;
+      const prefix = raw.length - raw.replace(/^#{1,3}\s+/, "").length;
+      const stripped = raw.slice(prefix);
+      if (typeof exactStart === "number") {
+        const endPos = typeof exactEnd === "number" ? exactEnd : exactStart + clue.length;
+        if (exactStart >= at + prefix && endPos <= at + raw.length) {
+          const localStart = exactStart - at - prefix;
+          const length = endPos - exactStart;
+          if (length > 0 && stripped.slice(localStart, localStart + length) === bodyMatch.text) {
+            return { index: i, localStart, length };
+          }
+        }
+      }
+      if (!fallback) {
+        const pos = stripped.indexOf(clue);
+        if (pos >= 0) fallback = { index: i, localStart: pos, length: clue.length };
+      }
+    }
+    return fallback;
+  }, [record?.body_text, paragraphs, bodyMatch, clue]);
+  const matchIndex = matchSpan?.index ?? -1;
+  const markSource = (text: string, index: number) => {
+    if (!matchSpan || index !== matchSpan.index) return text;
+    const { localStart, length } = matchSpan;
+    return <>{text.slice(0, localStart)}<mark ref={sourceMatch} tabIndex={-1}>{text.slice(localStart, localStart + length)}</mark>{text.slice(localStart + length)}</>;
+  };
   // Only explicit Markdown headings become sections. Plain source text is never
   // reinterpreted as a heading merely because it happens to be short.
   const sections = useMemo(
@@ -292,6 +333,16 @@ export default function Reader({
   else if (tab === "body")
     content = record?.body_text || record?.source_description || hasSummary ? (
       <>
+      {matchIndex >= 0 && <CapsuleButton type="button" className="reader-match-jump"
+        aria-label={t("定位到原文中的匹配内容", "Jump to match in saved text")}
+        onClick={() => {
+          flushSync(() => setSourceExpanded(true));
+          if (!scroller.current || !sourceMatch.current) return;
+          sourceMatch.current.focus({ preventScroll: true });
+          scrollToReaderSection(scroller.current, sourceMatch.current, reduced ? "instant" : "smooth");
+        }}>
+        <ArrowDown size={16}/>{t("定位原文", "Jump to match")}<span>{clue}</span>
+      </CapsuleButton>}
       {hasSummary ? <section id="reader-summary" className="reader-summary" aria-label={t("AI 概览", "AI overview")}>
         <div className="reader-section-heading">
           <h2><Sparkles size={16}/>{t("AI 概览", "AI overview")}</h2>
@@ -340,10 +391,10 @@ export default function Reader({
         {paragraphs.map((p, i) =>
           /^#{1,3}\s+[^\n]+$/.test(p.trim()) ? (
             <h2 id={`reader-section-${i}`} key={i}>
-              {p.replace(/^#{1,3}\s+/, "")}
+              {markSource(p.replace(/^#{1,3}\s+/, ""), i)}
             </h2>
           ) : (
-            <p key={i}>{p}</p>
+            <p key={i}>{markSource(p, i)}</p>
           ),
         )}
       </div></details> : <div className="reader-source-missing">

@@ -21,55 +21,208 @@ from .collection import HAS_SUMMARY, CollectionScope, predicate
 from .db import SchemaMismatch, vec_tables_exist
 from .importers.discovery import discover_bookmark_files
 from .modelspace import space_id, validate_space
+from .search.lexical import WEIGHTS_SEG, WEIGHTS_TRI
+from .search.pipeline import DEFAULT_FACET_WEIGHTS
+from .search.querylang import parse_query
+from .search.rrf import DEFAULT_K
+from .search_context import add_match_context
+from .text import build_fts_query
+
+
+_BROWSE_ORDERS = {
+    "newest": "COALESCE(b.date_added,b.created_at) DESC,b.id DESC",
+    "oldest": "COALESCE(b.date_added,b.created_at),b.id",
+    "title": "COALESCE(NULLIF(CASE WHEN e.basis!='title' THEN e.ai_title END,''),b.title) COLLATE NOCASE,b.id",
+    "domain": "b.domain,b.title COLLATE NOCASE,b.id",
+    "-title": "COALESCE(NULLIF(CASE WHEN e.basis!='title' THEN e.ai_title END,''),b.title) COLLATE NOCASE DESC,b.id DESC",
+    "-domain": "b.domain DESC,b.title COLLATE NOCASE DESC,b.id DESC",
+    "url": "b.url COLLATE NOCASE,b.id",
+    "-url": "b.url COLLATE NOCASE DESC,b.id DESC",
+    "opened": "b.open_count DESC,b.id ASC",
+    "-opened": "b.open_count ASC,b.id",
+}
+_QUERY_SORTS = {
+    "date": "newest", "-date": "oldest",
+    "title": "title", "-title": "-title",
+    "domain": "domain", "-domain": "-domain",
+    "url": "url", "-url": "-url",
+    "opened": "opened", "-opened": "-opened",
+    "relevance": "relevance",
+}
+
+
+def _like_escape(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _url_like_terms(parsed) -> list[str]:
+    out: list[str] = []
+    for term in parsed.terms:
+        if term.negated:
+            continue
+        t = (term.plain or "").strip()
+        low = t.lower()
+        if len(t) >= 4 and (
+            low.startswith(("http://", "https://"))
+            or ("/" in t and "." in t.split("/", 1)[0])
+        ):
+            if t not in out:
+                out.append(t)
+        if len(out) >= 4:
+            break
+    return out
 
 
 def browse(conn, *, limit=40, offset=0, folder=None, tag=None, domain=None, session=None,
            q="", status="all", sort="newest"):
+    """Browse a collection scope with optional relevance, exact URL and snippet evidence.
+
+    API default ``sort="newest"`` is unchanged. ``predicate`` stays strict for
+    batch scopes; browsing alone echoes ``ignored`` query tokens and the effective
+    sort instead of failing 422 or ignoring ``sort:`` directives.
+    """
     scope = CollectionScope(folder=folder, tag=tag, domain=domain, session=session, q=q, status=status)
-    condition, params = predicate(scope)
-    where = " WHERE " + condition
-    total = conn.execute("SELECT count(*) FROM bookmark b" + where, params).fetchone()[0]
-    orders = {"newest": "COALESCE(b.date_added,b.created_at) DESC,b.id DESC",
-              "oldest": "COALESCE(b.date_added,b.created_at),b.id",
-              "title": "COALESCE(NULLIF(CASE WHEN e.basis!='title' THEN e.ai_title END,''),b.title) COLLATE NOCASE,b.id",
-              "domain": "b.domain,b.title COLLATE NOCASE,b.id"}
-    order = orders[sort]
+    parsed = parse_query(q)
+    requested_sort = _QUERY_SORTS.get(parsed.sort, sort) if parsed.sort else sort
+    if requested_sort != "relevance" and requested_sort not in _BROWSE_ORDERS:
+        raise ValueError(f"Unsupported collection sort: {sort}")
+
+    seg_match = build_fts_query(parsed.text, segmented=True) if parsed.text else None
+    tri_match = build_fts_query(parsed.text, segmented=False) if parsed.text else None
+    relevance_available = bool(seg_match or tri_match)
+    effective_sort = "newest" if (requested_sort == "relevance" and not relevance_available) else requested_sort
+
+    url_patterns = [f"%{_like_escape(t)}%" for t in _url_like_terms(parsed)]
+    url_or_sql = " OR ".join(r"b0.url LIKE ? ESCAPE '\'" for _ in url_patterns)
+
+    cte_items: list[tuple[str, list]] = []
+    base_from = " FROM bookmark b"
+    order_sql = _BROWSE_ORDERS.get(effective_sort, _BROWSE_ORDERS["newest"])
+    join_url = ""
+    url_first = ""
+    no_text_match = False
+
+    if effective_sort == "relevance":
+        seg_w = ", ".join(str(w) for w in WEIGHTS_SEG)
+        tri_w = ", ".join(str(w) for w in WEIGHTS_TRI)
+        unions: list[str] = []
+        if seg_match:
+            cte_items.append((
+                f"seg_rank AS (SELECT rowid AS id, ROW_NUMBER() OVER ("
+                f"ORDER BY bm25(fts_seg, {seg_w}), rowid) AS rnk FROM fts_seg WHERE fts_seg MATCH ?)",
+                [seg_match],
+            ))
+            unions.append(f"SELECT id, rnk, {DEFAULT_FACET_WEIGHTS['lex_seg']} AS weight FROM seg_rank")
+        if tri_match:
+            cte_items.append((
+                f"tri_rank AS (SELECT rowid AS id, ROW_NUMBER() OVER ("
+                f"ORDER BY bm25(fts_tri, {tri_w}), rowid) AS rnk FROM fts_tri WHERE fts_tri MATCH ?)",
+                [tri_match],
+            ))
+            unions.append(f"SELECT id, rnk, {DEFAULT_FACET_WEIGHTS['lex_tri']} AS weight FROM tri_rank")
+        cte_items.append((
+            "rrf AS (SELECT id, sum(weight / ("
+            + f"{float(DEFAULT_K)} + rnk)) AS score FROM ("
+            + " UNION ALL ".join(unions)
+            + ") GROUP BY id)",
+            [],
+        ))
+        if url_patterns:
+            cte_items.append((f"url_hits AS (SELECT b0.id AS id FROM bookmark b0 WHERE {url_or_sql})", list(url_patterns)))
+            cte_items.append((
+                "pool AS (SELECT id, score FROM rrf UNION ALL "
+                "SELECT u.id, 0.0 AS score FROM url_hits u WHERE u.id NOT IN (SELECT id FROM rrf))",
+                [],
+            ))
+            base_from = " FROM pool p JOIN bookmark b ON b.id=p.id"
+            order_sql = "p.score DESC,COALESCE(b.date_added,b.created_at) DESC,b.id DESC"
+            join_url = " LEFT JOIN url_hits uh ON uh.id=b.id"
+            url_first = "CASE WHEN uh.id IS NOT NULL THEN 0 ELSE 1 END,"
+        else:
+            base_from = " FROM rrf r JOIN bookmark b ON b.id=r.id"
+            order_sql = "r.score DESC,COALESCE(b.date_added,b.created_at) DESC,b.id DESC"
+    elif parsed.text and (relevance_available or url_patterns):
+        selects: list[str] = []
+        select_params: list = []
+        if seg_match:
+            selects.append("SELECT rowid AS id FROM fts_seg WHERE fts_seg MATCH ?")
+            select_params.append(seg_match)
+        if tri_match:
+            selects.append("SELECT rowid AS id FROM fts_tri WHERE fts_tri MATCH ?")
+            select_params.append(tri_match)
+        if url_patterns:
+            selects.append(f"SELECT b0.id AS id FROM bookmark b0 WHERE {url_or_sql}")
+            select_params.extend(url_patterns)
+            join_url = " LEFT JOIN url_hits uh ON uh.id=b.id"
+            url_first = "CASE WHEN uh.id IS NOT NULL THEN 0 ELSE 1 END,"
+        cte_items.append(("matched AS (" + " UNION ".join(selects) + ")", select_params))
+        if url_patterns:
+            cte_items.append((f"url_hits AS (SELECT b0.id AS id FROM bookmark b0 WHERE {url_or_sql})", list(url_patterns)))
+        base_from = " FROM matched m JOIN bookmark b ON b.id=m.id"
+        order_sql = _BROWSE_ORDERS[effective_sort]
+    else:
+        if parsed.text:
+            # Free text that builds no FTS or URL expression matches nothing, not everything.
+            no_text_match = True
+        order_sql = _BROWSE_ORDERS[effective_sort]
+
+    tail_joins = (
+        " LEFT JOIN enrichment e ON e.bookmark_id=b.id "
+        "LEFT JOIN content c ON c.bookmark_id=b.id "
+        "LEFT JOIN enrichment_failure ef ON ef.bookmark_id=b.id"
+        + join_url
+    )
+    from_sql = base_from + tail_joins
+    count_from = (
+        base_from
+        + " LEFT JOIN enrichment e ON e.bookmark_id=b.id "
+        "LEFT JOIN enrichment_failure ef ON ef.bookmark_id=b.id"
+    )
+    cte_sql = ("WITH " + ", ".join(sql for sql, _ in cte_items) + " ") if cte_items else ""
+    src_params = [param for _, params in cte_items for param in params]
+
+    base_where, base_params = predicate(scope, include_status=False, include_text=False, allow_ignored=True)
+    row_where, row_params = predicate(scope, include_status=True, include_text=False, allow_ignored=True)
+    if no_text_match:
+        base_where += " AND 0"
+        row_where += " AND 0"
+
+    bucket_case = f"CASE WHEN ef.bookmark_id IS NOT NULL THEN 'failed' WHEN {HAS_SUMMARY} THEN 'done' ELSE 'pending' END"
+    failed_cond = "ef.bookmark_id IS NOT NULL"
+    done_cond = f"{HAS_SUMMARY} AND ef.bookmark_id IS NULL"
+    count_row = conn.execute(
+        cte_sql + f"SELECT COUNT(*) AS all_n, SUM(CASE WHEN {done_cond} THEN 1 ELSE 0 END) AS done_n, "
+        f"SUM(CASE WHEN {failed_cond} THEN 1 ELSE 0 END) AS failed_n" + count_from
+        + " WHERE " + base_where,
+        [*src_params, *base_params],
+    ).fetchone()
+    all_n = int(count_row["all_n"] or 0)
+    done_n = int(count_row["done_n"] or 0)
+    failed_n = int(count_row["failed_n"] or 0)
+    counts = {
+        "total": all_n,
+        "done": done_n,
+        "failed": failed_n,
+        "pending": all_n - done_n - failed_n,
+    }
+    total = all_n if status == "all" else counts[status]
+
     rows = conn.execute(
-        "SELECT b.id AS bookmark_id, b.url, b.title, b.folder, b.tags, b.domain, b.date_added, "
+        cte_sql
+        + "SELECT b.id AS bookmark_id, b.url, b.title, b.folder, b.tags, b.domain, b.date_added, "
         "COALESCE(CASE WHEN e.basis!='title' THEN e.ai_title END,'') AS ai_title, e.language AS summary_language, "
         "COALESCE(e.summary,'') AS summary, substr(COALESCE(c.body_text,''),1,400) AS snippet, "
         "b.privacy_skipped, e.basis AS summary_basis, ef.error AS summary_error, "
-        "CASE WHEN ef.bookmark_id IS NOT NULL THEN 'failed' "
-        f"WHEN {HAS_SUMMARY} THEN 'done' ELSE 'pending' END AS summary_status "
-        "FROM bookmark b LEFT JOIN enrichment e ON e.bookmark_id=b.id "
-        "LEFT JOIN content c ON c.bookmark_id=b.id LEFT JOIN enrichment_failure ef ON ef.bookmark_id=b.id"
-        + where
-        + f" ORDER BY {order} LIMIT ? OFFSET ?",
-        [*params, limit, offset],
+        f"{bucket_case} AS summary_status "
+        + from_sql
+        + " WHERE " + row_where
+        + f" ORDER BY {url_first}{order_sql} LIMIT ? OFFSET ?",
+        [*src_params, *row_params, limit, offset],
     ).fetchall()
     items = [dict(r) for r in rows]
     for item in items:
         item["tags"] = json.loads(item["tags"])
-    count_where, count_params = predicate(scope, include_status=False)
-    # The status counts ignore the status filter by design, so an unfiltered
-    # request already has the answer in `total`: one aggregate pass, not three.
-    if not count_where.strip():
-        done, failed = conn.execute(
-            f"SELECT sum(CASE WHEN {HAS_SUMMARY} AND ef.bookmark_id IS NULL THEN 1 ELSE 0 END), "
-            "sum(CASE WHEN ef.bookmark_id IS NOT NULL THEN 1 ELSE 0 END) "
-            "FROM bookmark b LEFT JOIN enrichment e ON e.bookmark_id=b.id "
-            "LEFT JOIN enrichment_failure ef ON ef.bookmark_id=b.id").fetchone()
-        counts = {"total": int(total), "done": int(done or 0), "failed": int(failed or 0)}
-    else:
-        counts = conn.execute(
-            "SELECT count(*) AS total, "
-            f"sum(CASE WHEN {HAS_SUMMARY} AND ef.bookmark_id IS NULL THEN 1 ELSE 0 END) AS done, "
-            "sum(CASE WHEN ef.bookmark_id IS NOT NULL THEN 1 ELSE 0 END) AS failed "
-            "FROM bookmark b LEFT JOIN enrichment e ON e.bookmark_id=b.id "
-            "LEFT JOIN enrichment_failure ef ON ef.bookmark_id=b.id WHERE " + count_where, count_params,
-        ).fetchone()
-        counts = {key: int(counts[key] or 0) for key in ("total", "done", "failed")}
-    counts["pending"] = counts["total"] - counts["done"] - counts["failed"]
+    add_match_context(conn, items, parsed)
     return {
         "items": items,
         "total": total,
@@ -77,6 +230,9 @@ def browse(conn, *, limit=40, offset=0, folder=None, tag=None, domain=None, sess
         "offset": offset,
         "has_more": offset + len(items) < total,
         "summary_counts": counts,
+        "sort": effective_sort,
+        "ignored": list(parsed.ignored),
+        "relevance_available": relevance_available,
     }
 
 
@@ -224,12 +380,8 @@ def register(app: FastAPI, auth: list) -> None:
         session: int | None = None,
         q: str = Query("", max_length=4096),
         status: Literal["all", "pending", "done", "failed"] = "all",
-        sort: Literal["newest", "oldest", "title", "domain"] = "newest",
+        sort: Literal["newest", "oldest", "title", "domain", "relevance"] = "newest",
     ):
-        try:
-            predicate(CollectionScope(folder=folder, tag=tag, domain=domain, session=session, q=q, status=status))
-        except ValueError as exc:
-            raise HTTPException(422, str(exc)) from None
         return browse(
             request.app.state.fm.conn,
             limit=limit,

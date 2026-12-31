@@ -3,6 +3,11 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AlertCircle, ArrowUpRight, Check, CheckCircle2, ChevronDown, Clock3, Eye, Pencil, Sparkles } from "lucide-react";
 import { post, safeUrl, type Bookmark } from "./api";
 import { useText } from "./locale";
+import { highlightSegments } from "./highlight";
+
+function renderTerms(text: string, terms: readonly string[]) {
+  return highlightSegments(text, terms).map((seg, i) => seg.mark ? <mark key={i}>{seg.text}</mark> : seg.text);
+}
 import { motion } from "motion/react";
 import { useReducedMotion } from "./useReducedMotion";
 import { CollectionFolderIcon } from "./CollectionFolderIcon";
@@ -13,7 +18,7 @@ export function BookmarkCard({ record, selected, indexVisible, checked, disabled
   indexVisible: boolean;
   processingDisabled?: boolean;
   entranceOrder?: number;
-  display: "summary" | "original"; onCheck: () => void;
+  display: "match" | "summary" | "original"; onCheck: () => void;
   onPreview: (button: HTMLButtonElement) => void; onSummarize?: () => void; onEdit?: () => void;
 }) {
   const t = useText();
@@ -54,7 +59,12 @@ export function BookmarkCard({ record, selected, indexVisible, checked, disabled
     post("/open", { bookmark_id: record.bookmark_id }).catch(() => {});
   };
   const excerpt = record.body_excerpt ?? record.snippet;
-  const text = display === "summary" ? record.summary || excerpt : excerpt;
+  const match = display === "match" ? record.match : undefined;
+  const terms = match ? (match.terms?.length ? match.terms : [match.text]) : [];
+  const heading = match ? renderTerms(title, terms) : title;
+  const passage = match && match.source !== "title" && match.source !== "ai_title" ? match : undefined;
+  const text = passage ? passage.before + passage.text + passage.after
+    : display === "original" ? excerpt : record.summary || excerpt;
   const tags = record.tags || [];
   const discloseTags = tags.length > 2 || clippedTags;
   useEffect(() => {
@@ -67,7 +77,9 @@ export function BookmarkCard({ record, selected, indexVisible, checked, disabled
     observer.observe(element);
     return () => observer.disconnect();
   }, [record.tags, expandedTags]);
-  const label = display === "summary" && record.summary
+  const label = passage?.source === "body" ? t("原文匹配", "Source match")
+    : passage?.source === "summary" ? t("摘要匹配", "Summary match")
+    : display !== "original" && record.summary
     ? record.summary_basis === "title" ? t("历史标题推断", "Earlier title inference") : t("AI 摘要", "AI summary")
     : t("正文摘录", "Page excerpt");
   useEffect(() => { setExpanded(false); setClipped(false); }, [record.bookmark_id, display, text]);
@@ -149,8 +161,8 @@ export function BookmarkCard({ record, selected, indexVisible, checked, disabled
 
     <h3 id={`${id}-title`} className="bookmark-heading">
       {href ? <a className="result-title" href={href} target="_blank" rel="noreferrer" title={title}
-        onClick={trackOpen} onAuxClick={event => { if (event.button === 1) trackOpen(); }}>{title}</a>
-        : <span className="result-title">{title}</span>}
+        onClick={trackOpen} onAuxClick={event => { if (event.button === 1) trackOpen(); }}>{heading}</a>
+        : <span className="result-title">{heading}</span>}
     </h3>
 
     {text && <div className={`bookmark-description ${expanded ? "expanded" : ""}`}>
@@ -163,12 +175,13 @@ export function BookmarkCard({ record, selected, indexVisible, checked, disabled
         </Button>}
       </div>
       <p id={`${id}-summary`} ref={summary} className="result-summary">
-        <span className="summary-basis">{label}</span>{" "}{text}
+        <span className="summary-basis">{label}</span>{" "}{passage
+          ? <>{renderTerms(passage.before, terms)}<mark>{passage.text}</mark>{renderTerms(passage.after, terms)}</> : text}
       </p>
     </div>}
 
     <div className="bookmark-metadata">
-      <div className={`bookmark-status ${status === "failed" ? "summary-failure" : ""}`} data-summary-status={status}>
+      <div title={statusLabel} className={`bookmark-status ${status === "failed" ? "summary-failure" : ""}`} data-summary-status={status}>
         <StatusIcon size={14} aria-hidden="true"/><span className="bookmark-status-full">{statusLabel}</span>
         <span className="bookmark-status-short" aria-hidden="true">{compactStatusLabel}</span>
         {status === "failed" && onSummarize && <Button type="button" className="bookmark-retry" disabled={disabled || processingDisabled}

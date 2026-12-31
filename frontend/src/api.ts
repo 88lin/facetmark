@@ -13,6 +13,7 @@ export type Bookmark = {
   source_description?: string;
   summary_language?: string;
   body_excerpt?: string;
+  match?: { source: "body" | "summary" | "title" | "ai_title"; before: string; text: string; after: string; terms?: string[]; start?: number; end?: number };
   snippet?: string;
   tags?: string[];
   date_added?: number;
@@ -40,6 +41,9 @@ export type Page = {
   has_more: boolean;
   depth_capped?: boolean;
   degraded_from?: string;
+  sort?: string;
+  ignored?: string[];
+  relevance_available?: boolean;
 };
 export type Job = {
   id?: string;
@@ -93,9 +97,23 @@ export type Probe = {
   expected_dim?: number;
   dim_matches?: boolean;
 };
-let token = "";
+const SESSION_TOKEN_KEY = "fm-session-token";
+function readSessionToken(): string {
+  try {
+    return typeof sessionStorage === "undefined" ? "" : sessionStorage.getItem(SESSION_TOKEN_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+let token = readSessionToken();
 export const setToken = (value: string) => {
   token = value;
+  try {
+    if (typeof sessionStorage !== "undefined") {
+      if (value) sessionStorage.setItem(SESSION_TOKEN_KEY, value);
+      else sessionStorage.removeItem(SESSION_TOKEN_KEY);
+    }
+  } catch { /* storage unavailable: in-memory token still works */ }
 };
 export const getToken = () => token;
 export class ApiError extends Error {

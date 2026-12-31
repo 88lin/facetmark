@@ -1,5 +1,6 @@
 import { expect, test as base, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
 import type { Bookmark } from "../src/api";
 import { settleVisualLayout } from "./visual-layout";
 
@@ -26,6 +27,42 @@ test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "wait" })
 const notes = (page: Page) => page.getByRole("region", { name: /^(我的笔记|My note)$/ });
 const input = (page: Page) => notes(page).getByRole("textbox", { name: /^(个人阅读笔记|Personal reading note)$/ });
 const text = "  记下保存这篇文章的原因。\n\n  A personal note, with exact spacing.\n  ";
+test("search finds a deep passage and opens it without losing the query or the browse order", async ({ page, request, owned }) => {
+  await mkdir("screenshots/collection-review", { recursive: true });
+  const record = await owned.create();
+  const body = "A chapter from a field guide to coastal navigation.\n\n".repeat(180)
+    + "这座蓝色灯塔建在礁石上，退潮时可以沿小路走到塔下。\n\n" + "Appendix.\n\n".repeat(100);
+  const saved = await request.post(`/admin/library/bookmarks/${record.bookmark_id}/source`,
+    { headers: owned.headers, data: { url: record.url, body } });
+  expect(saved.ok()).toBeTruthy();
+  await page.addInitScript(() => {
+    localStorage.setItem("fm-language", "zh");
+    localStorage.setItem("fm-collection-sort", "oldest");
+  });
+  await page.setViewportSize({ width: 1366, height: 820 });
+  await page.goto("/app");
+  const query = page.getByRole("textbox", { name: "搜索书签", exact: true });
+  const sort = page.getByRole("combobox", { name: "排序", exact: true });
+  await expect(sort).toHaveValue("oldest");
+  await query.fill('"蓝色灯塔"');
+  await expect(sort).toHaveValue("relevance");
+  const row = page.locator(`.result-row[data-bookmark-id="${record.bookmark_id}"]`);
+  await expect(row.locator("mark")).toHaveText("蓝色灯塔");
+  await expect(row.locator(".result-summary")).toContainText("建在礁石上");
+  await settleVisualLayout(page);
+  await page.screenshot({ path: "screenshots/collection-review/rediscovery-match.png" });
+  await query.press("ArrowDown");
+  await expect(row.locator(".bookmark-preview")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "定位到原文中的匹配内容" }).press("Space");
+  await expect(page.locator(".body-text mark")).toBeInViewport();
+  await expect(page.locator(".body-text mark")).toBeFocused();
+  await page.getByRole("button", { name: "返回收藏", exact: true }).click();
+  await expect(query).toHaveValue('"蓝色灯塔"');
+  await sort.selectOption("newest");
+  await query.fill("");
+  await expect(sort).toHaveValue("oldest");
+});
 async function open(page: Page, record: Bookmark, arrive = true) {
   if (arrive) await page.goto("/app");
   await page.getByRole("textbox", { name: /^(搜索书签|Search bookmarks)$/, exact: true }).fill(record.title);

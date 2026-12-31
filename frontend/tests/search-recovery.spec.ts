@@ -39,6 +39,24 @@ const result = (records: Bookmark[], offset = 0) => ({ hits: records.slice(offse
   total: records.length, offset, limit: 30, depth: 120, has_more: offset + 30 < records.length });
 const title = (record: Bookmark) => record.ai_title || record.title;
 
+test("date shortcuts preserve the search and a zero-result status filter can be cleared", async ({ page }) => {
+  await page.goto("/app");
+  const input = page.getByRole("textbox", { name: "搜索书签", exact: true });
+  await expect(page.locator(".result-row")).toHaveCount(30);
+  await input.fill("domain:example.invalid");
+  await page.locator(".collection-status [data-status=done]").click();
+  await page.locator(".query-suggestions > summary").click();
+  await page.getByRole("button", { name: "最近 7 天", exact: true }).click();
+  await expect(input).toHaveValue("domain:example.invalid added:<7d");
+  await expect(input).toBeFocused();
+  await page.getByRole("button", { name: "显示全部摘要状态", exact: true }).click();
+  await expect(input).toHaveValue("domain:example.invalid added:<7d");
+  await expect(page.locator(".collection-status [data-status=all]")).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "清除条件，查看全部", exact: true }).click();
+  await expect(page.locator(".result-row")).toHaveCount(30);
+  await expect(input).toHaveValue("");
+});
+
 test("synthesis sends the displayed page's saved bookmark IDs", async ({ page, request }) => {
   const records = (await prepare(page, request)).filter(record => !record.privacy_skipped);
   await page.route("**/quick?**", route => {

@@ -45,6 +45,8 @@ from .fetch import store as fetchstore
 from .privacy import refresh_privacy
 from .providers import get_provider
 from .search.pipeline import ALL_CONFIGS, default_config
+from .search.querylang import parse_query
+from .search_context import add_match_context
 from .web import BUNDLE_DIR, INDEX_HTML, STATIC_DIR
 
 #: Chrome extension pages and service workers send this scheme.
@@ -254,6 +256,7 @@ class SearchRequest(BaseModel):
     filters: CollectionFilters | None = None
     assist: bool = False
     expand: int = Field(default=8, ge=0, le=50)
+    with_match: bool = True
 
 
 class CompleteRequest(BaseModel):
@@ -505,13 +508,17 @@ def _register(app: FastAPI) -> None:  # noqa: C901 - a route table, not a branch
         offset: int = Query(default=0, ge=0),
         depth: int | None = Query(default=None, ge=1),
         filters: CollectionFilters = Depends(),
+        with_match: bool = False,
         state: AppState = Depends(get_state),
     ) -> dict:
         """First paint. Lexical only, no model call, no await on anything."""
-        return service.quick_search(
+        result = service.quick_search(
             state.conn, q, limit=limit, offset=offset, depth=depth,
             settings=state.settings, exact_filters=filters.search_filters(),
         ).as_dict()
+        if with_match:
+            add_match_context(state.conn, result["hits"], parse_query(q))
+        return result
 
     @app.post("/search", dependencies=auth)
     async def full_search(req: SearchRequest, state: AppState = Depends(get_state)) -> dict:
@@ -526,7 +533,10 @@ def _register(app: FastAPI) -> None:  # noqa: C901 - a route table, not a branch
                 assist=req.assist, expand_limit=req.expand,
                 exact_filters=req.filters.search_filters() if req.filters else (),
             )
-        return resp.as_dict()
+            result = resp.as_dict()
+            if req.with_match:
+                add_match_context(conn, result["hits"], parse_query(req.q))
+            return result
 
     @app.post("/suggest", dependencies=auth)
     async def suggest(req: SuggestRequest, state: AppState = Depends(get_state)) -> dict:

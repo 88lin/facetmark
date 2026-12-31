@@ -365,6 +365,144 @@ def test_browse_filters_paging_ties_and_auth(client):
     assert client.get("/bookmarks/facets").status_code == 401
 
 
+def test_rediscovery_ranks_before_paging_without_changing_the_collection_scope(client):
+    state = client.app.state.fm
+    ids = [
+        service.save_bookmark(state.conn, f"https://example.test/{i}", title=title,
+                              date_added=1700000000 + i, folder="Elsewhere" if i == 3 else "Research",
+                              settings=state.settings)["bookmark_id"]
+        for i, title in enumerate(["Lighthouse navigation", "Atlas", "Index", "Lighthouse"])
+    ]
+    for bid in ids[1:3]:
+        store_body(state.conn, bid, body="A guide to lighthouse navigation.")
+    params = {"q": "lighthouse", "folder": "Research", "limit": 1}
+    latest = client.get("/bookmarks", params=params).json()
+    assert latest["items"][0]["bookmark_id"] == ids[2]
+    pages = [client.get("/bookmarks", params={**params, "sort": "relevance", "offset": n}).json()
+             for n in range(3)]
+    paged_ids = [p["items"][0]["bookmark_id"] for p in pages]
+    assert pages[0]["items"][0]["bookmark_id"] == ids[0]
+    assert sorted(paged_ids) == sorted(ids[:3]) and len(set(paged_ids)) == 3
+    assert all(p["total"] == 3 and p["summary_counts"] == latest["summary_counts"] for p in pages)
+    filtered = client.get("/bookmarks", params={"q": "folder:Research", "sort": "relevance"}).json()
+    assert filtered["items"][0]["bookmark_id"] == ids[2]
+    assert all("match" not in item for item in filtered["items"])
+
+
+def test_deep_source_context_is_shared_by_library_quick_and_ranked_search(client):
+    state = client.app.state.fm
+    bid = service.save_bookmark(state.conn, "https://example.test/story", title="Archive",
+                                settings=state.settings)["bookmark_id"]
+    store_body(state.conn, bid, body="Archive " * 140 + "在海边找到蓝色灯塔，旁边有一座小桥。" + " Tail" * 140)
+    q = "domain:example.test 蓝色灯塔 -unrelated"
+    body = "Archive " * 140 + "在海边找到蓝色灯塔，旁边有一座小桥。" + " Tail" * 140
+    for data, key in [
+        (client.get("/bookmarks", params={"q": q}).json(), "items"),
+        (client.get("/quick", params={"q": "蓝色灯塔", "with_match": "true"}).json(), "hits"),
+        (client.post("/search", json={"q": "蓝色灯塔"}).json(), "hits"),
+    ]:
+        match = data[key][0]["match"]
+        assert match["source"] == "body" and match["text"] == "蓝色灯塔"
+        assert body[match["start"]:match["end"]] == match["text"]
+        assert match["before"].endswith("在海边找到") and match["after"].startswith("，旁边")
+        assert len(match["before"] + match["after"]) <= 160
+    # Default /quick (used by omnibox) skips deep-body match extraction for speed.
+    assert "match" not in client.get("/quick", params={"q": "蓝色灯塔"}).json()["hits"][0]
+    assert "match" not in client.get("/bookmarks").json()["items"][0]
+
+
+def test_browse_handles_url_sort_directive_and_invalid_tokens(client):
+    from facetmark.collection import CollectionScope, matching_ids
+
+    state = client.app.state.fm
+    target = service.save_bookmark(
+        state.conn, "https://github.com/example/rediscovery-slug-xyz", title="普通收藏",
+        folder="IsoUrl", date_added=1000, settings=state.settings,
+    )["bookmark_id"]
+    a = service.save_bookmark(
+        state.conn, "https://example.test/lh-a", title="Lighthouse alpha",
+        folder="IsoSearch", date_added=1000, settings=state.settings,
+    )["bookmark_id"]
+    b = service.save_bookmark(
+        state.conn, "https://example.test/lh-b", title="Lighthouse beta",
+        folder="IsoSearch", date_added=2000, settings=state.settings,
+    )["bookmark_id"]
+
+    url_hit = client.get("/bookmarks", params={"q": "github.com/example/rediscovery-slug-xyz"}).json()
+    assert target in [item["bookmark_id"] for item in url_hit["items"]]
+
+    invalid = client.get(
+        "/bookmarks",
+        params={"q": "added:90d lighthouse", "folder": "IsoSearch", "sort": "relevance"},
+    )
+    assert invalid.status_code == 200
+    assert invalid.json()["ignored"] == ["added:90d"] and invalid.json()["total"] == 2
+    with pytest.raises(ValueError):
+        list(matching_ids(state.conn, CollectionScope(q="added:90d lighthouse")))
+
+    ordered = client.get(
+        "/bookmarks", params={"q": "lighthouse sort:-date", "folder": "IsoSearch", "sort": "relevance"},
+    ).json()
+    assert ordered["sort"] == "oldest"
+    assert [x["bookmark_id"] for x in ordered["items"]] == [a, b]
+
+    filt = client.get("/bookmarks", params={"q": "folder:IsoSearch", "sort": "relevance"}).json()
+    assert filt["sort"] == "newest" and filt["relevance_available"] is False
+    assert [x["bookmark_id"] for x in filt["items"]] == [b, a]
+
+    now_ts = int(time.time())
+    recent = service.save_bookmark(
+        state.conn, "https://example.test/recent-7d", title="Recent page",
+        folder="IsoDate", date_added=now_ts, settings=state.settings,
+    )["bookmark_id"]
+    service.save_bookmark(
+        state.conn, "https://example.test/old-30d", title="Old page",
+        folder="IsoDate", date_added=now_ts - 30 * 86400, settings=state.settings,
+    )
+    dated = client.get("/bookmarks", params={"q": "added:<7d", "folder": "IsoDate"}).json()
+    assert [x["bookmark_id"] for x in dated["items"]] == [recent]
+
+    state.conn.execute("INSERT INTO enrichment(bookmark_id, summary) VALUES (?, ?)", (a, "已完成摘要"))
+    state.conn.commit()
+    done = client.get(
+        "/bookmarks", params={"q": "lighthouse", "folder": "IsoSearch", "status": "done"},
+    ).json()
+    assert done["total"] == done["summary_counts"]["done"] == 1
+    assert done["summary_counts"]["total"] == 2 and done["summary_counts"]["pending"] == 1
+
+
+def test_store_enrichment_rebuilds_fts_from_full_saved_record(client):
+    from facetmark.enrich.pipeline import Target, store_enrichment
+    from facetmark.enrich.schema import Enrichment
+
+    state = client.app.state.fm
+    deep_token = "zephyrdeep7788"
+    tag_word = "quokkatag"
+    folder = "FolderQuokka"
+    summary_word = "quokkasummaryphrase"
+    bid = service.save_bookmark(
+        state.conn, "https://example.test/long-enrich", title="Guide", folder=folder,
+        tags=[tag_word], settings=state.settings,
+    )["bookmark_id"]
+    body = "front section " * 40 + f" {deep_token} " + "filler words " * 6000
+    store_body(state.conn, bid, body=body)
+    assert client.get("/bookmarks", params={"q": deep_token}).json()["total"] == 1
+
+    # Target.body is prompt-truncated like iter_targets(body_chars=...) produces.
+    target = Target(bid, f"https://example.test/{bid}", "Guide", folder, body[:1200],
+                    "hash-1", False, "")
+    store_enrichment(
+        state.conn, target,
+        Enrichment(summary=summary_word, ai_title="新标题", intent_queries=["why save"]),
+        model="synthetic-test", language="zh", prompt_hash="ph1",
+    )
+    state.conn.commit()
+
+    for term in (deep_token, tag_word, folder, summary_word, "新标题"):
+        res = client.get("/bookmarks", params={"q": term}).json()
+        assert bid in [item["bookmark_id"] for item in res["items"]], term
+
+
 def test_discovery_requires_selection_and_rejects_arbitrary_path(client, monkeypatch, tmp_path):
     source = tmp_path / "Bookmarks"
     raw = json.dumps(

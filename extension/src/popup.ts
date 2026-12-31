@@ -22,6 +22,7 @@ import {
   startCursor,
   summarizeQueue,
 } from "./api.ts";
+import { highlightSegments } from "./highlight.ts";
 import { applyI18n, initLangToggle, t } from "./i18n.ts";
 import { readSaves } from "./save-delivery.ts";
 import { describeError, queueText, workerRequest } from "./ui.ts";
@@ -142,7 +143,7 @@ async function run(q: string): Promise<void> {
     if (mine !== generation) return;
     searchSettings = context.settings;
     try {
-      const quick = await api.quick(q, 10, 0, undefined, context);
+      const quick = await api.quick(q, 10, 0, undefined, context, true);
       if (mine !== generation) return;
       keywordLoaded = true;
       rows = quick.hits; neighbours = [];
@@ -245,6 +246,7 @@ function render(note: () => string): void {
   const hits = rows;
   const expanded = neighbours;
   const focusedId = list.querySelector<HTMLAnchorElement>("a[data-id]:focus")?.dataset.id;
+  const activeId = list.querySelector<HTMLAnchorElement>("a[data-id].active")?.dataset.id;
   lastNote = note;
   status.textContent = note();
   list.innerHTML = "";
@@ -265,6 +267,11 @@ function render(note: () => string): void {
     head.textContent = `${t("pop.group")} · ${expanded.length}`;
     list.appendChild(head);
     for (const h of expanded) list.appendChild(row(h, true));
+  }
+  if (activeId) {
+    const active = list.querySelector<HTMLAnchorElement>(`a[data-id="${CSS.escape(activeId)}"]`);
+    active?.classList.add("active");
+    if (document.activeElement === input) active?.scrollIntoView({ block: "nearest" });
   }
   if (focusedId) {
     (list.querySelector<HTMLAnchorElement>(`a[data-id="${CSS.escape(focusedId)}"]`) ?? input).focus();
@@ -303,6 +310,16 @@ function moreRow(): HTMLLIElement {
   return li;
 }
 
+function appendMarked(parent: HTMLElement, text: string, terms: string[]): void {
+  for (const seg of highlightSegments(text, terms)) {
+    if (seg.mark) {
+      const mark = document.createElement("mark");
+      mark.textContent = seg.text;
+      parent.appendChild(mark);
+    } else parent.appendChild(document.createTextNode(seg.text));
+  }
+}
+
 function row(h: Hit, neighbour = false): HTMLLIElement {
   const li = document.createElement("li");
   const a = document.createElement("a");
@@ -321,7 +338,10 @@ function row(h: Hit, neighbour = false): HTMLLIElement {
   const title = document.createElement("div");
   title.className = "title";
   title.title = h.title || h.url;
-  title.textContent = title.title;
+  const match = h.match;
+  const terms = match ? (match.terms?.length ? match.terms : [match.text]) : [];
+  if (match && terms.length) appendMarked(title, title.title, terms);
+  else title.textContent = title.title;
   a.appendChild(title);
 
   const meta = document.createElement("div");
@@ -359,7 +379,21 @@ function row(h: Hit, neighbour = false): HTMLLIElement {
     chip.textContent = `#${tag}`;
     meta.appendChild(chip);
   }
-  if (h.snippet) {
+  const passage = match && (match.source === "body" || match.source === "summary") ? match : undefined;
+  if (passage) {
+    const sn = document.createElement("div");
+    sn.className = "snippet match-snippet";
+    const source = document.createElement("span");
+    source.className = "snippet-source";
+    source.textContent = passage.source === "body" ? t("pop.matchSourceBody") : t("pop.matchSourceSummary");
+    sn.appendChild(source);
+    appendMarked(sn, passage.before, terms);
+    const mark = document.createElement("mark");
+    mark.textContent = passage.text;
+    sn.appendChild(mark);
+    appendMarked(sn, passage.after, terms);
+    a.appendChild(sn);
+  } else if (h.snippet) {
     const sn = document.createElement("div");
     sn.className = "snippet";
     sn.textContent = h.snippet;

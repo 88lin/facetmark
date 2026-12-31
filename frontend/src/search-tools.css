@@ -74,7 +74,9 @@
   right: 0;
   display: block;
   width: min(368px, calc(100vw - 36px));
-  overflow: hidden;
+  max-height: calc(100dvh - 80px);
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: 16px 8px 0;
   border: 1px solid var(--glass-edge);
   border-radius: 22px;
@@ -83,6 +85,10 @@
   box-shadow: var(--sheet-shadow);
 }
 
+.query-dates { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 8px 10px; }
+.query-dates .fm-button { min-height: 36px; padding: 5px 10px; border: 1px solid var(--selected-edge); border-radius: var(--radius-pill); background: var(--soft); color: var(--accent); font-size: var(--type-caption); }
+.query-dates .fm-button:hover { background: var(--selected); }
+@media (max-width: 719px) { .query-dates .fm-button { min-height: 44px; } }
 .query-suggestions .query-suggestions-heading {
   display: flex;
   align-items: baseline;

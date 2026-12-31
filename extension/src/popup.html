@@ -11,10 +11,11 @@
     <header class="popup-head">
       <img class="popup-mark" src="icons/favicon.svg" width="30" height="30" alt="" />
       <span class="popup-title">Facetmark</span>
-      <button id="save-source" type="button" class="ext-button" data-i18n="pop.saveSource" disabled>Save page text</button>
-      <button id="save" type="button" class="ext-button primary" data-i18n="pop.save" disabled>Save this page</button>
+      <button id="save-source" type="button" class="ext-button" data-i18n="pop.saveSource" disabled>Save with text</button>
+      <button id="save" type="button" class="ext-button primary" data-i18n="pop.save" disabled>Save link</button>
     </header>
     <div class="popup-search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
       <input id="q" class="ext-input" type="search" data-i18n-attr="placeholder:pop.placeholder,aria-label:pop.placeholder" placeholder="Search your saved pages" autocomplete="off" aria-controls="results" disabled />
     </div>
     <div id="save-status" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -24,6 +25,7 @@
       <button id="search-retry" type="button" class="ext-button" data-i18n="pop.retrySearch" hidden>Retry search</button>
     </div>
     <ul id="results" data-i18n-attr="aria-label:pop.results" aria-label="Search results"></ul>
+    <div class="popup-shortcuts" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd><span data-i18n="pop.choose">Choose</span><kbd>Enter</kbd><span data-i18n="pop.open">Open</span><kbd>Esc</kbd><span data-i18n="pop.clear">Clear</span></div>
     <footer class="extension-footer">
       <span id="queue"></span>
       <button class="ext-button lang-toggle" type="button" data-lang-toggle title="中文 / English">中文</button>

@@ -171,8 +171,16 @@ body {
 .popup-head { display: flex; gap: 8px; align-items: center; }
 .popup-mark { width: 30px; height: 30px; flex: none; }
 .popup-title { font-size: 15px; font-weight: 700; flex: 1; }
-.popup-search { display: flex; }
-.popup #q { padding-left: 17px; }
+.popup-search { display: flex; align-items: center; position: relative; }
+.popup-search svg { width: 18px; position: absolute; left: 14px; color: var(--accent); pointer-events: none; }
+.popup #q { min-height: 44px; padding-left: 42px; border-radius: 999px; font-size: 14px; background: var(--inset); }
+.popup-shortcuts { display: none; }
+@media (min-height: 460px) {
+  .popup #results:has(.hit) + .popup-shortcuts { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+  .popup-shortcuts span { margin-right: 6px; }
+  .popup-shortcuts kbd { font: 11px var(--font-mono); padding: 2px 5px; border-radius: 5px; background: var(--inset); border: 1px solid var(--rule); }
+}
+.hit mark { background: color-mix(in srgb, var(--accent) 20%, transparent); color: inherit; border-radius: 3px; }
 .popup #save, .popup #save-source { padding-inline: 13px; min-height: 38px; }
 .popup-search-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .popup #status, .popup #save-status { min-width: 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
@@ -218,6 +226,8 @@ body {
 }
 .hit .meta { color: var(--faint); font-size: 11px; margin-top: 4px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; overflow-wrap: anywhere; }
 .hit .snippet { color: var(--muted); font-size: 12px; margin-top: 5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.hit .snippet.match-snippet { -webkit-line-clamp: 3; }
+.hit .snippet-source { color: var(--accent); font-weight: 600; margin-right: 6px; }
 .chip, .badge { padding: 1px 7px; border: 1px solid var(--rule); border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 10.5px; font-weight: 500; }
 .chip.tag { background: var(--inset); color: var(--muted); }
 .badge { background: var(--inset); color: var(--muted); }

@@ -9,8 +9,8 @@ import { useMediaQuery } from "./useMediaQuery";
 
 export function CollectionTools({ scope, page, display, onDisplay, sort, onSort, onStatus, disabled, layout, onLayout,
   job, onTask, taskBusy, admin }: {
-  scope: CollectionScope; page: Page | null; display: "summary" | "original";
-  onDisplay: (value: "summary" | "original") => void; sort: string; onSort: (value: string) => void;
+  scope: CollectionScope; page: Page | null; display: "match" | "summary" | "original";
+  onDisplay: (value: "match" | "summary" | "original") => void; sort: string; onSort: (value: string) => void;
   onStatus: (value: CollectionScope["status"]) => void; disabled: boolean;
   layout: string; onLayout: (value: "grid" | "list") => void;
   job: Job; onTask: (change: TaskChange) => Promise<boolean>; taskBusy: boolean; admin: boolean;
@@ -45,9 +45,17 @@ export function CollectionTools({ scope, page, display, onDisplay, sort, onSort,
       }}><SelectionPill active={currentStatus === status} group="summary-status" />{statusLabels[status]}
       <span>{statusCount(status)}</span></CapsuleButton>)}
   </div>;
+  const extraSort = sort && !["relevance", "newest", "oldest", "title"].includes(sort) ? sort : "";
+  const extraSortLabels: Record<string, string> = {
+    domain: t("网站", "Site"), "-domain": t("网站倒序", "Site reverse"),
+    "-title": t("标题倒序", "Title reverse"), url: "URL", "-url": "URL Z–A",
+    opened: t("最常打开", "Most opened"), "-opened": t("最少打开", "Least opened"),
+  };
   const sortControl = <label className="collection-sort"><ArrowDownWideNarrow size={16} aria-hidden="true"/><span className="sr-only">{t("排序", "Sort")}</span><select aria-label={t("排序", "Sort")} value={sort} onChange={e => onSort(e.target.value)}>
+    {((scope.q?.trim() && page?.relevance_available !== false) || sort === "relevance") && <option value="relevance">{t("相关度", "Relevance")}</option>}
     <option value="newest">{t("最近收藏", "Newest saved")}</option><option value="oldest">{t("最早收藏", "Oldest saved")}</option>
     <option value="title">{t("标题顺序", "Title")}</option>
+    {extraSort && <option value={extraSort}>{extraSortLabels[extraSort] || extraSort}</option>}
   </select></label>;
   const jobRunning = job.state === "running";
   const showJob = admin && job.params?.mode !== "index" && (jobRunning || job.resumable);
@@ -101,6 +109,7 @@ export function CollectionTools({ scope, page, display, onDisplay, sort, onSort,
       <div className="collection-options">
       {compact && sortControl}
       <div className="summary-display" role="group" aria-label={t("列表内容", "Collection content")}>
+        {scope.q?.trim() && <CapsuleButton aria-pressed={display === "match"} onClick={() => onDisplay("match")}>{t("匹配", "Matches")}</CapsuleButton>}
         <CapsuleButton aria-pressed={display === "summary"} onClick={() => onDisplay("summary")}>{t("摘要", "Summaries")}</CapsuleButton>
         <CapsuleButton aria-pressed={display === "original"} onClick={() => onDisplay("original")}>{t("原文摘录", "Excerpts")}</CapsuleButton>
       </div>
