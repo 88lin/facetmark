@@ -14,7 +14,7 @@
 | 富化与摘要 | 完成 | AI 标题/摘要/要点/主题/实体/意图查询、幻觉核查、QuickSuite 噪声过滤、本地 CLI Agent 接入 |
 | 索引与图谱 | 完成 | Contextual v2 内容向量、意图向量、保存会话切分、5 类关系图边与阅读器交互式 SVG 星图 |
 | 检索 | 完成 | 五个消融档位 + 十三个探索/诊断档位，两段式渐进检索、融合、上下文乘子、图扩展、LLM 重排 |
-| 四端产品与接口 | 完成 | Tauri 2 Windows 桌面端（瘦身 ~124 MB）、React 19 工作台（Porcelain & Obsidian Glass）、MV3 扩展、22 条 CLI、HTTP API、**MCP Server（13 工具 + 3 资源，stdio / HTTP）**、Karakeep 搜索插件 |
+| 四端产品与接口 | 完成 | Tauri 2 Windows 桌面端（当前安装包 ~412 MB，含 WebView2 离线运行时）、React 19 工作台（Porcelain & Obsidian Glass）、MV3 扩展、22 条 CLI、HTTP API、**MCP Server（13 工具 + 3 资源，stdio / HTTP）**、Karakeep 搜索插件 |
 | 测试 | 完成 | 1,700+ 项前后端与端到端回归测试，全部隔离可复现 |
 | CI | 完成 | 双系统 × 双 Python 版本、ruff、覆盖率、Playwright 浏览器/体验/收藏矩阵、扩展、Docker、Windows 安装验收、MCP 真管道 |
 | **W1 决策闸门** | **完成** | `docs/gate-w1.md`：2,376 篇真实网页 / 479 条查询 / 真实 3B 模型与 bge-m3 |
@@ -273,9 +273,11 @@ W1 的三条预注册判定一条都没有重开，第二条仍记「未通过�
 
 两笔账合起来才谈得上"这个门控值不值得再上线一次"。任何一笔用旧集子交差都不算数。
 
-## 范围决定：不再自己造检索周边
+## 历史范围决定（已废止）：曾计划不再自己造检索周边
 
-**2026-08-04 起，这个项目不再自己做浏览器扩展、抓取器和 Web UI。**
+> **状态说明（2027-01-01）**：本节记录 2026-08-04 的旧分工设想，现已不反映产品现状。当前仓库正式维护并构建发布 Tauri 桌面端、React 工作台、MV3 扩展和 Python 抓取器，`ci.yml` 与 `release.yml` 每次都构建、测试并打包扩展 zip 和桌面安装包。下文保留作历史记录，不再作为“扩展/抓取器/Web UI 不维护”的依据。Karakeep 桥接能力仍保留在 `src/facetmark/bridges/karakeep.py` 与 `integrations/karakeep/search-facetmark/`。
+
+~~**2026-08-04 起，这个项目不再自己做浏览器扩展、抓取器和 Web UI。**~~
 [karakeep](https://github.com/karakeep-app/karakeep) 已经把这三样做完了，而且做得更好：
 MV3 扩展、iOS / Android App、无头 Chrome 抓取加正文抽取与资源归档、多用户账号、自动
 打标、完整 Web UI、Docker 与 Helm 部署。**它唯独把排序做成了插件**，接口只有四个方法

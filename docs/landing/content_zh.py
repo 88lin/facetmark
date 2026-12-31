@@ -433,7 +433,7 @@ ZH["index"] = {
         "在 Python 3.10+ 环境中安装，导入书签，然后打开应用。完整教程会带你选择模型、建立索引，并区分本机使用与服务器访问。"
     ),
     "qs_code": (
-        "python -m pip install facetmark\nfacetmark import\nfacetmark index --no-fetch\nfacetmark serve"
+        "python -m pip install https://github.com/88lin/facetmark/releases/download/v@@VERSION@@/facetmark-@@VERSION@@-py3-none-any.whl\nfacetmark import\nfacetmark index --no-fetch\nfacetmark serve"
     ),
     "qs_steps": [
         "<b>本机使用。</b>在有浏览器书签的电脑上运行命令。",
@@ -595,7 +595,7 @@ ZH["quickstart"] = {
                 (
                     "cb",
                     "shell",
-                    "python --version\npython -m pip install facetmark\nfacetmark --version",
+                    "python --version\npython -m pip install https://github.com/88lin/facetmark/releases/download/v@@VERSION@@/facetmark-@@VERSION@@-py3-none-any.whl\nfacetmark --version",
                 ),
                 (
                     "callout",
@@ -653,7 +653,7 @@ ZH["quickstart"] = {
                     "<p>对话与向量是两种能力，支持对话不代表支持向量。在线模型会收到相关文本和查询。请先用“设置 → 测试连接”分别验证，再处理完整书签库。</p>",
                 ),
                 ("h3", "本地向量模型"),
-                ("cb", "shell", 'python -m pip install "facetmark[local]"'),
+                ("cb", "shell", 'python -m pip install https://github.com/88lin/facetmark/releases/download/v@@VERSION@@/facetmark-@@VERSION@@-py3-none-any.whl\npython -m pip install sentence-transformers'),
                 (
                     "p",
                     "在 <code>.env</code> 中使用以下配置。首次运行需要下载模型文件；准备好本地模型后，向量在运行服务的机器上计算。",
@@ -812,14 +812,14 @@ ZH["guide"] = {
                 (
                     "cb",
                     "shell",
-                    "pip install facetmark\n# 或者用 uv：\nuv pip install facetmark\n\nfacetmark version",
+                    "python -m pip install https://github.com/88lin/facetmark/releases/download/v@@VERSION@@/facetmark-@@VERSION@@-py3-none-any.whl\n# 如需离线本地向量，再安装本地向量依赖：\npython -m pip install sentence-transformers\n\nfacetmark version",
                 ),
                 ("h3", "带本地嵌入"),
                 (
                     "p",
                     "只有你想在自己机器上算嵌入、而不走端点时才需要。它会拉 PyTorch 和 <code>sentence-transformers</code>，几百 MB。",
                 ),
-                ("cb", "shell", 'pip install "facetmark[local]"'),
+                ("cb", "shell", 'python -m pip install https://github.com/88lin/facetmark/releases/download/v@@VERSION@@/facetmark-@@VERSION@@-py3-none-any.whl\npython -m pip install sentence-transformers'),
                 ("h3", "从源码装"),
                 (
                     "cb",
@@ -1009,7 +1009,7 @@ ZH["guide"] = {
                 (
                     "cb",
                     "shell",
-                    'pip install "facetmark[local]"\n'
+                    'python -m pip install https://github.com/88lin/facetmark/releases/download/v@@VERSION@@/facetmark-@@VERSION@@-py3-none-any.whl\npython -m pip install sentence-transformers\n'
                     "\n"
                     "export FACETMARK_EMBED_BACKEND=local\n"
                     "export FACETMARK_EMBED_MODEL=bge-m3\n"
@@ -2917,8 +2917,7 @@ ZH["config"] = {
             [
                 (
                     "p",
-                    "先安装 <code>python -m pip install "
-                    '"facetmark[local]"</code>。模型文件首次需要下载，之后可在运行服务的机器上计算向量；网页抓取和已配置的在线对话模型仍会联网。',
+                    "先在 Release 下载并安装 wheel，再运行 <code>python -m pip install sentence-transformers</code>。模型文件首次需要下载，之后可在运行服务的机器上计算向量；网页抓取和已配置的在线对话模型仍会联网。",
                 ),
                 (
                     "cb",

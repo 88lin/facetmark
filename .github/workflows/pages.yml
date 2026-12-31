@@ -20,9 +20,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Stage public site whitelist
+        run: python scripts/stage_pages.py "${{ runner.temp }}/pages-site"
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs/landing
+          path: ${{ runner.temp }}/pages-site
   deploy:
     needs: build
     runs-on: ubuntu-latest

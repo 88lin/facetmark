@@ -1,60 +1,39 @@
-# Third-party UI components and fonts
+# Third-party notices
 
-Facetmark uses cmdk 1.1.1 by Paco Coursey under the MIT license. The complete
-notice is distributed at `licenses/cmdk.txt` in the shared web application.
+## JavaScript dependencies declared in package.json
 
-Facetmark bundles Inter Variable (Latin) and Noto Sans SC Variable (Chinese)
-as local WOFF2 subsets, retaining variable weights and layout features. Sources:
-https://github.com/google/fonts/tree/main/ofl/inter and
-https://github.com/google/fonts/tree/main/ofl/notosanssc. Both use the SIL Open
-Font License 1.1; their complete copyright and license notices ship at
-`licenses/Inter-OFL.txt` and `licenses/NotoSansSC-OFL.txt`. Subsetting details are
-recorded in `frontend/src/assets/fonts/README.md` in the source repository.
+Per-package license texts for exact versions declared in `frontend/package.json`
+are distributed under `licenses/npm/` and indexed by `licenses/npm/manifest.json`
+(where an npm tarball ships no LICENSE file, the exact upstream repository license
+or registry license metadata is recorded with its source):
 
-Facetmark uses an adapted ScrollProgress component from [Rare UI](https://rareui.com),
-source: https://github.com/swamimalode07/rare-ui/blob/main/components/ui/scroll-progress.tsx.
-The adaptation retains Motion for the scroll indicator, uses a native section picker,
-and is distributed only as part of the Facetmark application.
+- `@gsap/react` 2.1.2 — `SEE LICENSE AT https://gsap.com/standard-license` — `licenses/npm/at-gsap_react.txt`
+- `@heroui/react` 3.2.6 — `MIT` — `licenses/npm/at-heroui_react.txt`
+- `@heroui/styles` 3.2.6 — `MIT` — `licenses/npm/at-heroui_styles.txt`
+- `@internationalized/date` 3.12.4 — `Apache-2.0` — `licenses/npm/at-internationalized_date.txt`
+- `@radix-ui/react-dialog` 1.1.6 — `MIT` — `licenses/npm/at-radix-ui_react-dialog.txt`
+- `@react-aria/ssr` 3.10.1 — `Apache-2.0` — `licenses/npm/at-react-aria_ssr.txt`
+- `@react-aria/utils` 3.34.1 — `Apache-2.0` — `licenses/npm/at-react-aria_utils.txt`
+- `cmdk` 1.1.1 — `MIT` — `licenses/npm/cmdk.txt`
+- `gsap` 3.13.0 — `Standard 'no charge' license: https://gsap.com/standard-license.` — `licenses/npm/gsap.txt`
+- `lucide-react` 0.468.0 — `ISC` — `licenses/npm/lucide-react.txt`
+- `motion` 12.23.24 — `MIT` — `licenses/npm/motion.txt`
+- `react` 19.1.1 — `MIT` — `licenses/npm/react.txt`
+- `react-aria` 3.52.1 — `Apache-2.0` — `licenses/npm/react-aria.txt`
+- `react-aria-components` 1.21.1 — `Apache-2.0` — `licenses/npm/react-aria-components.txt`
+- `react-dom` 19.1.1 — `MIT` — `licenses/npm/react-dom.txt`
 
-Facetmark also uses ReaderOutline, adapted from the Rare UI RailToc component:
-https://github.com/swamimalode07/rare-ui/blob/b4de46efe4eb2613e22bb8134b482ed4e0c7736a/public/r/rail-toc.json.
-This adaptation retains its container-relative heading tracking and section
-navigation, replaces the animated paper plane with a quiet active-section rail,
-and is distributed only as part of the Facetmark application. The following
-copyright, attribution requirement, and license conditions cover both adaptations.
+## Bundled font faces
 
-+MIT + Commons Clause License Condition v1.0 + Attribution
+The shared web application (`frontend/src/styles.css`) bundles these local WOFF2
+fonts under the SIL Open Font License 1.1. Complete copyright and license notices
+ship alongside them:
 
-Copyright (c) 2026 Swami Malode
+- Plus Jakarta Sans — Copyright 2020 The Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans) — `licenses/PlusJakartaSans-OFL.txt`
+- Noto Sans SC — Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source' — `licenses/NotoSansSC-OFL.txt`
+- Geist Mono — Copyright 2026 The Geist Project Authors (https://github.com/vercel/geist-font) — `licenses/GeistMono-OFL.txt`
+- Smiley Sans (得意黑) — Copyright (c) 2022--2024, atelierAnchor <https://atelier-anchor.com>, with Reserved Font Name <Smiley> and <得意黑> — `licenses/SmileySans-OFL.txt`
 
-Permission is hereby granted, free of charge, to any person obtaining a copy of
-this software and associated documentation files (the "Software"), to deal in
-the Software without restriction, including without limitation the rights to
-use, copy, modify, merge, publish, and distribute the Software as part of an
-application, website, or product, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-Attribution Requirement
-
-Any project that ships any part of the Software must credit Rare UI with a
-visible link to https://rareui.com, placed where a visitor or user can find it,
-such as a site footer, an about page, a credits screen or a README. The credit
-and the copyright notice above must not be removed from the source you copied.
-
-Commons Clause Restriction
-
-You may use this Software, including for any commercial purpose, so long as you
-do not sell, sublicense, or redistribute the components themselves, whether
-alone, in a bundle, or as a ported version.
-
-No Warranty
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Native startup/tray windows and the browser extension use system CJK fonts and
+bundle only Plus Jakarta Sans (and Geist Mono in the extension), with their OFL
+notices included in the packaged directories.

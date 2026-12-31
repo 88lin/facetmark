@@ -56,10 +56,7 @@ export function SettingsWorkspace({ active, section, onSection, setup, refresh, 
       aria-labelledby={`settings-tab-${id}`} hidden={!active || section !== id} tabIndex={0} className="settings-panel">
       {(visited.has(id) || active && section === id) && (id === "models" ? <Models active={active && section === id} setup={setup} refresh={refresh} showHeading={false} onSummarize={onSummarize}/> :
         id === "sync" ? <SyncSettings active={active && section === id} onChanged={onChanged}/> :
-        id === "extension" ? <ExtensionSettings active={active && section === id}/> : id === "mcp" ? <McpSettings active={active && section === id}/> : <>
-          <UpdateSettings/>
-          <p className="credits">{t("界面组件致谢：", "Interface credits: ")}<a href="https://rareui.com" target="_blank" rel="noreferrer">Rare UI</a></p>
-        </>)}
+        id === "extension" ? <ExtensionSettings active={active && section === id}/> : id === "mcp" ? <McpSettings active={active && section === id}/> : <UpdateSettings/>}
     </div>)}
   </div>;
 }

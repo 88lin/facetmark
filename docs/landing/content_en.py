@@ -428,7 +428,7 @@ EN = {
             "models, indexing, local use and server access."
         ),
         "qs_code": (
-            "python -m pip install facetmark\nfacetmark import\nfacetmark index --no-fetch\nfacetmark serve"
+            "python -m pip install https://github.com/88lin/facetmark/releases/download/v@@VERSION@@/facetmark-@@VERSION@@-py3-none-any.whl\nfacetmark import\nfacetmark index --no-fetch\nfacetmark serve"
         ),
         "qs_steps": [
             "<b>On your computer.</b> Run the commands on the machine that holds your browser bookmarks.",
@@ -618,7 +618,7 @@ EN["quickstart"] = {
                 (
                     "cb",
                     "shell",
-                    "python --version\npython -m pip install facetmark\nfacetmark --version",
+                    "python --version\npython -m pip install https://github.com/88lin/facetmark/releases/download/v@@VERSION@@/facetmark-@@VERSION@@-py3-none-any.whl\nfacetmark --version",
                 ),
                 (
                     "callout",
@@ -687,7 +687,7 @@ EN["quickstart"] = {
                     "queries. Use Settings → Test connection to verify both before processing the full library.</p>",
                 ),
                 ("h3", "Local embeddings"),
-                ("cb", "shell", 'python -m pip install "facetmark[local]"'),
+                ("cb", "shell", 'python -m pip install https://github.com/88lin/facetmark/releases/download/v@@VERSION@@/facetmark-@@VERSION@@-py3-none-any.whl\npython -m pip install sentence-transformers'),
                 (
                     "p",
                     "Use the following settings in <code>.env</code>. The first run downloads model files; once "
@@ -870,7 +870,7 @@ EN["guide"] = {
                 (
                     "cb",
                     "shell",
-                    "pip install facetmark\n# or, if you use uv:\nuv pip install facetmark\n\nfacetmark version",
+                    "python -m pip install https://github.com/88lin/facetmark/releases/download/v@@VERSION@@/facetmark-@@VERSION@@-py3-none-any.whl\n# Optional offline local vectors:\npython -m pip install sentence-transformers\n\nfacetmark version",
                 ),
                 ("h3", "With local embeddings"),
                 (
@@ -878,7 +878,7 @@ EN["guide"] = {
                     "Only needed if you want to embed pages on your own machine instead of through an endpoint. This "
                     "pulls in PyTorch and <code>sentence-transformers</code>, which is a few hundred megabytes.",
                 ),
-                ("cb", "shell", 'pip install "facetmark[local]"'),
+                ("cb", "shell", 'python -m pip install https://github.com/88lin/facetmark/releases/download/v@@VERSION@@/facetmark-@@VERSION@@-py3-none-any.whl\npython -m pip install sentence-transformers'),
                 ("h3", "From source"),
                 (
                     "cb",
@@ -1098,7 +1098,7 @@ EN["guide"] = {
                 (
                     "cb",
                     "shell",
-                    'pip install "facetmark[local]"\n'
+                    'python -m pip install https://github.com/88lin/facetmark/releases/download/v@@VERSION@@/facetmark-@@VERSION@@-py3-none-any.whl\npython -m pip install sentence-transformers\n'
                     "\n"
                     "export FACETMARK_EMBED_BACKEND=local\n"
                     "export FACETMARK_EMBED_MODEL=bge-m3\n"
@@ -3355,9 +3355,7 @@ EN["config"] = {
             [
                 (
                     "p",
-                    'First install <code>python -m pip install "facetmark[local]"</code>. Model files are downloaded '
-                    "once; embeddings then run on the service machine. Page fetching and any configured online chat "
-                    "model still use the network.",
+                    'Install the Release wheel first, then run <code>python -m pip install sentence-transformers</code>. Model files are downloaded once; embeddings then run on the service machine. Page fetching and any configured online chat model still use the network.',
                 ),
                 (
                     "cb",

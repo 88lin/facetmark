@@ -20,7 +20,7 @@
 
 <p align="center">
   <a href="https://github.com/88lin/facetmark/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-passing-2563EB?style=for-the-badge&logo=githubactions&logoColor=white&labelColor=1D4ED8" alt="CI"></a>
-  <a href="https://pypi.org/project/facetmark/"><img src="https://img.shields.io/pypi/v/facetmark?style=for-the-badge&color=5B3FD1&labelColor=462CB8" alt="PyPI"></a>
+  <a href="https://github.com/88lin/facetmark/releases/latest"><img src="https://img.shields.io/github/v/release/88lin/facetmark?style=for-the-badge&color=5B3FD1&labelColor=462CB8" alt="GitHub Release"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-0284C7?style=for-the-badge&logo=python&logoColor=white&labelColor=0369A1" alt="Python"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-0D9488?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=0F766E" alt="License"></a>
   <a href="tests/"><img src="https://img.shields.io/badge/Tests-1700%2B-0284C7?style=for-the-badge&logoColor=white&labelColor=0369A1" alt="Tests"></a>
@@ -72,11 +72,12 @@ flowchart LR
 ## 🚀 Quick Start
 
 ### 1. Windows Desktop Installer (Recommended, zero dependencies)
-Download the latest `facetmark-*-windows-x64-setup.exe` from [GitHub Releases](https://github.com/88lin/facetmark/releases). No Python, Node, or Rust required; dynamic public pages automatically fall back to system Edge/Chrome (~124 MB leaner installer). The installer is unsigned and may show SmartScreen.
+Download the latest `facetmark-*-windows-x64-setup.exe` from [GitHub Releases](https://github.com/88lin/facetmark/releases). No Python, Node, or Rust required; dynamic public pages automatically fall back to system Edge/Chrome. Current Windows installer is ~412 MB because it bundles the offline WebView2 runtime for air-gapped installs. The installer is unsigned and may show SmartScreen.
 
 ### 2. Python CLI & Local Web Workbench
+The Python wheel is distributed on [GitHub Releases](https://github.com/88lin/facetmark/releases) (not PyPI yet — `pip install facetmark` from PyPI fails). Download `facetmark-<version>-py3-none-any.whl` from the latest release and install that file:
 ```bash
-pip install facetmark             # or: uv pip install facetmark
+pip install ./facetmark-<version>-py3-none-any.whl
 
 # 1. Run an offline synthetic demo with zero network or API keys
 facetmark demo
@@ -117,7 +118,7 @@ export FACETMARK_EMBED_DIM=1536
 
 - **Keyless Local Coding Agents**: Auto-detects signed-in **Codex / Claude Code / OpenCode** CLIs with configurable reasoning effort and concurrency — see [docs/local-agents.md](docs/local-agents.md).
 - **OpenAI-Compatible & Local Services**: Works with DeepSeek, Kimi, Zhipu, SiliconFlow, DashScope, Ollama (`http://localhost:11434/v1`), vLLM, and LM Studio — see [docs/model-access.md](docs/model-access.md).
-- **Local In-Process Embeddings**: `pip install "facetmark[local]"` with `FACETMARK_EMBED_BACKEND=local` and `FACETMARK_LOCAL_EMBED_PATH=BAAI/bge-m3`.
+- **Local In-Process Embeddings**: install the Release wheel above, then `pip install "sentence-transformers>=3.0"`, with `FACETMARK_EMBED_BACKEND=local` and `FACETMARK_LOCAL_EMBED_PATH=BAAI/bge-m3`.
 
 <details>
 <summary>🔧 Key environment variables, proxy &amp; privacy settings</summary>

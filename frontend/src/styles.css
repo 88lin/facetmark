@@ -1048,11 +1048,6 @@ pre {
   font-weight: 400;
 }
 
-.credits {
-  margin-top: 40px;
-  color: var(--muted);
-  font-size: var(--type-caption);
-}
 @media (min-width: 1120px) and (max-width: 1300px) {
   .preview-title h1 {
     font-size: 26px;

@@ -9,7 +9,7 @@ web
 ## Stack
 
 Tauri 2 desktop shell, Python sidecar, React + TypeScript + Vite + Tailwind CSS,
-HeroUI/React Aria controls, Radix dialog primitives, Motion/GSAP and Lucide icons. One interface ships in the desktop installer,
+Component-owned controls (CapsuleButton/ui controls), Radix dialog primitives, Motion/GSAP and Lucide icons. One interface ships in the desktop installer,
 Python distribution and Docker image.
 
 ## Users and Purpose
