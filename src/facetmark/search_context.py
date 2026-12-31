@@ -114,7 +114,7 @@ def add_match_context(conn: sqlite3.Connection, items: list[dict], parsed: Parse
         ]
         visible = [(name, text) for name, text in fields if text]
         found = False
-        for clue, pattern in patterns:
+        for _clue, pattern in patterns:
             for name, text in visible:
                 m = pattern.search(text)
                 if m is None:

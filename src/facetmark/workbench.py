@@ -62,12 +62,12 @@ def _url_like_terms(parsed) -> list[str]:
             continue
         t = (term.plain or "").strip()
         low = t.lower()
-        if len(t) >= 4 and (
-            low.startswith(("http://", "https://"))
-            or ("/" in t and "." in t.split("/", 1)[0])
+        if (
+            len(t) >= 4
+            and (low.startswith(("http://", "https://")) or ("/" in t and "." in t.split("/", 1)[0]))
+            and t not in out
         ):
-            if t not in out:
-                out.append(t)
+            out.append(t)
         if len(out) >= 4:
             break
     return out
