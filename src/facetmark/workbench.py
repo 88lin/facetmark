@@ -379,7 +379,10 @@ def register(app: FastAPI, auth: list) -> None:
         session: int | None = None,
         q: str = Query("", max_length=4096),
         status: Literal["all", "pending", "done", "failed"] = "all",
-        sort: Literal["newest", "oldest", "title", "domain", "relevance"] = "newest",
+        sort: Literal[
+            "newest", "oldest", "title", "domain", "-title", "-domain",
+            "url", "-url", "opened", "-opened", "relevance",
+        ] = "newest",
     ):
         return browse(
             request.app.state.fm.conn,

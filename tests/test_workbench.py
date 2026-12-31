@@ -449,6 +449,9 @@ def test_browse_handles_url_sort_directive_and_invalid_tokens(client):
     filt = client.get("/bookmarks", params={"q": "folder:IsoSearch", "sort": "relevance"}).json()
     assert filt["sort"] == "newest" and filt["relevance_available"] is False
     assert [x["bookmark_id"] for x in filt["items"]] == [b, a]
+    for extra_sort in ("domain", "-domain", "-title", "url", "-url", "opened", "-opened"):
+        ok_sort = client.get("/bookmarks", params={"q": "lighthouse", "folder": "IsoSearch", "sort": extra_sort})
+        assert ok_sort.status_code == 200 and ok_sort.json()["sort"] == extra_sort
 
     now_ts = int(time.time())
     recent = service.save_bookmark(

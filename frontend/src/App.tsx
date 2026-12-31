@@ -280,10 +280,6 @@ function Workbench({
   // destination instead of restoring the control that opened the overlay.
   const searchFocusIntent = useRef(false);
   const composing = useRef(false);
-  const queryCommitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => {
-    if (queryCommitTimer.current !== null) clearTimeout(queryCommitTimer.current);
-  }, []);
   const firstRefresh = useRef(true);
   const list = useRef<HTMLDivElement>(null);
   useContentMotion(workspace, view, view === "library" ? ".results-column" : ".page-scroll:not([hidden])", "x");
@@ -604,21 +600,9 @@ function Workbench({
     if (force) setRequestRevision(revision => revision + 1);
   }
   function changeQuery(value: string, force = false) {
-    if (queryCommitTimer.current !== null) {
-      clearTimeout(queryCommitTimer.current);
-      queryCommitTimer.current = null;
-    }
     setInput(value);
     if (composing.current) return;
-    if (!force) {
-      if (value === search && offset === 0) return;
-      queryCommitTimer.current = setTimeout(() => {
-        queryCommitTimer.current = null;
-        commitQuery(value, false);
-      }, 240);
-      return;
-    }
-    commitQuery(value, true);
+    commitQuery(value, force);
   }
   const filterKey = JSON.stringify(filters);
   const resultScope = JSON.stringify([search, filterKey, summaryStatus, collectionSort, searchMode]);
@@ -981,7 +965,6 @@ function Workbench({
               onChange={event => changeQuery(event.target.value)}
               onCompositionStart={() => {
                 composing.current = true;
-                if (queryCommitTimer.current !== null) { clearTimeout(queryCommitTimer.current); queryCommitTimer.current = null; }
                 abortRef.current?.abort();
                 requestId.current++;
               }}
