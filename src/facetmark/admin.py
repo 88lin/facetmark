@@ -134,6 +134,7 @@ NEEDS_RESTART = frozenset({"embed_dim", "embed_backend", "local_embed_path", "em
 SECRETS = frozenset({'api_key', 'chat_api_key', 'embed_api_key'})
 
 _LOOPBACK_PEERS = frozenset({"127.0.0.1", "::1"})
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
 class _Cancelled(Exception):
@@ -1131,13 +1132,28 @@ async def continue_captured_summaries(state):
 
 
 def admin_gate(request: Request) -> None:
-    """403 unless the caller is on this machine and the group is enabled."""
+    """403 unless token-authenticated admin runs on this machine or Docker loopback NAT.
+
+    ``require_token`` runs before this gate. Direct loopback peers behave as
+    before. A Docker published port bound to 127.0.0.1 reaches the container
+    from the bridge gateway address, so that path additionally requires a
+    loopback ``Host`` (blocks DNS rebinding and LAN URLs) and no cross-site
+    browser Origin/Sec-Fetch-Site.
+    """
     state = request.app.state.fm
     if not getattr(state.settings, "admin_api", True):
         raise HTTPException(403, "admin API disabled (FACETMARK_ADMIN_API=false)")
     peer = (request.client.host if request.client else "") or ""
-    if peer not in _LOOPBACK_PEERS:
+    if peer in _LOOPBACK_PEERS:
+        return
+    if (request.url.hostname or "").lower() not in _LOOPBACK_HOSTS:
         raise HTTPException(403, "admin API is loopback-only; use an SSH tunnel")
+    origin = request.headers.get("origin", "").strip().rstrip("/")
+    expected = f"{request.url.scheme}://{request.headers.get('host', '')}".rstrip("/").lower()
+    if (origin and origin.lower() != expected) or (
+        request.headers.get("sec-fetch-site", "").strip().lower() == "cross-site"
+    ):
+        raise HTTPException(403, "admin API is loopback-only; cross-origin browser caller refused")
 
 
 # ---------------------------------------------------------------------------

@@ -120,6 +120,40 @@ class TestTheGates:
             assert r.status_code == 403
             assert "loopback" in r.json()["detail"]
 
+    @pytest.mark.parametrize(("method", "path"), [
+        ("GET", "/admin/settings"), ("GET", "/admin/job"), ("POST", "/admin/import"),
+    ])
+    def test_a_docker_bridge_peer_with_loopback_host_and_token_can_administer(self, st, method, path):
+        """Docker's published loopback port reaches the container from a bridge gateway IP."""
+        with TestClient(create_app(st), client=("172.17.0.1", 40404)) as bridge:
+            token = bridge.app.state.fm.token
+            headers = {
+                "Authorization": f"Bearer {token}",
+                "Host": "127.0.0.1:8787",
+                "Origin": "http://127.0.0.1:8787",
+            }
+            r = bridge.request(method, path, json={}, headers=headers)
+            assert r.status_code in (200, 400, 409, 422), (method, path, r.status_code)
+            assert r.status_code != 403
+
+    def test_a_docker_bridge_peer_still_needs_token_and_same_origin(self, st):
+        with TestClient(create_app(st), client=("172.17.0.1", 40404)) as bridge:
+            token = bridge.app.state.fm.token
+            no_token = bridge.get("/admin/settings", headers={"Host": "127.0.0.1:8787"})
+            assert no_token.status_code == 401
+            bad_origin = bridge.get("/admin/settings", headers={
+                "Authorization": f"Bearer {token}",
+                "Host": "127.0.0.1:8787",
+                "Origin": "http://evil.example",
+            })
+            assert bad_origin.status_code == 403
+            bad_host = bridge.get("/admin/settings", headers={
+                "Authorization": f"Bearer {token}",
+                "Host": "192.168.1.20:8787",
+            })
+            assert bad_host.status_code == 403
+            assert "loopback" in bad_host.json()["detail"]
+
     @pytest.mark.parametrize(("method", "path"), ROUTES)
     def test_the_off_switch_is_403(self, tmp_path, method, path):
         st = Settings(data_dir=tmp_path / "fm", use_mock_provider=True, admin_api=False)

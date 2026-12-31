@@ -224,6 +224,17 @@ def _pairing_gate(request: Request) -> str:
     # is absent -- so a missing Host fails closed rather than open.
     if (request.url.hostname or "").lower() not in _LOOPBACK_HOSTS:
         return "host_not_loopback"
+    # Loopback TCP peer + loopback Host still includes another browser extension
+    # or another localhost port. Readable cross-origin fetches always carry an
+    # Origin header that page/extension script cannot forge; a no-cors fetch
+    # omits it only at the cost of an opaque response its caller cannot read.
+    origin = request.headers.get("origin", "").strip().rstrip("/")
+    if origin:
+        expected = f"{request.url.scheme}://{request.headers.get('host', '')}".rstrip("/").lower()
+        if origin.lower() != expected:
+            return "cross_origin"
+    if request.headers.get("sec-fetch-site", "").strip().lower() == "cross-site":
+        return "cross_origin"
     return ""
 
 

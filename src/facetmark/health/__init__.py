@@ -38,6 +38,7 @@ import httpx
 
 from ..config import Settings, get_settings
 from ..fetch.client import FetchPolicy
+from ..fetch.safety import PublicFetchTransport
 from ..fetch.store import policy_from_settings, store_body
 from .external import ExternalReport, gather_external
 from .local import LocalProbe, probe_many, probe_one
@@ -151,7 +152,14 @@ async def check_bookmarks(
 
     owned = client is None
     cl = client or httpx.AsyncClient(
-        timeout=pol.timeout_s, follow_redirects=True, max_redirects=pol.max_redirects
+        timeout=pol.timeout_s,
+        follow_redirects=True,
+        max_redirects=pol.max_redirects,
+        limits=httpx.Limits(max_connections=pol.concurrency,
+                            max_keepalive_connections=pol.concurrency),
+        transport=PublicFetchTransport(excluded_domains=pol.excluded_domains,
+                                       max_connections=pol.concurrency, fake_ip_dns=pol.fake_ip_dns),
+        trust_env=False,
     )
     try:
         probes = await probe_many(
