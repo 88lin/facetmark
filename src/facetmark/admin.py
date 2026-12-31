@@ -1132,13 +1132,14 @@ async def continue_captured_summaries(state):
 
 
 def admin_gate(request: Request) -> None:
-    """403 unless token-authenticated admin runs on this machine or Docker loopback NAT.
+    """403 unless token-authenticated admin is on loopback (or opted-in Docker NAT).
 
     ``require_token`` runs before this gate. Direct loopback peers behave as
-    before. A Docker published port bound to 127.0.0.1 reaches the container
-    from the bridge gateway address, so that path additionally requires a
-    loopback ``Host`` (blocks DNS rebinding and LAN URLs) and no cross-site
-    browser Origin/Sec-Fetch-Site.
+    before and non-loopback peers are refused by default (LAN policy). Docker
+    Compose publishes its port to host loopback but NAT reaches the container
+    from a bridge gateway IP, so ``admin_allow_bridge`` explicitly opts into
+    bridge peers that still carry a loopback ``Host`` and same-origin browser
+    Fetch Metadata.
     """
     state = request.app.state.fm
     if not getattr(state.settings, "admin_api", True):
@@ -1146,13 +1147,17 @@ def admin_gate(request: Request) -> None:
     peer = (request.client.host if request.client else "") or ""
     if peer in _LOOPBACK_PEERS:
         return
+    if not getattr(state.settings, "admin_allow_bridge", False):
+        raise HTTPException(403, "admin API is loopback-only; use an SSH tunnel")
     if (request.url.hostname or "").lower() not in _LOOPBACK_HOSTS:
         raise HTTPException(403, "admin API is loopback-only; use an SSH tunnel")
     origin = request.headers.get("origin", "").strip().rstrip("/")
     expected = f"{request.url.scheme}://{request.headers.get('host', '')}".rstrip("/").lower()
-    if (origin and origin.lower() != expected) or (
-        request.headers.get("sec-fetch-site", "").strip().lower() == "cross-site"
-    ):
+    fetch_site = request.headers.get("sec-fetch-site", "").strip().lower()
+    fetch_mode = request.headers.get("sec-fetch-mode", "").strip().lower()
+    if (fetch_site or fetch_mode) and fetch_site != "same-origin":
+        raise HTTPException(403, "admin API is loopback-only; cross-site browser caller refused")
+    if origin and origin.lower() != expected:
         raise HTTPException(403, "admin API is loopback-only; cross-origin browser caller refused")
 
 

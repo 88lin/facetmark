@@ -367,8 +367,9 @@ def review(context, worker, report: dict):
       const response = await fetch(base + '/app/boot');
       return await response.json();
     }""", BASE)
+    boot_meta = server().get("boot_requests", [])[-1:]
     assert boot_from_extension.get("token") == "" and boot_from_extension.get("paired") is False, (
-        "an extension origin must never be handed the workbench pairing token"
+        f"extension fetch got boot token: {boot_from_extension!r}, headers={boot_meta!r}"
     )
     report["scenarios"].append("extension origin fetch of /app/boot receives no pairing token")
     report["scenarios"].append("source-matched light/dark, Chinese/English, 320px/short window, long original payload, keyboard focus and reduced-motion captures")

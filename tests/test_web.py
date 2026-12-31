@@ -140,14 +140,28 @@ class TestPairing:
         assert body["token"] == ""
         assert body["reason"] == "cross_origin"
 
-    def test_sec_fetch_site_cross_site_gets_no_token(self, local):
-        body = local.get(
-            "/app/boot",
-            headers={"Host": "127.0.0.1:8787", "Sec-Fetch-Site": "cross-site"},
-        ).json()
+    @pytest.mark.parametrize("headers", [
+        {"Sec-Fetch-Site": "cross-site"},
+        # Chrome host-permissioned extension fetch: Origin stripped, site is none.
+        {"Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty", "Sec-Fetch-Site": "none"},
+        {"Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty", "Sec-Fetch-Site": "same-site"},
+        {"Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document", "Sec-Fetch-Site": "none"},
+    ])
+    def test_fetch_metadata_non_same_origin_gets_no_token(self, local, headers):
+        body = local.get("/app/boot", headers={"Host": "127.0.0.1:8787", **headers}).json()
         assert body["paired"] is False
         assert body["token"] == ""
         assert body["reason"] == "cross_origin"
+
+    def test_workbench_same_origin_fetch_metadata_without_origin_gets_token(self, local):
+        body = local.get("/app/boot", headers={
+            "Host": "127.0.0.1:8787",
+            "Sec-Fetch-Mode": "cors",
+            "Sec-Fetch-Dest": "empty",
+            "Sec-Fetch-Site": "same-origin",
+        }).json()
+        assert body["paired"] is True
+        assert body["token"] == local.app.state.fm.token
 
     @pytest.mark.parametrize("origin,host", [
         ("http://127.0.0.1:8787", "127.0.0.1:8787"),

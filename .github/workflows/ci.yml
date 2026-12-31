@@ -269,6 +269,39 @@ jobs:
       - name: it runs as the non-root user it claims to
         run: |
           test "$(docker exec fm id -u)" = "65532"
+      - name: Admin NAT bridge is closed by default and opt-in on host loopback
+        shell: bash
+        run: |
+          set -euo pipefail
+          fm_token=$(docker exec fm cat /data/pairing-token.txt | tr -d '\r\n')
+          # `fm` publishes on host 127.0.0.1 but has no admin_allow_bridge flag:
+          # real NAT peer from host must still be refused admin even with token.
+          default_code=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $fm_token" http://127.0.0.1:8787/admin/settings)
+          test "$default_code" = "403" || { echo "default bridge admin leaked: $default_code"; exit 1; }
+
+          docker volume create fmbridge_data >/dev/null
+          trap 'docker rm -f fm-bridge >/dev/null 2>&1 || true; docker volume rm fmbridge_data >/dev/null 2>&1 || true' EXIT
+          docker run -d --name fm-bridge \
+            --read-only --tmpfs /tmp:noexec,nosuid,size=64m \
+            -e FACETMARK_ADMIN_ALLOW_BRIDGE=true \
+            -v fmbridge_data:/data -p 127.0.0.1:8798:8787 facetmark:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8798/health >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          bridge_token=$(docker exec fm-bridge cat /data/pairing-token.txt | tr -d '\r\n')
+          ok_code=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $bridge_token" \
+            -H 'Sec-Fetch-Site: same-origin' -H 'Sec-Fetch-Mode: cors' \
+            http://127.0.0.1:8798/admin/settings)
+          test "$ok_code" = "200" || { echo "opt-in bridge admin refused for local browser: $ok_code"; exit 1; }
+          no_token=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8798/admin/settings)
+          test "$no_token" = "401"
+          bad_host=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $bridge_token" -H 'Host: evil.example:8798' \
+            http://127.0.0.1:8798/admin/settings)
+          test "$bad_host" = "403"
       - name: the compose file is valid and stays on loopback
         # Asserted against the *resolved* config rather than the file, and in
         # JSON rather than by grepping YAML: `docker compose config` normalises
@@ -286,7 +319,9 @@ jobs:
           assert str(p.get("published")) == "8787", p
           assert svc.get("read_only") is True, "read_only was dropped"
           assert svc.get("cap_drop") == ["ALL"], svc.get("cap_drop")
-          print("compose pins:", p, "read_only + cap_drop intact")
+          env = svc.get("environment") or {}
+          assert env.get("FACETMARK_ADMIN_ALLOW_BRIDGE") == "true", env
+          print("compose pins:", p, "read_only + cap_drop + loopback bridge opt-in intact")
           EOF
       - name: logs, on failure
         if: failure()

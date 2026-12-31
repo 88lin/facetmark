@@ -224,17 +224,21 @@ def _pairing_gate(request: Request) -> str:
     # is absent -- so a missing Host fails closed rather than open.
     if (request.url.hostname or "").lower() not in _LOOPBACK_HOSTS:
         return "host_not_loopback"
-    # Loopback TCP peer + loopback Host still includes another browser extension
-    # or another localhost port. Readable cross-origin fetches always carry an
-    # Origin header that page/extension script cannot forge; a no-cors fetch
-    # omits it only at the cost of an opaque response its caller cannot read.
+    # Chrome strips Origin on host-permissioned extension fetches and marks them
+    # Sec-Fetch-Site: none, while the response remains readable to the extension.
+    # Fetch Metadata headers themselves are set by the browser network stack and
+    # cannot be removed by script; only a same-origin workbench fetch carries
+    # Sec-Fetch-Site: same-origin. Non-browser local clients send neither header
+    # (and can read the token file on disk directly under the threat model).
+    fetch_site = request.headers.get("sec-fetch-site", "").strip().lower()
+    fetch_mode = request.headers.get("sec-fetch-mode", "").strip().lower()
+    if (fetch_site or fetch_mode) and fetch_site != "same-origin":
+        return "cross_origin"
     origin = request.headers.get("origin", "").strip().rstrip("/")
     if origin:
         expected = f"{request.url.scheme}://{request.headers.get('host', '')}".rstrip("/").lower()
         if origin.lower() != expected:
             return "cross_origin"
-    if request.headers.get("sec-fetch-site", "").strip().lower() == "cross-site":
-        return "cross_origin"
     return ""
 
 

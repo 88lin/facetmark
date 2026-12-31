@@ -123,30 +123,50 @@ class TestTheGates:
     @pytest.mark.parametrize(("method", "path"), [
         ("GET", "/admin/settings"), ("GET", "/admin/job"), ("POST", "/admin/import"),
     ])
-    def test_a_docker_bridge_peer_with_loopback_host_and_token_can_administer(self, st, method, path):
-        """Docker's published loopback port reaches the container from a bridge gateway IP."""
-        with TestClient(create_app(st), client=("172.17.0.1", 40404)) as bridge:
+    def test_a_docker_bridge_peer_with_loopback_host_and_token_can_administer(self, tmp_path, method, path):
+        """Opted-in Docker loopback port reaches the container from a bridge gateway IP."""
+        st = Settings(data_dir=tmp_path / "bridge-admin", use_mock_provider=True, admin_allow_bridge=True)
+        with TestClient(create_app(st), base_url="http://127.0.0.1:8787",
+                        client=("172.17.0.1", 40404)) as bridge:
             token = bridge.app.state.fm.token
             headers = {
                 "Authorization": f"Bearer {token}",
                 "Host": "127.0.0.1:8787",
                 "Origin": "http://127.0.0.1:8787",
+                "Sec-Fetch-Site": "same-origin",
             }
             r = bridge.request(method, path, json={}, headers=headers)
-            assert r.status_code in (200, 400, 409, 422), (method, path, r.status_code)
-            assert r.status_code != 403
+            assert r.status_code != 403, (method, path, r.status_code, r.text[:200])
 
-    def test_a_docker_bridge_peer_still_needs_token_and_same_origin(self, st):
-        with TestClient(create_app(st), client=("172.17.0.1", 40404)) as bridge:
+    def test_a_bridge_peer_is_refused_by_default_even_with_loopback_host(self, st):
+        with TestClient(create_app(st), base_url="http://127.0.0.1:8787",
+                        client=("172.17.0.1", 40404)) as bridge:
             token = bridge.app.state.fm.token
-            no_token = bridge.get("/admin/settings", headers={"Host": "127.0.0.1:8787"})
-            assert no_token.status_code == 401
+            r = bridge.get("/admin/settings", headers={
+                "Authorization": f"Bearer {token}",
+                "Host": "127.0.0.1:8787",
+            })
+            assert r.status_code == 403
+            assert "loopback" in r.json()["detail"]
+
+    def test_an_opted_in_docker_bridge_peer_still_needs_token_and_same_origin(self, tmp_path):
+        st = Settings(data_dir=tmp_path / "bridge-guard", use_mock_provider=True, admin_allow_bridge=True)
+        with TestClient(create_app(st), base_url="http://127.0.0.1:8787",
+                        client=("172.17.0.1", 40404)) as bridge:
+            token = bridge.app.state.fm.token
+            assert bridge.get("/admin/settings", headers={"Host": "127.0.0.1:8787"}).status_code == 401
             bad_origin = bridge.get("/admin/settings", headers={
                 "Authorization": f"Bearer {token}",
                 "Host": "127.0.0.1:8787",
                 "Origin": "http://evil.example",
             })
             assert bad_origin.status_code == 403
+            stripped_origin_privileged = bridge.get("/admin/settings", headers={
+                "Authorization": f"Bearer {token}",
+                "Sec-Fetch-Mode": "cors",
+                "Sec-Fetch-Site": "none",
+            })
+            assert stripped_origin_privileged.status_code == 403
             bad_host = bridge.get("/admin/settings", headers={
                 "Authorization": f"Bearer {token}",
                 "Host": "192.168.1.20:8787",
