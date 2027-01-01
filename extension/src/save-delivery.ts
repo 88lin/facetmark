@@ -103,7 +103,8 @@ export async function savePage(input: SaveBody): Promise<SaveResult> {
     const settings = await loadSettings();
     const owner = await ownerKey(settings);
     let pending = (await readSaves()).find((item) => item.owner === owner && item.body.url === snapshot.url
-      && Boolean(item.body.source_text) === Boolean(snapshot.source_text));
+      && Boolean(item.body.source_text) === Boolean(snapshot.source_text)
+      && sameRequest({ ...item.body, request_id: undefined }, { ...snapshot, request_id: undefined }));
     const recovering = !!pending;
     if (!pending) {
       pending = { version: 1, owner, endpoint: normalizeEndpoint(settings.endpoint),

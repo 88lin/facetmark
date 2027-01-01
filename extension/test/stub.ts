@@ -29,6 +29,7 @@ export interface Stub {
   sendMessage: (message: Record<string, unknown>) => Promise<Record<string, unknown>>;
   /** What `extractFromPage` would have returned. `null` renders an empty page. */
   page: { text: string; title: string; url: string; verification?: boolean } | null;
+  menuClicks: ((info: { menuItemId?: string; linkUrl?: string }, tab?: { id?: number; url?: string; title?: string }) => Promise<void> | void)[];
   badges: string[];
   titles: string[];
 }
@@ -55,6 +56,7 @@ export function install(): Stub {
     page: { text: "the body of the page", title: "A Page", url: `${BASE}/final` },
     badges: [],
     titles: [],
+    menuClicks: [],
   };
 
   let nextTabId = 100;
@@ -75,7 +77,12 @@ export function install(): Stub {
         if (!messages.length) resolve({});
       }),
     },
-    contextMenus: { create: noop, onClicked: listener },
+    contextMenus: {
+      create: noop,
+      onClicked: {
+        addListener: (fn: Stub["menuClicks"][number]) => { stub.menuClicks.push(fn); },
+      },
+    },
     omnibox: { onInputChanged: listener, onInputEntered: listener },
     alarms: { create: noop, onAlarm: listener },
     storage: {

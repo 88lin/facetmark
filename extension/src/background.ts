@@ -224,7 +224,12 @@ async function resumeBrowserResults(): Promise<ReadCounts> {
     const counts = { stored: 0, failed: 0 };
     for (const delivery of await readDeliveries()) {
       if (delivery.owner !== owner) throw new Error("Use the original saved connection before sending these results");
-      counts[await acknowledge(delivery, { settings }, true) ? "stored" : "failed"] += 1;
+      try {
+        counts[await acknowledge(delivery, { settings }, true) ? "stored" : "failed"] += 1;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") throw error;
+        counts.failed += 1;
+      }
     }
     return counts;
   } finally { draining = false; }
@@ -289,10 +294,14 @@ export async function drainQueue(manual = false): Promise<ReadCounts> {
     const owner = await ownerKey(s);
     const pending = await readDeliveries();
     for (const delivery of pending) {
-      if (delivery.owner !== owner) {
-        throw new Error("Pending results belong to another saved connection; review them in settings");
+      if (delivery.owner !== owner) continue;
+      if (controller.signal.aborted) return counts;
+      try {
+        counts[await acknowledge(delivery, context, true) ? "stored" : "failed"] += 1;
+      } catch (error) {
+        if (controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError")) throw error;
+        counts.failed += 1;
       }
-      counts[await acknowledge(delivery, context, true) ? "stored" : "failed"] += 1;
     }
     if (controller.signal.aborted) return counts;
     for (let batch = 0; batch < MAX_BATCHES && !controller.signal.aborted; batch += 1) {
@@ -356,6 +365,7 @@ export async function drainQueue(manual = false): Promise<ReadCounts> {
     activeController = undefined;
     activeSettings = undefined;
     draining = false;
+    clearBadgeTimer();
     await chrome.action.setBadgeText({ text: "" });
     if (problem) await badge("err", problem);
   }
@@ -488,18 +498,30 @@ export function extractFromPage(): Rendered {
   return { text: text.slice(0, 200_000), title, url };
 }
 
+let badgeTimer: ReturnType<typeof setTimeout> | undefined;
+
+function clearBadgeTimer(): void {
+  if (badgeTimer !== undefined) {
+    clearTimeout(badgeTimer);
+    badgeTimer = undefined;
+  }
+}
+
 async function progress(done: number, total: number): Promise<void> {
+  clearBadgeTimer();
   await chrome.action.setBadgeText({ text: `${done}/${total}` });
   await chrome.action.setBadgeBackgroundColor({ color: "#0279EE" });
 }
 
 async function badge(kind: "ok" | "err", title?: string): Promise<void> {
+  clearBadgeTimer();
   await chrome.action.setBadgeText({ text: kind === "ok" ? "+1" : "!" });
   await chrome.action.setBadgeBackgroundColor({
     color: kind === "ok" ? "#2563eb" : "#d13456",
   });
   if (title) await chrome.action.setTitle({ title: `Facetmark: ${title}` });
-  setTimeout(() => {
+  badgeTimer = setTimeout(() => {
+    badgeTimer = undefined;
     void chrome.action.setBadgeText({ text: "" });
     void chrome.action.setTitle({ title: "Facetmark" });
   }, 2500);
