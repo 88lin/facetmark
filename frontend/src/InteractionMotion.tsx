@@ -34,13 +34,14 @@ export function SelectionPill({ active, group }: { active: boolean; group: strin
     const previous = groups.get(group);
     const paint: PillPaint = { owner, position: owner.getBoundingClientRect(), origin: owner.getBoundingClientRect() };
     groups.set(group, paint);
-    let target: PillPosition | undefined;
+    let measuredOwner = paint.origin;
     const update = contextSafe((from?: PillPosition) => {
       gsap.killTweensOf(marker);
       gsap.set(marker, { x: 0, y: 0, width: "100%", height: "100%" });
-      target = marker.getBoundingClientRect();
+      const target = marker.getBoundingClientRect();
       paint.position = target;
-      paint.origin = owner.getBoundingClientRect();
+      measuredOwner = owner.getBoundingClientRect();
+      paint.origin = measuredOwner;
       if (!from || reduced) {
         gsap.set(marker, { clearProps: "transform" });
         return;
@@ -74,8 +75,9 @@ export function SelectionPill({ active, group }: { active: boolean; group: strin
     const resize = new ResizeObserver(() => {
       const bounds = owner.getBoundingClientRect();
       if (!bounds.width || !bounds.height) return;
-      if (target &&
-        Math.abs(owner.clientWidth - target.width) < 0.5 && Math.abs(owner.clientHeight - target.height) < 0.5) return;
+      // The first notification can arrive mid-tween. Compare the same box
+      // without clientWidth rounding a half-pixel grid track up to an integer.
+      if (bounds.width === measuredOwner.width && bounds.height === measuredOwner.height) return;
       // Responsive resizing changes the control itself; reveal its correct
       // geometry immediately rather than replaying an off-screen entrance.
       update();

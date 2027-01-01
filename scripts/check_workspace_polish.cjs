@@ -68,7 +68,8 @@ function selectionContextCheck(source, detachBeforeCleanup = false) {
     },
   });
   const marker = (left, width) => {
-    const owner = { isConnected: true, clientWidth: width, clientHeight: 32,
+    const owner = { isConnected: true, get clientWidth() { return Math.round(width); }, clientHeight: 32,
+      resize: next => { width = next; },
       closest: () => scope, getBoundingClientRect: () => new SyntheticRect(left, 10, width, 32) };
     const item = { parentElement: owner, x: 0, y: 0, width: '100%', height: '100%', clearProps: '' };
     item.getBoundingClientRect = () => new SyntheticRect(left + Number(item.x), 10 + Number(item.y),
@@ -86,13 +87,16 @@ function selectionContextCheck(source, detachBeforeCleanup = false) {
     if (detachBeforeCleanup) effects.forEach(effect => effect.cleanup());
     effects.forEach(effect => effect.setup());
   };
-  const a = marker(10, 80), b = marker(100, 95), c = marker(205, 90);
+  const a = marker(10, 80), b = marker(100, 98.5), c = marker(205, 90);
   try {
     render('a', true, a);
     render('a', false, a);
     render('b', true, b);
     const tween = gsap.getTweensOf(b).find(animation => animation.duration() > 0);
     assert.ok(tween, 'second capsule should move from the previous painted bounds');
+    observers.at(-1).callback();
+    assert.ok(gsap.getTweensOf(b).includes(tween),
+      'initial resize notification must preserve motion at half-pixel widths');
     tween.progress(.35);
     const interrupted = b.getBoundingClientRect();
     assert.ok(Math.abs(interrupted.height - 32) < .001,
@@ -108,6 +112,10 @@ function selectionContextCheck(source, detachBeforeCleanup = false) {
       'next capsule must preserve height during context cleanup with an attached ref');
     assert.ok(Math.abs(c.getBoundingClientRect().width - interrupted.width) < .001,
       'next capsule must preserve width during context cleanup with an attached ref');
+    c.parentElement.resize(107.5);
+    observers.at(-1).callback();
+    assert.equal(c.getBoundingClientRect().width, 107.5, 'actual resize must fit the new slot');
+    assert.equal(c.getBoundingClientRect().left, 205, 'actual resize must cancel the in-flight translation');
     render('c', false, c);
     for (let i = 0; i < 30; i++) {
       render('a', true, a); render('a', false, a);
@@ -181,7 +189,7 @@ async function nativeRestartCheck(language) {
   await nativeRestartCheck('zh-CN');
   await nativeRestartCheck('en-US');
   gsap.ticker.sleep();
-  console.log(JSON.stringify({ selectionContextCleanup: 'passed', interruption: 'passed',
+  console.log(JSON.stringify({ selectionContextCleanup: 'passed', interruption: 'passed', fractionalResize: 'passed',
     cleanupBeforeRefDetach: 'passed', cleanupAfterRefDetach: 'passed',
     unguardedReversionNegativeControl: 'failed as expected',
     refOnlyGuardNegativeControl: 'failed as expected',
