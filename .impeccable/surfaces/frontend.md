@@ -58,7 +58,15 @@ related_targets:
 
 # Facetmark frontend — Operate
 
-## Direction status
+## Current direction
+
+See [the design guide](../../DESIGN.md) for the current collection, reading and
+capture surfaces. In particular, verify the paragraph itself changes size, the
+current workspace remains visible on short desktops and a private note can be
+retrieved independently of the page title. The generated 2026 design snapshot
+predates these controls.
+
+## Prior reviews
 
 The 2026-11-27 collection and reader refinement uses a full-width desktop
 header, aligned directory and results, and a visible scope heading beside

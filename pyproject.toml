@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "facetmark"
 version = "2.5.0"
-description = "Bookmark retrieval that indexes why you saved a page, not just what it says. Local-first on SQLite; the four-facet fusion it was built around lost its own ablation, and the shipped default says so."
+description = "Local-first bookmark library with full-text search, reading notes, optional semantic search and MCP."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
@@ -77,7 +77,8 @@ facetmark = "facetmark.cli:app"
 fm = "facetmark.cli:app"
 
 [project.urls]
-Homepage = "https://github.com/88lin/facetmark"
+Homepage = "https://88lin.github.io/facetmark/"
+Documentation = "https://88lin.github.io/facetmark/guide.html"
 Repository = "https://github.com/88lin/facetmark"
 Issues = "https://github.com/88lin/facetmark/issues"
 

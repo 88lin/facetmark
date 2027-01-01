@@ -2,8 +2,10 @@
 
 ## Reporting a vulnerability
 
-Use GitHub's private vulnerability reporting on this repository
-(Security → Report a vulnerability). Do not open a public issue.
+[Report a vulnerability privately](https://github.com/88lin/facetmark/security/advisories/new).
+Include the affected version, operating system, installation method and a
+reproduction using synthetic data. Keep tokens, saved pages, notes, browser
+profiles and raw databases out of reports and public issues.
 
 Expect an acknowledgement within a week. This is a single-maintainer project;
 there is no on-call rotation and no service to page.
@@ -30,9 +32,9 @@ browser metadata; they can be disabled with `FACETMARK_ADMIN_API=false`.
 If you expose an instance, protect its transport and pairing token; it is a
 single-user service, not a multi-user account system.
 
-**It fetches arbitrary URLs on your behalf.** `facetmark crawl` requests the
-pages you bookmarked. This is a deliberate SSRF-shaped capability: the URL list
-comes from your own browser export, so the fetcher trusts it. Direct HTTP fetching goes through `PublicFetchTransport`, which checks
+**Requests to saved websites.** Crawling and requesting a summary can cause
+Facetmark to retrieve pages. Direct HTTP fetching goes through
+`PublicFetchTransport`, which checks
 resolved IP addresses and rejects non-public destinations (loopback, private
 ranges, link-local/cloud metadata addresses) on initial requests and redirects,
 and enforces `robots.txt`, response size caps and timeouts when enabled. Optional
@@ -47,6 +49,12 @@ what those prompts can do — they produce summaries, topic labels and candidate
 queries that land in your local database and can therefore influence your own
 search results. They cannot execute code, and no tool calling is exposed to the
 model in that path. Treat enriched fields as untrusted display data.
+
+**Notes and backups.** Save reasons become searchable reading notes.
+They are excluded from shared-folder sync and automatic summary prompts.
+Full JSON exports and database backups can include notes, captured text
+and conversations. Pending saves can retain a local copy until resolved.
+Treat these files and the device running the extension as private.
 
 **API keys.** Read from the environment, a `.env` file or `config.toml`.
 The settings UI stores changes in `config.toml` and returns masked keys.
