@@ -38,8 +38,14 @@ export function useSummaryGeneration({ setup, running, language, onTask }: {
         return;
       }
       // The explicit Generate action authorizes the described model request.
-      if (!request.signal.aborted) await onTask({ kind: "start", values: { ...values, confirmed: true,
-        preview_revision: preview.revision, preview_prompt_hash: preview.prompt_hash } });
+      if (!request.signal.aborted) {
+        const ok = await onTask({ kind: "start", values: { ...values, confirmed: true,
+          preview_revision: preview.revision, preview_prompt_hash: preview.prompt_hash } });
+        if (!ok && !request.signal.aborted) {
+          setError(t("摘要任务未启动：可能有待确认的任务需要先处理，或当前状态拒绝了请求。",
+            "Summary task did not start: an earlier unconfirmed task may need attention, or the request was refused."));
+        }
+      }
     } catch (failure) {
       if (!request.signal.aborted) setError(String(failure));
     } finally {
