@@ -122,6 +122,29 @@ def main():
             if index < 72 or index % 3 != 0:
                 store_body(conn, record["bookmark_id"], body=body)
         asyncio.run(service.index_all(conn, settings=settings, fetch=False))
+        if os.environ.get("FACETMARK_GUIDE") == "1":
+            from facetmark.reading_notes import append_reason
+
+            # Use the same two fictional articles as the public note example.
+            for language, title, folder, reason, article in [
+                ("en", "The slow route north", "Travel notes",
+                 "Catch the Friday night train after work. Arrive at the coast in time for sunrise.",
+                 "The last train out of the old station spends the night climbing through the hills. "
+                 "When the tunnels give way to a row of low houses, look out for the sea.\n\n"
+                 "## At the station\n\nTake the east exit and follow the river. Turn left just before "
+                 "the first bridge. The lighthouse is a ten-minute walk past the fish market.\n\n"
+                 "The path can flood early in the morning. Check the tide tables before setting off."),
+                ("zh", "通往北方的慢旅行", "旅行手记",
+                 "周五下班后搭夜车，早上七点到海边看日出。",
+                 "从旧车站出发，最后一班车要在山里走一整夜。等窗外的隧道变成一排低矮的房子，就能看见海了。\n\n"
+                 "## 到站之后\n\n从东出口沿着小河一直走，在第一座桥前左转。穿过鱼市，再走十分钟就到灯塔。\n\n"
+                 "清晨的步道有时会被潮水淹没，出发前记得查看当天的潮汐表。"),
+            ]:
+                row = service.save_bookmark(conn, f"https://journeys.example/{language}/north",
+                                            title=title, folder=folder, date_added=1793563200, settings=settings)
+                store_body(conn, row["bookmark_id"], body=article)
+                append_reason(conn, row["bookmark_id"], reason)
+            conn.commit()
         if os.environ.get("FACETMARK_REVIEW_CORPUS") == "1":
             from collection_review_fixture import prepare
             prepare(conn)

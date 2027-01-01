@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 
 for (const language of ["en", "zh"] as const) {
   const suffix = language === "zh" ? ".zh.html" : ".html";
-  for (const width of [360, 1440]) {
+  for (const width of [320, 360, 1024, 1440]) {
     test(`${language} public guide and local search at ${width}px`, async ({ page }) => {
       const errors: string[] = [];
       page.on("pageerror", error => errors.push(error.message));
@@ -21,7 +21,21 @@ for (const language of ["en", "zh"] as const) {
         await expect(page.locator("h1")).toBeVisible();
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         expect.soft(overflow, name).toBeLessThanOrEqual(1);
+        const collisions = await page.locator("header.site a:visible, header.site summary:visible, header.site button:visible").evaluateAll(elements => {
+          const boxes = elements.map(element => element.getBoundingClientRect());
+          return boxes.some((a, index) => boxes.slice(index + 1).some(b =>
+            Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+            Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1));
+        });
+        expect.soft(collisions, name + " navigation").toBe(false);
         if (name === "index") {
+          if (width < 980) {
+            const menu = page.locator(".mobile-nav");
+            await menu.locator("summary").press("Enter");
+            await expect(menu.locator("a:visible")).toHaveCount(8);
+            await page.keyboard.press("Escape");
+            await expect(menu.locator("summary")).toBeFocused();
+          }
           const query = page.locator("#sample-query");
           await expect(query).toBeEnabled();
           await expect(page.locator("#sample-results mark")).toHaveCount(1);
@@ -69,7 +83,10 @@ for (const language of ["en", "zh"] as const) {
       await expect(page.locator(".result-row")).toHaveCount(30);
       await settleVisualLayout(page);
       await page.screenshot({ path: `../artifacts/review/library-${language}-${theme}.png` });
-      await page.locator(".bookmark-preview").first().click();
+      const title = language === "zh" ? "通往北方的慢旅行" : "The slow route north";
+      await page.locator(".result-row").filter({ hasText: title }).locator(".bookmark-preview").click();
+      await page.mouse.move(0, 0);
+      await expect(page.locator(".reader-note-peek")).toContainText(language === "zh" ? "夜车" : "night train");
       await expect(page.locator(".body-text")).toBeVisible();
       await settleVisualLayout(page);
       await page.screenshot({ path: `../artifacts/review/workbench-${language}-${theme}.png` });

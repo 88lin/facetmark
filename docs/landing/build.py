@@ -697,14 +697,13 @@ def nav_html(t: dict, page: str) -> str:
     out.append('<div class="nav-util-island">')
     out.append(
         '<details class="mobile-nav"><summary>'
-        + ("更多" if z else "More")
+        + ("菜单" if z else "Menu")
         + "</summary><div>"
     )
-    for key, href, on, small in items:
-        if small:
-            current = ' aria-current="page"' if on else ""
-            rel = ' target="_blank" rel="noopener"' if href.startswith("http") else ""
-            out.append(f'<a href="{href}"{rel}{current}>{esc(t["nav"][key])}</a>')
+    for key, href, on, _ in items:
+        current = ' aria-current="page"' if on else ""
+        rel = ' target="_blank" rel="noopener"' if href.startswith("http") else ""
+        out.append(f'<a href="{href}"{rel}{current}>{esc(t["nav"][key])}</a>')
     out.append("</div></details>")
     out.append(
         f'<a class="ctl" data-lang-switch href="{page}{".html" if z else ".zh.html"}" title="{esc(t["other_title"])}" '
@@ -825,13 +824,9 @@ def shell(t: dict, page: str, body: str) -> str:
         f'<link rel="alternate" hreflang="en" href="{canon_en}">\n'
         f'<link rel="alternate" hreflang="zh-CN" href="{canon_zh}">\n'
         f'<link rel="alternate" hreflang="x-default" href="{canon_en}">\n'
-        # The project owner's own mark, taken verbatim from
-        # computer-repair-skill/docs/assets/img/favicon.svg. An earlier version
-        # redrew the same grammar as four equal bars; the owner's reading of
-        # that was that the icon had not been changed, so it is now the file
-        # itself with only the title and aria-label renamed.
+        # Use the same F mark as the native shell and extension.
         '<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">\n'
-        '<link rel="mask-icon" href="assets/favicon.svg" color="#71519b">\n'
+        '<link rel="mask-icon" href="assets/favicon.svg" color="#2353cb">\n'
         # No font request. The stacks in style.css are system faces, which is
         # what the reference site ships and what keeps the page correct with
         # no network. See `TestTheFontPolicy` in tests/test_web.py.
@@ -953,7 +948,7 @@ def page_index(t: dict) -> str:
             bcls = "btn ghost"
         o.append(f'<a class="{bcls}" href="{href}"{rel}>{esc(label)}</a>')
     o.append('</div><p class="hero-proof">')
-    o.append(" · ".join(f"{esc(k)} <b>{esc(v)}</b>" for k, v in i["chips"]))
+    o.append("".join(f"<span>{esc(k)} <b>{esc(v)}</b></span>" for k, v in i["chips"]))
     o.append("</p></div>")
     o.append(hero_workbench(z))
     o.append("</div></section>")
@@ -961,7 +956,8 @@ def page_index(t: dict) -> str:
     # ---- 01 desktop workbench preview (real light/dark screenshot stage) ---
     preview = i.get("desktop_preview")
     if preview:
-        title, body, download, note = preview
+        _, body, download, note = preview
+        title = "对照原文，接着读" if z else "Read alongside your results"
         o.append('<section class="band spotlight" id="desktop-preview"><div class="wrap">')
         o.append('<div class="spot-head reveal">')
         o.append(f"<h2>{title}</h2>")
@@ -992,7 +988,7 @@ def page_index(t: dict) -> str:
         f'<div class="win-note">{i["term_note"]}</div></div>'
     )
 
-    # ---- 02 three recall paths: luminous porcelain 01/02/03 bento ----------
+    # ---- 02 three recall paths --------------------------------------------
     o.append('<section class="band alt bento-band" id="queries"><div class="wrap">')
     o.append('<div class="sec-head">')
     o.append(f'<h2 class="reveal">{i["prob_h2"]}</h2>')

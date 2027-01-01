@@ -83,11 +83,15 @@
     var target = counterpart();
 
     var links = document.querySelectorAll("[data-lang-switch]");
+    function syncLinks() {
+      links.forEach(function (link) { link.setAttribute("href", target + location.hash); });
+    }
+    syncLinks();
+    addEventListener("hashchange", syncLinks);
     for (var i = 0; i < links.length; i++) {
-      links[i].setAttribute("href", target + location.hash);
       links[i].addEventListener("click", function () {
         this.setAttribute("href", target + location.hash);
-        if (LS) LS.setItem("fm-lang", other);
+        try { if (LS) LS.setItem("fm-lang", other); } catch (e) {}
       });
     }
 
@@ -554,9 +558,9 @@
       rows.forEach(function (row) {
         var start = row.note.toLowerCase().indexOf(term);
         row.item.hidden = start < 0;
-        if (start < 0) return;
-        count++;
         var text = row.item.querySelector("p");
+        if (start < 0) { text.textContent = row.note; return; }
+        count++;
         if (!term) { text.textContent = row.note; return; }
         var mark = document.createElement("mark");
         mark.textContent = row.note.slice(start, start + term.length);

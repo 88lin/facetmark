@@ -646,11 +646,13 @@ nav.top {
 .hero .cta { margin-bottom: var(--sp-5); }
 
 .hero-proof {
+  display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4);
   margin: 0;
   font-size: var(--fs-2);
   color: var(--ink-light);
 }
 .hero-proof b {
+  margin-inline-start: var(--sp-1);
   font-family: var(--mono);
   font-weight: 600;
   color: var(--ink);
@@ -1606,7 +1608,7 @@ kbd {
   padding: 2px var(--sp-2);
   border-radius: var(--r-pill);
   text-transform: uppercase;
-  white-space: nowrap;
+  white-space: normal;
   max-width: 100%;
   overflow-wrap: anywhere;
 }
@@ -1896,7 +1898,7 @@ kbd {
   font-weight: 700;
 }
 
-.doc article > section { padding-bottom: var(--sp-7); }
+.doc article > section { padding-bottom: var(--sp-7); overflow-wrap: anywhere; }
 .doc article > section + section { border-top: 1px solid var(--border); padding-top: var(--sp-7); }
 .doc article h2 { display: flex; align-items: baseline; gap: var(--sp-3); font-size: var(--fs-6); margin-bottom: var(--sp-4); }
 .doc article h2 .n { font-family: var(--numeral); font-size: var(--fs-5); color: var(--accent-ink); font-variant-numeric: tabular-nums; font-weight: 400; line-height: 1; flex: none; }
@@ -2126,9 +2128,17 @@ footer.site { padding: var(--sp-6) 0 var(--sp-7); background: var(--cream); }
    09. Responsive Breakpoints
    ========================================================================== */
 
+@media (min-width: 981px) and (max-width: 1199px) {
+  .nav-links a { padding-inline: var(--sp-2); font-size: var(--fs-2); }
+  .nav-dl { display: none; }
+}
 @media (max-width: 980px) {
   .site-inner { gap: var(--sp-2); }
-  .nav-links a { font-size: var(--fs-2); padding: var(--sp-1) var(--sp-2); }
+  nav.top { justify-content: flex-end; }
+  .nav-dock-island, .ctl.gh { display: none; }
+  .mobile-nav { display: block; }
+  .mobile-nav > div { max-height: calc(100dvh - 84px); overflow-y: auto; }
+  .mobile-nav a[aria-current] { color: var(--accent-ink); background: var(--info-soft); }
   .nav-dl { display: none; }
   .hero-inner { grid-template-columns: minmax(0, 1fr); gap: var(--sp-6); }
   .sample { width: 100%; max-width: 640px; }
@@ -2168,10 +2178,7 @@ footer.site { padding: var(--sp-6) 0 var(--sp-7); background: var(--cream); }
   body { font-size: var(--fs-3); }
   header.site { padding: var(--sp-2) var(--sp-3); }
   .logo { height: 40px; padding: 0 var(--sp-3); font-size: var(--fs-3); }
-  .nav-links a.hide-sm { display: none; }
-  .nav-links a { font-size: var(--fs-2); padding: var(--sp-1) var(--sp-2); }
-  .mobile-nav { display: block; }
-  .ctl.gh { display: none; }
+  .nav-util-island { gap: 0; }
   .ctl { height: 32px; min-width: 32px; padding: 0 var(--sp-2); font-size: var(--fs-2); }
   .ctl[data-theme-toggle] { width: 32px; }
   .wrap { padding: 0 var(--sp-4); }
@@ -2179,6 +2186,7 @@ footer.site { padding: var(--sp-6) 0 var(--sp-7); background: var(--cream); }
   .sample { padding: var(--sp-4) var(--sp-3) var(--sp-6); }
   .sample-paper { padding: var(--sp-3); }
   .sample-choices button { padding-inline: var(--sp-2); min-height: 40px; }
+  .hero h1 em { white-space: normal; }
   .sample strong { font-size: var(--fs-5); }
   .sample p { font-size: var(--fs-3); }
   .bar-row { grid-template-columns: 1fr auto; grid-template-areas: "lb vv" "tr tr"; gap: var(--sp-1) var(--sp-2); }
@@ -2192,14 +2200,14 @@ footer.site { padding: var(--sp-6) 0 var(--sp-7); background: var(--cream); }
 }
 
 @media (max-width: 560px) {
-  .logo .word { display: none; }
+  .logo { padding-left: 0; }
   .g6, .g5 { grid-template-columns: minmax(0, 1fr); }
   .g5 > *, .g5 > :nth-child(4), .g5 > :nth-child(5) { grid-column: 1 / -1; }
   .foot-subgrid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 380px) {
-  .nav-links > a:first-child { display: none; }
+  .logo { padding: 0; }
   .wrap { padding: 0 var(--sp-3); }
   .hero-inner { padding: var(--sp-6) var(--sp-3); }
 }
