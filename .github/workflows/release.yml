@@ -3,10 +3,10 @@ name: release
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch:
 
 permissions:
   contents: read
+  checks: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -25,6 +25,22 @@ jobs:
         run: |
           test "$GITHUB_REF_TYPE" = tag
           python scripts/release_assets.py check --tag "$GITHUB_REF_NAME"
+      - name: Require main ancestry and passing full CI on this exact commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cmp_status=$(gh api "repos/${{ github.repository }}/compare/main...${GITHUB_SHA}" --jq '.status')
+          case "$cmp_status" in
+            identical|behind) ;;
+            *) echo "::error::Tag commit $GITHUB_SHA is not on main ($cmp_status)" >&2; exit 1 ;;
+          esac
+          conclusion=$(gh api "repos/${{ github.repository }}/commits/${GITHUB_SHA}/check-runs" --jq '.check_runs | map(select(.name == "Product quality gate")) | .[0].conclusion // ""')
+          if [ "$conclusion" != "success" ]; then
+            echo "::error::Tag commit $GITHUB_SHA lacks a successful product-quality CI run (got '$conclusion'). Run ci.yml on this exact SHA and keep its run record." >&2
+            exit 1
+          fi
 
   extension:
     needs: version

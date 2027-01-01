@@ -1,0 +1,11 @@
+Package: gsap
+Version: 3.13.0
+License metadata (package.json): Standard 'no charge' license: https://gsap.com/standard-license.
+Registry metadata source: https://registry.npmjs.org/gsap/3.13.0
+Repository: git+https://github.com/greensock/GSAP.git
+
+--- README license section (verbatim) ---
+### License
+GreenSock's standard "no charge" license can be viewed at <a href="https://gsap.com/standard-license">https://gsap.com/standard-license</a>.
+
+Copyright (c) 2008-2025, GreenSock. All rights reserved.

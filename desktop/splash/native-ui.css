@@ -1,7 +1,5 @@
 @font-face { font-family: "Plus Jakarta Sans"; src: url("fonts/plus-jakarta-sans-latin-ext.woff2") format("woff2"); font-weight: 200 800; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: "Plus Jakarta Sans"; src: url("fonts/plus-jakarta-sans-latin.woff2") format("woff2"); font-weight: 200 800; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: "Facetmark Latin"; src: url("fonts/inter-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: "Facetmark CJK"; src: url("fonts/noto-sans-sc.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 :root { color-scheme: light dark; --canvas: #ffffff; --desk: #f5f7fb; --ink: #0f172a; --muted: #475569; --rule: rgba(15, 23, 42, 0.08);
   --accent: #2563eb; --accent-solid: #2563eb; --on-accent: #ffffff; --soft: #eff6ff; --inset: #eef2f9; --edge: rgba(255, 255, 255, 0.94);
   --card-shadow: 0 18px 40px -22px rgba(15, 23, 42, 0.16), 0 4px 14px -6px rgba(15, 23, 42, 0.06);
@@ -18,7 +16,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
-body { color: var(--ink); font: 14px/1.6 "Plus Jakarta Sans", "Facetmark CJK", -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", "Microsoft YaHei UI", sans-serif; -webkit-font-smoothing: antialiased; }
+body { color: var(--ink); font: 14px/1.6 "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", "Microsoft YaHei UI", sans-serif; -webkit-font-smoothing: antialiased; }
 button { font: inherit; }
 [hidden] { display: none !important; }
 ::selection { background: var(--soft); color: var(--ink); }

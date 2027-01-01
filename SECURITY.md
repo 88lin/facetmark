@@ -20,18 +20,25 @@ to the provider you configure. There is no facetmark-hosted storage service.
 
 `facetmark serve` binds `127.0.0.1` by default. Protected API routes require a
 pairing token in `Authorization: Bearer …` or `x-facetmark-token`. Automatic
-pairing requires both a loopback peer and a loopback request hostname. Admin
-routes also require a loopback peer and can be disabled with
-`FACETMARK_ADMIN_API=false`. Use SSH forwarding for remote administration.
+pairing (`/app/boot`) requires a loopback peer, a loopback request hostname,
+`Sec-Fetch-Site: same-origin` whenever browser Fetch Metadata headers are present
+(Chrome strips `Origin` on host-permissioned extension fetches), and a matching
+`Origin` when present. Admin routes require the Bearer token plus a loopback peer,
+or an explicitly enabled `admin_allow_bridge` (set only by `compose.yml`, whose
+host port mapping is pinned to `127.0.0.1`) with loopback `Host` and same-origin
+browser metadata; they can be disabled with `FACETMARK_ADMIN_API=false`.
 If you expose an instance, protect its transport and pairing token; it is a
 single-user service, not a multi-user account system.
 
 **It fetches arbitrary URLs on your behalf.** `facetmark crawl` requests the
 pages you bookmarked. This is a deliberate SSRF-shaped capability: the URL list
-comes from your own browser export, so the fetcher trusts it. It honours
-`robots.txt`, caps response size, and times out, but it will happily resolve an
-internal hostname if that is what you bookmarked. Do not point it at a
-bookmark file you did not create.
+comes from your own browser export, so the fetcher trusts it. Direct HTTP fetching goes through `PublicFetchTransport`, which checks
+resolved IP addresses and rejects non-public destinations (loopback, private
+ranges, link-local/cloud metadata addresses) on initial requests and redirects,
+and enforces `robots.txt`, response size caps and timeouts when enabled. Optional
+browser-channel rendering and user-configured external proxies have their own
+trust boundaries and are disabled or permission-gated by default. Still avoid
+importing bookmark lists from untrusted sources.
 
 **Page bodies are untrusted input that gets sent to a model.** Extracted text
 goes into prompts for summarisation and intent extraction. A crafted page can
@@ -46,8 +53,11 @@ The settings UI stores changes in `config.toml` and returns masked keys.
 Keep configuration backups private. Keys are sent to the base URL you configured, which
 may be a local `llama.cpp` server — the whole pipeline was evaluated against one.
 
-**The browser extension** talks only to your local instance. It requests no
-host permissions beyond that.
+**The browser extension** connects to your configured Facetmark instance by
+default (`http://127.0.0.1:8787` and `http://localhost:8787` in `host_permissions`).
+It also declares broad `optional_host_permissions` (`http://*/*`, `https://*/*`)
+that are requested only when you enable Channel B page-text fetching for remote
+pages. It requests no `bookmarks` permission.
 
 ## Out of scope
 

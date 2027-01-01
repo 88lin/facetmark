@@ -1,23 +1,10 @@
-/**
- * Adapted from Rare UI RailToc (https://rareui.com).
- * Source: https://github.com/swamimalode07/rare-ui/blob/b4de46efe4eb2613e22bb8134b482ed4e0c7736a/public/r/rail-toc.json
- * Copyright (c) 2026 Swami Malode.
- * MIT + Commons Clause + Attribution; full notice: /THIRD_PARTY_NOTICES.md.
- * Facetmark adaptation: real article headings, container-local scrolling,
- * and a spring-driven paper plane that follows the current section.
- */
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { motion, useSpring, useTransform, useVelocity } from "motion/react";
-import { Send } from "lucide-react";
 import { useText } from "../../locale";
 import { useReducedMotion } from "../../useReducedMotion";
 import { SECTION_SELECTED, selectReaderSection, scrollToReaderSection } from "./reader-section";
 import "./reader-outline.css";
 
 export type ReaderOutlineSection = { id: string; label: string };
-
-const ANCHOR_OFFSET = 28;
-const HEADING_SELECTOR = ".body-text :is(h1, h2, h3, h4, h5, h6)[id]";
 
 export function ReaderOutline({
   containerRef,
@@ -30,204 +17,122 @@ export function ReaderOutline({
 }) {
   const t = useText();
   const reduceMotion = useReducedMotion();
-  const navRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
-  const headingsRef = useRef(new Map<string, HTMLElement>());
+  const planeRef = useRef<HTMLDivElement>(null);
+  const links = useRef(new Map<string, HTMLButtonElement>());
   const pinned = useRef<string | null>(null);
-  const userScrolled = useRef(false);
-  const [activeId, setActiveId] = useState("");
-  const [planeReady, setPlaneReady] = useState(false);
-  const planePositioned = useRef(false);
-  const planeY = useSpring(0, { stiffness: 380, damping: 32, mass: 0.65 });
-  const planeVelocity = useVelocity(planeY);
-  const planeRotation = useTransform(planeVelocity, speed => Math.max(-18, Math.min(18, speed / 25)));
-
-  useLayoutEffect(() => {
-    const track = trackRef.current;
-    const current = track?.querySelector<HTMLElement>('[aria-current="location"]');
-    if (!track || !current) {
-      setPlaneReady(false);
-      planePositioned.current = false;
-      return;
-    }
-    const measure = () => {
-      const row = current.getBoundingClientRect();
-      const y = row.top - track.getBoundingClientRect().top + (row.height - 24) / 2;
-      if (reduceMotion || !planePositioned.current) planeY.jump(y);
-      else planeY.set(y);
-      planePositioned.current = true;
-      setPlaneReady(true);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(track);
-    observer.observe(current);
-    return () => observer.disconnect();
-  }, [activeId, sections, contentKey, reduceMotion, planeY]);
+  const sectionsRef = useRef(sections);
+  sectionsRef.current = sections;
+  const [activeId, setActiveId] = useState(() => sections[0]?.id ?? "");
+  const [planeY, setPlaneY] = useState(0);
+  const idsKey = sections.map((section) => section.id).join("|");
 
   useEffect(() => {
     const scroller = containerRef.current;
-    const nav = navRef.current;
-    if (!scroller || !nav) return;
-
-    const available = new Map(
-      Array.from(
-        scroller.querySelectorAll<HTMLElement>(HEADING_SELECTOR),
-        (heading) => [heading.id, heading] as const,
-      ),
-    );
-    const headings = sections.flatMap(({ id }) => {
-      const element = available.get(id);
-      return element ? [{ id, element }] : [];
-    });
-    headingsRef.current = available;
+    if (!scroller) return;
     pinned.current = null;
-    userScrolled.current = false;
-    let frame: number | null = null;
-    let disposed = false;
-
-    const sync = () => {
-      frame = null;
-      if (disposed) return;
-      if (pinned.current !== null) {
+    setActiveId(sectionsRef.current[0]?.id ?? "");
+    const update = () => {
+      const current = sectionsRef.current;
+      if (!current.length) return;
+      if (pinned.current && current.some((section) => section.id === pinned.current)) {
         setActiveId(pinned.current);
         return;
       }
-
-      const scrollTop = Math.max(0, scroller.scrollTop);
-      const viewHeight = scroller.clientHeight;
-      const extent = Math.max(0, scroller.scrollHeight - viewHeight);
-      const remaining = Math.max(0, extent - scrollTop);
-      const line = Math.min(ANCHOR_OFFSET, scrollTop);
-      // RailToc's end-of-article anchor makes short final sections reachable.
-      // Scale its sweep from zero so a short article still starts at its first heading.
-      const sweep = extent > 0 ? Math.min(1, scrollTop / extent) : 0;
-      const anchor = line + Math.max(0, viewHeight - line - remaining) * sweep;
-      const origin = scroller.getBoundingClientRect().top + scroller.clientTop;
-      let current = headings[0]?.id ?? "";
-      for (const heading of headings) {
-        if (heading.element.getBoundingClientRect().top - origin <= anchor + 1) {
-          current = heading.id;
-        }
-      }
-      setActiveId(current);
+      pinned.current = null;
+      const extent = scroller.scrollHeight - scroller.clientHeight;
+      const anchor = scroller.getBoundingClientRect().top + 100;
+      const passed = [...current].reverse().find(({ id }) => {
+        const top = scroller.querySelector<HTMLElement>(`#${CSS.escape(id)}`)?.getBoundingClientRect().top;
+        return top !== undefined && top <= anchor;
+      });
+      const atBottom = extent > 0 && scroller.scrollTop >= extent - 1;
+      setActiveId(atBottom ? current.at(-1)?.id ?? "" : passed?.id ?? current[0]?.id ?? "");
     };
-
-    const schedule = () => {
-      if (!disposed && frame === null) frame = requestAnimationFrame(sync);
-    };
-    const measure = () => {
-      nav.style.setProperty(
-        "--reader-outline-available-height",
-        `${Math.max(0, scroller.clientHeight - ANCHOR_OFFSET * 2)}px`,
-      );
-      // Width changes reflow paragraphs. Keep a deliberately selected chapter
-      // in view instead of retaining a now-unrelated pixel offset.
-      const selectedHeading = pinned.current && available.get(pinned.current);
-      if (selectedHeading) scrollToReaderSection(scroller, selectedHeading, "instant");
-      schedule();
-    };
+    const release = () => { pinned.current = null; };
     const onSectionSelected = (event: Event) => {
       const id = (event as CustomEvent<string>).detail;
-      pinned.current = available.has(id) ? id : null;
-      userScrolled.current = false;
-      if (pinned.current !== null) setActiveId(pinned.current);
-      schedule();
+      if (sectionsRef.current.some((section) => section.id === id)) {
+        pinned.current = id;
+        setActiveId(id);
+      }
     };
-    const onIntent = (event: Event) => {
-      // Scrolling the outline itself must not move the article's current marker.
-      // Keyboard paging can reach the article while an outline button has focus.
-      if (event.type !== "keydown" && event.target instanceof Node && nav.contains(event.target))
-        return;
-      userScrolled.current = true;
-    };
-    const onScroll = () => {
-      if (userScrolled.current) pinned.current = null;
-      schedule();
-    };
-
-    const document = scroller.ownerDocument;
-    scroller.addEventListener("scroll", onScroll, { passive: true });
+    update();
+    scroller.addEventListener("scroll", update, { passive: true });
     scroller.addEventListener(SECTION_SELECTED, onSectionSelected);
-    scroller.addEventListener("wheel", onIntent, { passive: true });
-    scroller.addEventListener("touchstart", onIntent, { passive: true });
-    // Reader toolbar controls live outside the scroller. Their pointer/keyboard
-    // activation also releases a clicked heading when they scroll the article.
-    document.addEventListener("pointerdown", onIntent);
-    document.addEventListener("keydown", onIntent);
-    window.addEventListener("resize", measure);
-    const observer = new ResizeObserver(measure);
-    observer.observe(scroller);
-    if (scroller.firstElementChild) observer.observe(scroller.firstElementChild);
-    const article = headings[0]?.element.closest("article");
-    if (article && article !== scroller.firstElementChild) observer.observe(article);
-    document.fonts?.ready
-      .then(() => {
-        if (!disposed) measure();
-      })
-      .catch(() => {});
-    measure();
-
+    scroller.addEventListener("wheel", release, { passive: true });
+    scroller.addEventListener("touchstart", release, { passive: true });
+    document.addEventListener("keydown", release);
+    document.addEventListener("pointerdown", release);
     return () => {
-      disposed = true;
-      if (frame !== null) cancelAnimationFrame(frame);
-      observer.disconnect();
-      scroller.removeEventListener("scroll", onScroll);
+      scroller.removeEventListener("scroll", update);
       scroller.removeEventListener(SECTION_SELECTED, onSectionSelected);
-      scroller.removeEventListener("wheel", onIntent);
-      scroller.removeEventListener("touchstart", onIntent);
-      document.removeEventListener("pointerdown", onIntent);
-      document.removeEventListener("keydown", onIntent);
-      window.removeEventListener("resize", measure);
-      headingsRef.current = new Map();
+      scroller.removeEventListener("wheel", release);
+      scroller.removeEventListener("touchstart", release);
+      document.removeEventListener("keydown", release);
+      document.removeEventListener("pointerdown", release);
     };
-  }, [containerRef, sections, contentKey]);
+  }, [containerRef, contentKey, idsKey]);
 
-  useEffect(() => {
-    const nav = navRef.current;
-    const current = nav?.querySelector<HTMLElement>('[aria-current="location"]');
-    if (!nav || !current || !nav.clientHeight) return;
-    const navBounds = nav.getBoundingClientRect();
-    const rowBounds = current.getBoundingClientRect();
-    const above = rowBounds.top - navBounds.top - 4;
-    const below = rowBounds.bottom - navBounds.bottom + 4;
-    if (above < 0) nav.scrollTop += above;
-    else if (below > 0) nav.scrollTop += below;
-  }, [activeId]);
-
-  const select = (id: string) => {
-    const scroller = containerRef.current;
-    const heading = headingsRef.current.get(id);
-    if (!scroller || !heading || !scroller.contains(heading)) return;
-    selectReaderSection(scroller, id);
-    scrollToReaderSection(scroller, heading, reduceMotion ? "instant" : "smooth");
-  };
+  useLayoutEffect(() => {
+    const place = () => {
+      const track = trackRef.current;
+      const plane = planeRef.current;
+      const button = links.current.get(activeId);
+      if (!track || !plane || !button) return;
+      const trackBox = track.getBoundingClientRect();
+      const buttonBox = button.getBoundingClientRect();
+      const next = buttonBox.top - trackBox.top + buttonBox.height / 2 - plane.offsetHeight / 2;
+      setPlaneY((previous) => (Math.abs(previous - next) < 0.05 ? previous : next));
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    if (trackRef.current) observer.observe(trackRef.current);
+    const button = links.current.get(activeId);
+    if (button) observer.observe(button);
+    window.addEventListener("resize", place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+    };
+  }, [activeId, contentKey, idsKey]);
 
   return (
-    <nav ref={navRef} className="reader-outline" aria-label={t("文章目录", "Table of contents")}>
+    <nav className="reader-outline" aria-label={t("文章目录", "Table of contents")}>
       <p className="reader-outline-title">{t("文章目录", "Table of contents")}</p>
       <div className="reader-outline-track" ref={trackRef}>
         <ul className="reader-outline-list" role="list">
           {sections.map((section) => (
             <li className="reader-outline-item" key={section.id}>
               <button
+                ref={(element) => {
+                  if (element) links.current.set(section.id, element);
+                  else links.current.delete(section.id);
+                }}
                 type="button"
                 className="reader-outline-link"
                 aria-controls={section.id}
-                aria-current={section.id === activeId ? "location" : undefined}
-                onClick={() => select(section.id)}
+                aria-current={activeId === section.id ? "location" : undefined}
+                onClick={() => {
+                  const scroller = containerRef.current;
+                  const heading = scroller?.querySelector<HTMLElement>(`#${CSS.escape(section.id)}`);
+                  if (!scroller || !heading) return;
+                  selectReaderSection(scroller, section.id);
+                  setActiveId(section.id);
+                  scrollToReaderSection(scroller, heading, reduceMotion ? "instant" : "smooth");
+                }}
               >
                 {section.label}
               </button>
             </li>
           ))}
         </ul>
-        <motion.span className="reader-outline-plane" aria-hidden="true"
-          style={{ y: planeY, visibility: planeReady ? "visible" : "hidden" }}>
-          <motion.span style={{ rotate: reduceMotion ? 0 : planeRotation }}>
-            <Send size={17} />
-          </motion.span>
-        </motion.span>
+        <div
+          className="reader-outline-plane" aria-hidden="true" ref={planeRef}
+          style={{ transform: `translate3d(0, ${planeY}px, 0)` }}
+        >
+          <span style={{ width: 6, height: 6, borderRadius: "50%", background: "currentColor" }} />
+        </div>
       </div>
     </nav>
   );

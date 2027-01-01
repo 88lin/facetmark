@@ -20,7 +20,7 @@
 
 <p align="center">
   <a href="https://github.com/88lin/facetmark/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-passing-2563EB?style=for-the-badge&logo=githubactions&logoColor=white&labelColor=1D4ED8" alt="CI"></a>
-  <a href="https://pypi.org/project/facetmark/"><img src="https://img.shields.io/pypi/v/facetmark?style=for-the-badge&color=5B3FD1&labelColor=462CB8" alt="PyPI"></a>
+  <a href="https://github.com/88lin/facetmark/releases/latest"><img src="https://img.shields.io/github/v/release/88lin/facetmark?style=for-the-badge&color=5B3FD1&labelColor=462CB8" alt="GitHub Release"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-0284C7?style=for-the-badge&logo=python&logoColor=white&labelColor=0369A1" alt="Python"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-0D9488?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=0F766E" alt="License"></a>
   <a href="tests/"><img src="https://img.shields.io/badge/Tests-1700%2B-0284C7?style=for-the-badge&logoColor=white&labelColor=0369A1" alt="Tests"></a>
@@ -72,11 +72,12 @@ flowchart LR
 ## 🚀 快速开始
 
 ### 方式一：Windows 桌面安装包（推荐，零依赖）
-从 [GitHub Releases](https://github.com/88lin/facetmark/releases) 下载最新 `facetmark-*-windows-x64-setup.exe` 安装即可（无需 Python / Node / Rust；动态公开页自动复用系统 Edge/Chrome，安装包已瘦身约 124 MB）。安装包未签名，Windows 可能提示 SmartScreen。
+从 [GitHub Releases](https://github.com/88lin/facetmark/releases) 下载最新 `facetmark-*-windows-x64-setup.exe` 安装即可（无需 Python / Node / Rust；动态公开页自动复用系统 Edge/Chrome；当前安装包约 412 MB，因为内置了约 281 MB 的 WebView2 离线运行时以支持断网安装）。安装包未签名，Windows 可能提示 SmartScreen。
 
 ### 方式二：Python CLI 与本地 Web 工作台
+Python wheel 目前通过 [GitHub Releases](https://github.com/88lin/facetmark/releases) 分发（尚未发布到 PyPI，`pip install facetmark` 会直接 404）。请从最新 Release 下载 `facetmark-<version>-py3-none-any.whl` 后安装该文件：
 ```bash
-pip install facetmark             # 或：uv pip install facetmark
+pip install ./facetmark-<version>-py3-none-any.whl
 
 # 1. 不联网、不要 Key，先离线跑一遍完整演示
 facetmark demo
@@ -117,7 +118,7 @@ export FACETMARK_EMBED_DIM=1536
 
 - **本机 Coding Agent 免 Key 接入**：自动检测已登录的 **Codex / Claude Code / OpenCode** CLI，支持思考档位（`reasoning_effort`）与并发上限控制，详见 [docs/local-agents.md](docs/local-agents.md)。
 - **国产模型与本地服务**：兼容 DeepSeek、Kimi、智谱、硅基流动、百炼、Ollama (`http://localhost:11434/v1`)、vLLM、LM Studio，各家参数限制见 [docs/model-access.md](docs/model-access.md)。
-- **纯本地向量嵌入**：`pip install "facetmark[local]"` 并设 `FACETMARK_EMBED_BACKEND=local`、`FACETMARK_LOCAL_EMBED_PATH=BAAI/bge-m3`。
+- **纯本地向量嵌入**：先按上面方式安装 Release wheel，再执行 `pip install "sentence-transformers>=3.0"`，并设 `FACETMARK_EMBED_BACKEND=local`、`FACETMARK_LOCAL_EMBED_PATH=BAAI/bge-m3`。
 
 <details>
 <summary>🔧 常用环境变量与代理 / 隐私配置一览</summary>

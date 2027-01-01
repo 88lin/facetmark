@@ -1,0 +1,92 @@
+{
+  "@gsap/react": {
+    "version": "2.1.2",
+    "license": "SEE LICENSE AT https://gsap.com/standard-license",
+    "file": "licenses/npm/at-gsap_react.txt",
+    "source": "registry-metadata+readme"
+  },
+  "@heroui/react": {
+    "version": "3.2.6",
+    "license": "MIT",
+    "file": "licenses/npm/at-heroui_react.txt",
+    "source": "tarball"
+  },
+  "@heroui/styles": {
+    "version": "3.2.6",
+    "license": "MIT",
+    "file": "licenses/npm/at-heroui_styles.txt",
+    "source": "tarball"
+  },
+  "@internationalized/date": {
+    "version": "3.12.4",
+    "license": "Apache-2.0",
+    "file": "licenses/npm/at-internationalized_date.txt",
+    "source": "tarball"
+  },
+  "@radix-ui/react-dialog": {
+    "version": "1.1.6",
+    "license": "MIT",
+    "file": "licenses/npm/at-radix-ui_react-dialog.txt",
+    "source": "upstream-repo-license"
+  },
+  "@react-aria/ssr": {
+    "version": "3.10.1",
+    "license": "Apache-2.0",
+    "file": "licenses/npm/at-react-aria_ssr.txt",
+    "source": "tarball"
+  },
+  "@react-aria/utils": {
+    "version": "3.34.1",
+    "license": "Apache-2.0",
+    "file": "licenses/npm/at-react-aria_utils.txt",
+    "source": "tarball"
+  },
+  "cmdk": {
+    "version": "1.1.1",
+    "license": "MIT",
+    "file": "licenses/npm/cmdk.txt",
+    "source": "tarball"
+  },
+  "gsap": {
+    "version": "3.13.0",
+    "license": "Standard 'no charge' license: https://gsap.com/standard-license.",
+    "file": "licenses/npm/gsap.txt",
+    "source": "registry-metadata+readme"
+  },
+  "lucide-react": {
+    "version": "0.468.0",
+    "license": "ISC",
+    "file": "licenses/npm/lucide-react.txt",
+    "source": "tarball"
+  },
+  "motion": {
+    "version": "12.23.24",
+    "license": "MIT",
+    "file": "licenses/npm/motion.txt",
+    "source": "tarball"
+  },
+  "react": {
+    "version": "19.1.1",
+    "license": "MIT",
+    "file": "licenses/npm/react.txt",
+    "source": "tarball"
+  },
+  "react-aria": {
+    "version": "3.52.1",
+    "license": "Apache-2.0",
+    "file": "licenses/npm/react-aria.txt",
+    "source": "tarball"
+  },
+  "react-aria-components": {
+    "version": "1.21.1",
+    "license": "Apache-2.0",
+    "file": "licenses/npm/react-aria-components.txt",
+    "source": "tarball"
+  },
+  "react-dom": {
+    "version": "19.1.1",
+    "license": "MIT",
+    "file": "licenses/npm/react-dom.txt",
+    "source": "tarball"
+  }
+}
