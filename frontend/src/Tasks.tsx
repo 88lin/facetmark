@@ -83,7 +83,11 @@ export function Tasks({
     setBusy(true);
     setError("");
     try {
-      await onTask(change);
+      const ok = await onTask(change);
+      if (ok === false) {
+        setError(t("任务操作未执行：有未确认的任务需要处理，或当前状态拒绝了请求。",
+          "Task action was not run: an unconfirmed task needs attention, or the request was refused."));
+      }
     } catch (e) {
       setError(String(e));
     } finally {

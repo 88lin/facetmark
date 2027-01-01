@@ -351,8 +351,13 @@ export function LibraryDialog({ action, onClose, onChanged, onTask, onPending, o
       if (action.kind === "export") {
         await downloadExport(exportRequest(frozen, scope, format));
       } else if (processing) {
-        await onTask({ kind: "start", values: { mode: mode as "fetch" | "summarize", ...(ids ? { bookmark_ids: [...ids] } : {}),
+        const ok = await onTask({ kind: "start", values: { mode: mode as "fetch" | "summarize", ...(ids ? { bookmark_ids: [...ids] } : {}),
           confirmed: confirmed || mode === "summarize", force, scope: processScope, preview_revision: previewRevision } });
+        if (ok === false) {
+          setError(t("任务未启动：可能有待确认的任务需要先处理，或当前状态拒绝了请求。请查看页面上的待确认任务提示后再试。",
+            "Task did not start: an earlier unconfirmed task may need attention, or the request was refused. Check the pending-task prompt and try again."));
+          return;
+        }
       }
       setOpen(false);
     } catch (e) { setError(String(e)); } finally { submitGate.current = false; setBusy(false); }

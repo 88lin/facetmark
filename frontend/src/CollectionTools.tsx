@@ -71,8 +71,12 @@ export function CollectionTools({ scope, page, display, onDisplay, sort, onSort,
     gate.current = true;
     setBusy(true); setError("");
     try {
-      await onTask(jobRunning ? { kind: "pause", jobId: job.id, runId: job.run_id! }
+      const ok = await onTask(jobRunning ? { kind: "pause", jobId: job.id, runId: job.run_id! }
         : { kind: "resume", jobId: job.id, ...(job.run_id ? { runId: job.run_id } : {}) });
+      if (ok === false) {
+        setError(t("任务操作未执行：有未确认的任务需要处理，或当前状态拒绝了请求。",
+          "Task action was not run: an unconfirmed task needs attention, or the request was refused."));
+      }
     } catch (e) { setError(String(e)); } finally { gate.current = false; setBusy(false); }
   }
   const statusDisplay = compactStatus ? <details ref={statusMenu} className="collection-status-menu"

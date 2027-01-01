@@ -331,3 +331,30 @@ test("long original scopes remain complete and all recovery controls stay reacha
     expect(writes).toBe(0); expect((await pending(page))[0].change).toEqual(original.change);
   }
 });
+
+test("refused fetch start keeps dialog open with alert and preserves rejected record", async ({ page }) => {
+  await page.route(/\/admin\/jobs\/start$/, route => route.fulfill({
+    status: 409, json: { detail: "Synthetic refusal: another job is already running" },
+  }));
+  await page.route(/\/admin\/jobs\/operations\//, route => route.fulfill({
+    status: 404, json: { detail: "No accepted operation receipt" },
+  }));
+  await openTasks(page);
+  await page.getByRole("button", { name: "抓取网页正文", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "提取网页正文", exact: true });
+  await expect(dialog).toBeVisible();
+  const start = dialog.getByRole("button", { name: "开始任务", exact: true });
+  await expect(start).toBeEnabled();
+
+  await start.click();
+  await expect(dialog.getByRole("alert")).toContainText("任务未启动");
+  await expect(dialog).toBeVisible();
+  expect(await dialog.count()).toBe(1);
+  await expect.poll(async () => (await pending(page)).length).toBe(1);
+  const ops = await pending(page);
+  expect(ops[0].rejected).toBe(true);
+  expect(ops[0].refused).toBe(true);
+
+  await dialog.getByRole("button", { name: "关闭操作窗口", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+});
