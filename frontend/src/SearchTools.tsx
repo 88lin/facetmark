@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { post, type Bookmark } from "./api";
 import { useText } from "./locale";
+import { facetLabel, facetLabels } from "./search-facets";
 import "./search-tools.css";
 
 type Suggestion = { label: string; insert: string; detail: string };
@@ -358,7 +359,7 @@ export function SearchExplanation({
     <details className="query-help">
       <summary>{t("为什么命中这条书签", "Why this bookmark matched")}</summary>
       <p>
-        {t("参与召回的线索", "Retrieval signals")}: {hit.facets.join(" · ")}
+        {t("参与召回的线索", "Retrieval signals")}: {facetLabels(hit.facets, t)}
       </p>
       {hit.context_reasons?.map((reason) => (
         <p key={reason}>{reason}</p>
@@ -367,7 +368,7 @@ export function SearchExplanation({
         <dl>
           {Object.entries(hit.contributions).map(([name, value]) => (
             <div key={name}>
-              <dt>{name}</dt>
+              <dt>{facetLabel(name, t)}</dt>
               <dd>{value.toFixed(4)}</dd>
             </div>
           ))}

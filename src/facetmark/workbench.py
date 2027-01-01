@@ -91,7 +91,8 @@ def browse(conn, *, limit=40, offset=0, folder=None, tag=None, domain=None, sess
     relevance_available = bool(seg_match or tri_match)
     effective_sort = "newest" if (requested_sort == "relevance" and not relevance_available) else requested_sort
 
-    url_patterns = [f"%{_like_escape(t)}%" for t in _url_like_terms(parsed)]
+    url_terms = _url_like_terms(parsed)
+    url_patterns = [f"%{_like_escape(t)}%" for t in url_terms]
     url_or_sql = " OR ".join(r"b0.url LIKE ? ESCAPE '\'" for _ in url_patterns)
 
     cte_items: list[tuple[str, list]] = []
@@ -238,6 +239,21 @@ def browse(conn, *, limit=40, offset=0, folder=None, tag=None, domain=None, sess
     items = [dict(r) for r in rows]
     for item in items:
         item["tags"] = json.loads(item["tags"])
+        facets: list[str] = []
+        if seg_match and conn.execute(
+            "SELECT 1 FROM fts_seg WHERE rowid=? AND fts_seg MATCH ? LIMIT 1",
+            (item["bookmark_id"], seg_match),
+        ).fetchone():
+            facets.append("lex_seg")
+        if tri_match and conn.execute(
+            "SELECT 1 FROM fts_tri WHERE rowid=? AND fts_tri MATCH ? LIMIT 1",
+            (item["bookmark_id"], tri_match),
+        ).fetchone():
+            facets.append("lex_tri")
+        url_l = item["url"].lower()
+        if any(t.lower() in url_l for t in url_terms):
+            facets.append("url")
+        item["facets"] = facets
     add_match_context(conn, items, parsed)
     return {
         "items": items,

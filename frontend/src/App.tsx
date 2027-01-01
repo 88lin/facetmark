@@ -746,6 +746,7 @@ function Workbench({
     return () => abort.abort();
   }, [selected, previewRevision]);
   const items = page?.items || page?.hits || [];
+  const expandedItems = searching && page?.expanded ? page.expanded : [];
   const semanticSelection = Boolean(search.trim() && searchMode === "semantic" && semantic);
   const display = semanticSelection ? "match" : searching ? searchDisplay : summaryDisplay;
   // At a pinned ranking depth, has_more can indicate candidates beyond the
@@ -1573,6 +1574,22 @@ function Workbench({
                   </CapsuleButton>
                 </div>
               </footer>
+              {expandedItems.length > 0 && (
+                <section className="search-expanded-group" aria-label={t("相关扩展结果", "Related expanded results")}>
+                  <h2>{t("相关扩展（一跳链接邻居，单独分组展示）", "Related one-hop results (shown separately)")}</h2>
+                  <ul>
+                    {expandedItems.map(item => (
+                      <li key={item.bookmark_id}>
+                        <CapsuleButton type="button" className="text-button search-expanded-item"
+                          onClick={event => select(item.bookmark_id, event.currentTarget)}>
+                          <span>{item.ai_title || item.title}</span>
+                          <small>{item.domain || item.folder}</small>
+                        </CapsuleButton>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
             </section>
             {!drawer && selected !== null && (
               <aside ref={readerPane} className="preview-pane">
