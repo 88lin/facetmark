@@ -1,23 +1,9 @@
-"""A karakeep search provider, so facetmark stops growing its own front end.
+"""Karakeep search and index maintenance for a personal Facetmark library.
 
-karakeep (https://github.com/karakeep-app/karakeep) already solves everything
-around retrieval that this project was slowly and badly reimplementing: a
-browser extension, a mobile app, a headless-Chrome crawler with readability
-extraction, asset archiving, multi-user accounts, tag automation, a web UI, and
-Docker/Helm deployment. Its ranking, on the other hand, is a plugin -- it ships
-MeiliSearch behind a four-method interface and nothing else in the codebase
-assumes which implementation is behind it.
-
-That interface is the whole integration surface (``packages/shared/search.ts``)::
-
-    addDocuments(documents, options?)   -> void
-    deleteDocuments(ids, options?)      -> void
-    search(options)                     -> {hits: [{id, score?}], totalHits, processingTimeMs}
-    clearIndex()                        -> void
-
-This module implements those four operations against a facetmark library, and
-``facetmark.api`` exposes them under ``/karakeep/*`` so the TypeScript side can
-be a thin HTTP forwarder (``integrations/karakeep/``).
+The plugin implements the v0.36 SearchIndexClient interface and sends requests
+to the paired Facetmark service. Search scope is encoded as a userId filter.
+User cleanup removes only the owner's mappings. A shared URL stays available
+until its last mapping goes away, and imported bookmarks remain in the library.
 
 What the mapping does and does not preserve
 -------------------------------------------
@@ -69,7 +55,7 @@ from datetime import datetime
 from typing import Any
 
 from ..config import Settings, get_settings
-from ..db import jdump, jload, next_bookmark_id, now
+from ..db import in_chunks, jdump, jload, next_bookmark_id, now
 from ..enrich.vectors import embed_content
 from ..fetch.store import store_body
 from ..normalize import host_excluded, normalize_url, registrable_domain
@@ -362,72 +348,66 @@ async def add_documents(
     }
 
 
-def delete_documents(conn: sqlite3.Connection, ids: list[str]) -> dict:
-    """``deleteDocuments``: drop the mapping and the rows it owns.
+def _unlink(conn: sqlite3.Connection, ids: list[str] | None, user_id: str | None) -> tuple[int, int, int]:
+    """Drop the selected mappings and purge only the last reference to an owned row."""
+    from ..library import purge_bookmark_rows, transaction
 
-    A bookmark that predates the bridge (same URL, imported from a browser) is
-    unmapped but kept. Deleting it because karakeep forgot it would make this
-    integration destructive to data it does not own.
-    """
     ensure_tables(conn)
-    removed = 0
-    kept_foreign = 0
-    for kid in ids:
-        row = conn.execute(
-            "SELECT bookmark_id FROM karakeep_doc WHERE karakeep_id = ?", (str(kid),)
-        ).fetchone()
-        if row is None:
-            continue
-        bid = int(row["bookmark_id"])
-        conn.execute("DELETE FROM karakeep_doc WHERE karakeep_id = ?", (str(kid),))
-        src = conn.execute("SELECT source FROM bookmark WHERE id = ?", (bid,)).fetchone()
-        if src is not None and src["source"] == "karakeep":
-            _purge_bookmark(conn, bid)
-            removed += 1
-        else:
-            kept_foreign += 1
-    conn.commit()
-    return {"requested": len(ids), "removed": removed, "kept_not_ours": kept_foreign}
+    with transaction(conn):
+        affected: set[int] = set()
+        cleared = 0
+        for chunk in ([None] if ids is None else in_chunks(ids)):
+            conditions, params = [], []
+            if user_id is not None:
+                conditions.append("user_id=?")
+                params.append(user_id)
+            if chunk is not None:
+                conditions.append(f"karakeep_id IN ({','.join('?' * len(chunk))})")
+                params.extend(chunk)
+            where = " WHERE " + " AND ".join(conditions) if conditions else ""
+            affected.update(row[0] for row in conn.execute(
+                "SELECT bookmark_id FROM karakeep_doc" + where, params))
+            cleared += conn.execute("DELETE FROM karakeep_doc" + where, params).rowcount
+
+        owned = []
+        foreign = 0
+        for chunk in in_chunks(list(affected)):
+            marks = ",".join("?" * len(chunk))
+            for row in conn.execute(
+                f"SELECT id,source FROM bookmark b WHERE id IN ({marks}) AND NOT EXISTS "
+                "(SELECT 1 FROM karakeep_doc k WHERE k.bookmark_id=b.id)", chunk,
+            ):
+                if row["source"] == "karakeep":
+                    owned.append(row["id"])
+                else:
+                    foreign += 1
+        if owned:
+            purge_bookmark_rows(conn, owned)
+    return cleared, len(owned), foreign
 
 
-def _purge_bookmark(conn: sqlite3.Connection, bid: int) -> None:
-    for sql in (
-        "DELETE FROM content WHERE bookmark_id=?",
-        "DELETE FROM enrichment WHERE bookmark_id=?",
-        "DELETE FROM intent_query WHERE bookmark_id=?",
-        "DELETE FROM bookmark_session WHERE bookmark_id=?",
-        "DELETE FROM edge WHERE src=? OR dst=?",
-        "DELETE FROM health WHERE bookmark_id=?",
-        "DELETE FROM fetch_queue WHERE bookmark_id=?",
-        "DELETE FROM bookmark WHERE id=?",
-    ):
-        conn.execute(sql, (bid, bid) if "dst" in sql else (bid,))
-    with contextlib.suppress(sqlite3.OperationalError):
-        conn.execute("DELETE FROM vec_content WHERE rowid=?", (bid,))
-    with contextlib.suppress(sqlite3.OperationalError):
-        conn.execute("DELETE FROM fts_tri WHERE rowid=?", (bid,))
-        conn.execute("DELETE FROM fts_seg WHERE rowid=?", (bid,))
+def delete_documents(conn: sqlite3.Connection, ids: list[str], *, user_id: str | None = None) -> dict:
+    # Jobs queued by older versions of Karakeep may have only the document ids.
+    _, removed, foreign = _unlink(conn, ids, user_id)
+    return {"requested": len(ids), "removed": removed, "kept_not_ours": foreign}
+
+
+def delete_user_documents(conn: sqlite3.Connection, user_id: str) -> dict:
+    if not user_id or not user_id.strip():
+        raise ValueError("Karakeep user id required")
+    cleared, removed, _ = _unlink(conn, None, user_id)
+    return {"purged_bookmarks": removed, "cleared_mappings": cleared}
 
 
 def clear_index(conn: sqlite3.Connection) -> dict:
-    """``clearIndex``: remove only what karakeep put here."""
-    ensure_tables(conn)
-    rows = conn.execute(
-        "SELECT k.karakeep_id, k.bookmark_id FROM karakeep_doc k"
-        " JOIN bookmark b ON b.id = k.bookmark_id WHERE b.source = 'karakeep'"
-    ).fetchall()
-    for r in rows:
-        _purge_bookmark(conn, int(r["bookmark_id"]))
-    n_map = conn.execute("SELECT COUNT(*) AS n FROM karakeep_doc").fetchone()["n"]
-    conn.execute("DELETE FROM karakeep_doc")
-    conn.commit()
-    return {"purged_bookmarks": len(rows), "cleared_mappings": int(n_map)}
+    cleared, removed, _ = _unlink(conn, None, None)
+    return {"purged_bookmarks": removed, "cleared_mappings": cleared}
 
 
-def _filters(options: dict) -> tuple[str, list[str]]:
+def _filters(options: dict) -> tuple[str, list[str] | None]:
     """Split karakeep's ``FilterQuery[]`` into (user_id, explicit ids)."""
     user_id = ""
-    ids: list[str] = []
+    ids: list[str] | None = None
     for f in options.get("filter") or []:
         field_ = f.get("field")
         if field_ == "userId":
@@ -437,10 +417,14 @@ def _filters(options: dict) -> tuple[str, list[str]]:
                 vals = [str(v) for v in f.get("values") or []]
                 user_id = vals[0] if len(vals) == 1 else user_id
         elif field_ == "id":
-            if f.get("type") == "eq":
-                ids.append(str(f.get("value", "")))
+            # Separate filters are ANDed. An explicit empty set matches nothing.
+            values = ([str(f.get("value", ""))] if f.get("type") == "eq"
+                      else [str(v) for v in f.get("values") or []])
+            if ids is None:
+                ids = values
             else:
-                ids.extend(str(v) for v in f.get("values") or [])
+                allowed = set(values)
+                ids = [kid for kid in ids if kid in allowed]
     return user_id, ids
 
 
@@ -483,11 +467,16 @@ async def search_documents(
     limit = max(1, min(int(options.get("limit") or 20), MAX_LIMIT))
     offset = max(0, int(options.get("offset") or 0))
     user_id, only_ids = _filters(options)
+    if only_ids == []:
+        result = {"hits": [], "totalHits": 0, "processingTimeMs": 0.0, "engine": "chronological"}
+        if query:
+            result.update(engine=f"facetmark:{config}", truncated=False)
+        return result
     sort = options.get("sort") or []
     desc = not (sort and str(sort[0].get("order", "desc")).lower() == "asc")
 
     if not query:
-        out = _chronological(conn, user_id, only_ids, limit=limit, offset=offset, desc=desc)
+        out = _chronological(conn, user_id, only_ids or [], limit=limit, offset=offset, desc=desc)
         out["processingTimeMs"] = round((time.perf_counter() - t0) * 1000, 2)
         out["engine"] = "chronological"
         return out
@@ -518,16 +507,21 @@ async def search_documents(
         ),
     )
     by_bid: dict[int, list[tuple[str, str]]] = {}
-    for r in conn.execute("SELECT karakeep_id, user_id, bookmark_id FROM karakeep_doc"):
-        by_bid.setdefault(int(r["bookmark_id"]), []).append((r["karakeep_id"], r["user_id"]))
+    for chunk in in_chunks(list(dict.fromkeys(int(h.bookmark_id) for h in resp.hits))):
+        marks = ",".join("?" * len(chunk))
+        for r in conn.execute(
+            f"SELECT karakeep_id, user_id, bookmark_id FROM karakeep_doc WHERE bookmark_id IN ({marks})", chunk,
+        ):
+            by_bid.setdefault(int(r["bookmark_id"]), []).append((r["karakeep_id"], r["user_id"]))
 
     hits: list[dict] = []
     seen: set[str] = set()
+    allowed = set(only_ids or [])
     for h in resp.hits:
         for kid, uid in by_bid.get(int(h.bookmark_id), ()):
             if user_id and uid != user_id:
                 continue
-            if only_ids and kid not in only_ids:
+            if allowed and kid not in allowed:
                 continue
             if kid in seen:
                 continue

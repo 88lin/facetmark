@@ -87,7 +87,8 @@
         "ids": [
           "kk-nulls",
           "kk-does-not-exist"
-        ]
+        ],
+        "userId": "u2"
       }
     },
     {
@@ -135,10 +136,28 @@
       },
       "body": {
         "query": "sourdough",
-        "filter": [],
+        "filter": [
+          {
+            "type": "eq",
+            "field": "userId",
+            "value": "u1"
+          }
+        ],
         "limit": 20,
         "offset": 0,
         "sort": []
+      }
+    },
+    {
+      "label": "deleteUserDocuments",
+      "method": "POST",
+      "path": "/karakeep/documents/delete-user",
+      "headers": {
+        "content-type": "application/json",
+        "authorization": "Bearer <token>"
+      },
+      "body": {
+        "userId": "u2"
       }
     },
     {

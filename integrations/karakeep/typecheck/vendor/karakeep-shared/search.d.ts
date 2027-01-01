@@ -10,10 +10,9 @@
  *   - `z.date().nullish()`            -> `key?: Date | null`
  *   - `z.array(z.string()).default([])` -> `tags: string[]`  (output type, required)
  *
- * Provenance is pinned in ../../upstream-pins.json by git blob SHA. Run
- * ../../check-upstream-drift.sh to find out whether upstream has moved; if it
- * has, this stub is stale and the typecheck it backs is worth less than it
- * looks.
+ * Provenance is pinned in ../../upstream-pins.json by git blob SHA. The
+ * scheduled workflow checks the latest release. Use KARAKEEP_REF to inspect
+ * a different tag with ../../check-upstream-drift.sh.
  */
 
 export interface BookmarkSearchDocument {
@@ -39,7 +38,7 @@ export interface BookmarkSearchDocument {
 export type SortOrder = "asc" | "desc";
 export type SortableAttributes = "createdAt";
 
-export type FilterableAttributes = "userId" | "id";
+export type FilterableAttributes = "id";
 export type FilterQuery =
   | {
       type: "eq";
@@ -58,6 +57,7 @@ export interface SearchResult {
 }
 
 export interface SearchOptions {
+  userId: string;
   query: string;
   filter?: FilterQuery[];
   limit?: number;
@@ -67,7 +67,7 @@ export interface SearchOptions {
 
 export interface SearchResponse {
   hits: SearchResult[];
-  totalHits: number;
+  totalHits?: number;
   processingTimeMs: number;
 }
 
@@ -79,12 +79,17 @@ export interface IndexingOptions {
   batch?: boolean;
 }
 
+export interface DeleteDocumentsOptions extends IndexingOptions {
+  userId?: string;
+}
+
 export interface SearchIndexClient {
   addDocuments(
     documents: BookmarkSearchDocument[],
     options?: IndexingOptions,
   ): Promise<void>;
-  deleteDocuments(ids: string[], options?: IndexingOptions): Promise<void>;
+  deleteDocuments(ids: string[], options?: DeleteDocumentsOptions): Promise<void>;
+  deleteUserDocuments(userId: string): Promise<void>;
   search(options: SearchOptions): Promise<SearchResponse>;
   clearIndex(): Promise<void>;
 }

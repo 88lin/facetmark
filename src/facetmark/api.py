@@ -360,10 +360,15 @@ class KarakeepAddRequest(BaseModel):
 
 class KarakeepDeleteRequest(BaseModel):
     ids: list[str]
+    userId: str | None = Field(default=None, pattern=r"\S")
+
+
+class KarakeepDeleteUserRequest(BaseModel):
+    userId: str = Field(pattern=r"\S")
 
 
 class KarakeepSearchRequest(BaseModel):
-    """``SearchOptions`` verbatim, plus the ablation rung for experiments."""
+    """The plugin translates the Karakeep user scope to an equality filter."""
 
     query: str = ""
     filter: list[dict] = Field(default_factory=list)
@@ -840,7 +845,7 @@ def _register(app: FastAPI) -> None:  # noqa: C901 - a route table, not a branch
         return out
 
     # -- karakeep search provider ------------------------------------------
-    # Four routes mirroring packages/shared/search.ts. They live behind the same
+    # Five routes mirroring packages/shared/search.ts. They live behind the same
     # pairing token as everything else, and they are the only endpoints that
     # write bookmarks from an external system.
 
@@ -859,7 +864,14 @@ def _register(app: FastAPI) -> None:  # noqa: C901 - a route table, not a branch
         req: KarakeepDeleteRequest, state: AppState = Depends(get_state)
     ) -> dict:
         async with state.lock:
-            return kkbridge.delete_documents(state.conn, req.ids)
+            return kkbridge.delete_documents(state.conn, req.ids, user_id=req.userId)
+
+    @app.post("/karakeep/documents/delete-user", dependencies=auth)
+    async def karakeep_delete_user(
+        req: KarakeepDeleteUserRequest, state: AppState = Depends(get_state)
+    ) -> dict:
+        async with state.lock:
+            return kkbridge.delete_user_documents(state.conn, req.userId)
 
     @app.post("/karakeep/search", dependencies=auth)
     async def karakeep_search(

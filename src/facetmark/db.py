@@ -19,7 +19,7 @@ import struct
 import time
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 import sqlite_vec
 
@@ -717,7 +717,10 @@ def executemany(conn: sqlite3.Connection, sql: str, rows: Iterable[tuple]) -> No
 IN_CHUNK = 900
 
 
-def in_chunks(ids: Sequence[int], size: int = IN_CHUNK) -> Iterator[list[int]]:
+_Id = TypeVar("_Id", int, str)
+
+
+def in_chunks(ids: Sequence[_Id], size: int = IN_CHUNK) -> Iterator[list[_Id]]:
     """Split ``ids`` into batches small enough for a single ``IN (...)`` clause.
 
     Every query in this codebase that expands one placeholder per id used to be

@@ -735,7 +735,7 @@ class TestTheExtensionContract:
 
 
 class TestKarakeepRoutes:
-    """The four routes karakeep's plugin calls, plus the guard rails."""
+    """The five routes karakeep's plugin calls, plus the guard rails."""
 
     DOC = {
         "id": "kk-a",
@@ -747,11 +747,37 @@ class TestKarakeepRoutes:
         "createdAt": "2025-02-02T00:00:00Z",
     }
 
-    def test_all_four_routes_require_the_pairing_token(self, client):
+    def test_karakeep_routes_require_the_pairing_token(self, client):
         assert client.post("/karakeep/documents", json={"documents": []}).status_code == 401
         assert client.post("/karakeep/documents/delete", json={"ids": []}).status_code == 401
+        assert client.post("/karakeep/documents/delete-user", json={"userId": "u1"}).status_code == 401
         assert client.post("/karakeep/search", json={"query": "x"}).status_code == 401
         assert client.post("/karakeep/clear").status_code == 401
+
+    def test_deleting_one_user_keeps_shared_pages_and_other_mappings(self, client, auth):
+        docs = [self.DOC, {**self.DOC, "id": "other", "userId": "u2"},
+                {**self.DOC, "id": "mine", "url": "https://example.com/mine"}]
+        added = client.post("/karakeep/documents", json={"documents": docs}, headers=auth)
+        assert added.json()["created"] == 2
+        path = "/karakeep/documents/delete-user"
+        assert client.post(path, json={"userId": "  "}, headers=auth).status_code == 422
+        wrong = client.post("/karakeep/documents/delete", json={"ids": ["other"], "userId": "u1"}, headers=auth)
+        assert wrong.json()["removed"] == 0
+        assert client.post(path, json={"userId": "u1"}, headers=auth).json() == {
+            "purged_bookmarks": 1, "cleared_mappings": 2,
+        }
+        assert client.post(path, json={"userId": "u1"}, headers=auth).json()["cleared_mappings"] == 0
+        assert client.post("/karakeep/search", json={"query": ""}, headers=auth).json()["hits"] == [{"id": "other"}]
+        assert client.post(path, json={"userId": "u2"}, headers=auth).json()["purged_bookmarks"] == 1
+
+    def test_karakeep_id_filters_intersect_even_when_the_result_is_empty(self, client, auth):
+        client.post("/karakeep/documents", json={"documents": [self.DOC]}, headers=auth)
+        for query in ("", "kafka"):
+            for allowed in ([], ["elsewhere"]):
+                filters = [{"field": "id", "type": "in", "values": allowed},
+                           {"field": "id", "type": "eq", "value": "kk-a"}]
+                result = client.post("/karakeep/search", json={"query": query, "filter": filters}, headers=auth)
+                assert result.json()["hits"] == []
 
     def test_add_then_search_returns_the_karakeep_id(self, client, auth):
         r = client.post("/karakeep/documents", json={"documents": [self.DOC]}, headers=auth)

@@ -1,6 +1,6 @@
 """The karakeep bridge, tested against the contract in packages/shared/search.ts.
 
-The four methods karakeep calls are addDocuments, deleteDocuments, search and
+Karakeep calls addDocuments, deleteDocuments, deleteUserDocuments, search and
 clearIndex. Everything here is offline: MockProvider embeds, so the assertions
 are about the mapping and the response shape, not about ranking quality.
 """
@@ -568,7 +568,7 @@ class TestPlumbing:
         assert (user, ids) == ("u9", ["a", "b"])
 
     def test_an_unknown_filter_field_is_ignored_rather_than_fatal(self):
-        assert kk._filters({"filter": [{"type": "eq", "field": "nope", "value": "x"}]}) == ("", [])
+        assert kk._filters({"filter": [{"type": "eq", "field": "nope", "value": "x"}]}) == ("", None)
 
     async def test_mapping_stats_report_body_coverage(self, bridged):
         conn, _, _, _ = bridged

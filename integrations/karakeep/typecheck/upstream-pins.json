@@ -1,27 +1,16 @@
 {
   "comment": [
-    "Git blob SHAs of the karakeep files the vendored stubs and the install",
-    "instructions were written against. A blob SHA is a hash of file content, so",
-    "these stay valid across commits that do not touch these files, and break the",
-    "moment one of them changes.",
-    "",
-    "check-upstream-drift.sh re-fetches each path and compares. A mismatch does",
-    "not mean the plugin is broken -- it means nobody has checked since the file",
-    "moved, and `npm run typecheck` is now checking against a stale contract.",
-    "",
-    "ref is an immutable upstream commit SHA whose file blobs match the entries",
-    "below (latest commit with all four pinned blobs before search.ts moved on",
-    "2026-11-28), rather than rolling main. Weekly checks verify that the vendored",
-    "stubs still match the pinned contract instead of failing on every upstream",
-    "edit. Bump ref, fetched and the blob SHAs together when re-deriving the stubs",
-    "against a newer release; KARAKEEP_REF / KARAKEEP_REPO still override ad hoc."
+    "Reviewed against Karakeep v0.36.0. The commit makes local comparisons reproducible.",
+    "The weekly job compares these four files to the latest stable release.",
+    "Review changes to the interfaces and loading order before updating the stubs,",
+    "release, commit, date and blob hashes together."
   ],
   "repo": "karakeep-app/karakeep",
-  "ref": "3685e39af3a86efcbc67cdab8d2b068dfb7357b1",
-  "fetched": "2026-11-27",
+  "ref": "99bd9915f9c7fb946142244ef2562e68434a9024",
+  "fetched": "2027-01-01",
   "files": {
     "packages/shared/search.ts": {
-      "blob": "651b524508ef0a662184ee9aff92ba0dcae8dca8",
+      "blob": "0913c760abb4abb7a16ff19a7669cf06bb555eef",
       "why": "source of vendor/karakeep-shared/search.d.ts"
     },
     "packages/shared/plugins.ts": {
@@ -29,12 +18,13 @@
       "why": "source of vendor/karakeep-shared/plugins.d.ts"
     },
     "packages/plugins/package.json": {
-      "blob": "0e0d0a6e86b62c02b0c8d73c5093331cc0c92831",
+      "blob": "074ccf194cd8eed2956ef8ae2d146f12a3470fa6",
       "why": "install step 2 edits its `exports` map"
     },
     "packages/shared-server/src/plugins.ts": {
-      "blob": "057ad16c0b37e6e26aaa9a5cfa28f318e7ab1339",
+      "blob": "8832231608584ef4abfbcbdcc5a650862ef2a51e",
       "why": "install step 3 adds an import to loadAllPlugins(); order decides which Search plugin wins"
     }
-  }
+  },
+  "release": "v0.36.0"
 }

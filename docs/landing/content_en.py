@@ -1481,7 +1481,7 @@ EN["guide"] = {
                         ],
                         [
                             "karakeep bridge",
-                            "<code>POST /karakeep/documents</code> · <code>POST /karakeep/documents/delete</code> · "
+                            "<code>POST /karakeep/documents</code> · <code>POST /karakeep/documents/delete</code> · <code>POST /karakeep/documents/delete-user</code> · "
                             "<code>POST /karakeep/search</code> · <code>POST /karakeep/clear</code> · <code>GET "
                             "/karakeep/stats</code>",
                         ],
@@ -1934,11 +1934,11 @@ EN["guide"] = {
                 (
                     "steps",
                     [
-                        "Copy the plugin into karakeep's plugin package.",
+                        "Use Karakeep v0.36.0 with the matching development version of Facetmark. Copy the plugin into Karakeep’s plugin package.",
                         "Register it in the exports map.",
-                        "Load it <b>after</b> meilisearch, because the plugin manager hands out the last provider "
+                        "Load it <b>after</b> search-turbopuffer. The plugin manager uses the last provider "
                         "registered.",
-                        "Point it at a running facetmark service.",
+                        "Use a dedicated Facetmark library for one person. User filters apply after ranking.",
                     ],
                 ),
                 (
@@ -1957,7 +1957,7 @@ EN["guide"] = {
                     "cb",
                     "ts",
                     "// packages/shared-server/src/plugins.ts, in loadAllPlugins()\n"
-                    'await import("@karakeep/plugins/search-meilisearch");\n'
+                    'await import("@karakeep/plugins/search-turbopuffer");\n'
                     'await import("@karakeep/plugins/search-facetmark");  // must come after',
                 ),
                 (

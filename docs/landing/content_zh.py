@@ -1301,7 +1301,7 @@ ZH["guide"] = {
                         ],
                         [
                             "karakeep 桥",
-                            "<code>POST /karakeep/documents</code> · <code>POST /karakeep/documents/delete</code> · "
+                            "<code>POST /karakeep/documents</code> · <code>POST /karakeep/documents/delete</code> · <code>POST /karakeep/documents/delete-user</code> · "
                             "<code>POST /karakeep/search</code> · <code>POST /karakeep/clear</code> · <code>GET "
                             "/karakeep/stats</code>",
                         ],
@@ -1691,10 +1691,10 @@ ZH["guide"] = {
                 (
                     "steps",
                     [
-                        "把插件拷进 karakeep 的插件包。",
+                        "本说明适用于 Karakeep v0.36.0 与对应的 Facetmark 开发版。将插件复制到 Karakeep 的插件包。",
                         "在 exports 映射里注册它。",
-                        "在 meilisearch <b>之后</b>加载，因为插件管理器发出去的是最后注册的那个提供者。",
-                        "把它指向一个在跑的 facetmark 服务。",
+                        "在 search-turbopuffer <b>之后</b>加载。插件管理器使用最后注册的搜索服务。",
+                        "建议每人使用独立的 Facetmark 资料库。用户筛选在排序之后生效。",
                     ],
                 ),
                 (
@@ -1713,7 +1713,7 @@ ZH["guide"] = {
                     "cb",
                     "ts",
                     "// packages/shared-server/src/plugins.ts 的 loadAllPlugins()\n"
-                    'await import("@karakeep/plugins/search-meilisearch");\n'
+                    'await import("@karakeep/plugins/search-turbopuffer");\n'
                     'await import("@karakeep/plugins/search-facetmark");  // 必须在后面',
                 ),
                 (

@@ -47,6 +47,10 @@
       "engine": "facetmark:full",
       "truncated": false
     },
+    "deleteUserDocuments": {
+      "purged_bookmarks": 0,
+      "cleared_mappings": 0
+    },
     "clearIndex": {
       "purged_bookmarks": 2,
       "cleared_mappings": 2

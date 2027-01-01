@@ -34,6 +34,7 @@ from fastapi.testclient import TestClient
 from facetmark.api import (
     KarakeepAddRequest,
     KarakeepDeleteRequest,
+    KarakeepDeleteUserRequest,
     KarakeepSearchRequest,
     create_app,
 )
@@ -50,14 +51,15 @@ REGENERATE = os.environ.get("FACETMARK_UPDATE_CONTRACT") == "1"
 MODELS = {
     "/karakeep/documents": KarakeepAddRequest,
     "/karakeep/documents/delete": KarakeepDeleteRequest,
+    "/karakeep/documents/delete-user": KarakeepDeleteUserRequest,
     "/karakeep/search": KarakeepSearchRequest,
 }
 
-# `SearchIndexClient` has exactly four methods. If the plugin grows a fifth and
-# nobody re-runs the capture, this set stops matching and the test below says so.
+# Every SearchIndexClient method must be exercised by the capture.
 EXPECTED_PATHS = {
     "/karakeep/documents",
     "/karakeep/documents/delete",
+    "/karakeep/documents/delete-user",
     "/karakeep/search",
     "/karakeep/clear",
 }
@@ -135,7 +137,7 @@ def _normalise(payload):
 
 
 class TestCapturedRequests:
-    def test_the_capture_covers_all_four_client_methods(self):
+    def test_the_capture_covers_all_five_client_methods(self):
         assert {c["path"] for c in _calls()} == EXPECTED_PATHS
 
     def test_the_capture_leaked_no_real_token(self):
@@ -231,7 +233,8 @@ class TestSerialisation:
         minimal = _by_label("search_minimal")["body"]
         assert set(minimal) == {"query", "filter", "limit", "offset", "sort"}
         assert minimal["limit"] == 20 and minimal["offset"] == 0
-        assert minimal["filter"] == [] and minimal["sort"] == []
+        assert minimal["filter"] == [{"type": "eq", "field": "userId", "value": "u1"}]
+        assert minimal["sort"] == []
         # `config` is ours, not karakeep's; the plugin never sends it, so the
         # Python default has to be the one we want.
         assert "config" not in minimal
@@ -276,10 +279,7 @@ class TestReplies:
     def test_search_replies_carry_every_field_karakeeps_type_declares_required(self, kk):
         for label in ("search_full", "search_minimal"):
             body = kk.replay(_by_label(label)).json()
-            # SearchResponse{hits, totalHits, processingTimeMs} -- all three
-            # required upstream. A route that omits one type-checks in Python and
-            # breaks in TypeScript, which is the bug a single-language suite
-            # cannot see.
+            # The bridge supplies totalHits even though Karakeep permits an unknown total.
             assert isinstance(body["hits"], list), label
             assert isinstance(body["totalHits"], int), label
             assert isinstance(body["processingTimeMs"], (int, float)), label
