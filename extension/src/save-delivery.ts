@@ -1,14 +1,13 @@
 import { api, ApiError, loadSettings, normalizeEndpoint, type SaveBody, type SaveResult, type Settings } from "./api.ts";
-import { FETCH_DELIVERIES_KEY, ownerKey } from "./delivery.ts";
+import { FETCH_DELIVERIES_KEY, ownerKey, pendingProblem, type PendingProblem } from "./delivery.ts";
 import { sameRequest } from "./request-value.ts";
 
-export interface PendingSave {
+export interface PendingSave extends PendingProblem {
   version: 1;
   owner: string;
   endpoint: string;
   body: SaveBody & { request_id: string };
   savedAt: number;
-  error?: string;
 }
 
 export const SAVE_DELIVERIES_KEY = "save-deliveries";
@@ -87,7 +86,7 @@ async function deliver(pending: PendingSave, settings: Settings, recovering: boo
     await remove(pending.body.request_id);
     return result;
   } catch (error) {
-    await put({ ...pending, error: (error instanceof Error ? error.message : String(error)).slice(0, 800) });
+    await put({ ...pending, ...pendingProblem(error) });
     throw error;
   }
 }

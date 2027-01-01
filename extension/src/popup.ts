@@ -375,14 +375,11 @@ function row(h: Hit, neighbour = false): HTMLLIElement {
     badge.textContent = t("pop.cold");
     meta.appendChild(badge);
   }
-  // Tags are the user's own filing vocabulary, verbatim: shown untranslated
-  // for the same reason the facet chips are translated -- these are not our
-  // words, and rendering them as anything else would assert something nobody
-  // checked about what the user meant.
-  for (const tag of h.tags ?? []) {
+  // Keep a single truncation point, with all original tags available on hover.
+  if (h.tags?.length) {
     const chip = document.createElement("span");
     chip.className = "chip tag";
-    chip.textContent = `#${tag}`;
+    chip.title = chip.textContent = h.tags.map(tag => `#${tag}`).join(" ");
     meta.appendChild(chip);
   }
   const passage = match && (match.source === "body" || match.source === "summary") ? match : undefined;

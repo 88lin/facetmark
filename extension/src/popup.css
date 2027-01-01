@@ -215,9 +215,9 @@ body {
   overflow: hidden;
 }
 .hit .meta { color: var(--muted); font-size: 12px; margin-top: 3px; display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; }
-.hit-path { min-width: 4em; flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.hit-path { min-width: 40%; flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .hit .chip { padding: 0; border: 0; background: transparent; font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
-.hit .chip.tag { color: var(--muted); }
+.hit .chip.tag { max-width: 32%; color: var(--muted); }
 .hit .snippet { color: var(--muted); font-size: 12px; margin-top: 5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .hit .snippet.match-snippet { -webkit-line-clamp: 3; }
 .hit .snippet-source { color: var(--accent); font-weight: 600; margin-right: 6px; }

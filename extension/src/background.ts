@@ -9,7 +9,7 @@
 
 import { ApiError, api, type CompleteBody, loadSettings, normalizeEndpoint, type QueueItem, requiredOrigins,
   type RequestContext, saveSettings, type Settings } from "./api.ts";
-import { ownerKey, type PendingDelivery, putDelivery, readDeliveries, removeDelivery } from "./delivery.ts";
+import { ownerKey, type PendingDelivery, pendingProblem, putDelivery, readDeliveries, removeDelivery } from "./delivery.ts";
 import { omniboxTargetUrl } from "./omnibox.ts";
 import { clearPendingResults, confirmSaves, retrySave, savePage } from "./save-delivery.ts";
 
@@ -258,8 +258,7 @@ async function acknowledge(delivery: PendingDelivery, context: RequestContext, r
     if (!(error instanceof DOMException && error.name === "AbortError")) {
       const rejected = error instanceof ApiError && [400, 404, 409, 422].includes(error.status)
         && !/^Wait for /i.test(error.message);
-      await putDelivery({ ...delivery, rejected: delivery.rejected || rejected,
-        error: (error instanceof Error ? error.message : String(error)).slice(0, 800) });
+      await putDelivery({ ...delivery, rejected: delivery.rejected || rejected, ...pendingProblem(error) });
     }
     throw error;
   }

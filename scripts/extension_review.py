@@ -404,6 +404,9 @@ def review(context, worker, report: dict):
         options.set_viewport_size({"width": width, "height": height})
         options.emulate_media(color_scheme=theme, reduced_motion="reduce")
         language(options, lang)
+        expect(options.locator(".pending-result .pending-error")).to_contain_text(
+            "无法连接 Facetmark" if lang == "zh" else "Cannot reach Facetmark"
+        )
         options.locator("#endpoint").focus()
         options.keyboard.press("Tab")
         assert options.evaluate("document.activeElement.id") == "token"
@@ -416,6 +419,7 @@ def review(context, worker, report: dict):
     search.locator("#q").fill("Original")
     title = search.locator('#results a[href$="/99"] .title')
     expect(title).to_have_attribute("title", "原保存内容与长标题 Original saved content " * 10)
+    expect(search.locator('#results a[href$="/99"] .chip.tag')).to_have_attribute("title", "#原标签 original tag")
     assert title.evaluate("el => el.scrollHeight > el.clientHeight && el.clientHeight <= 2 * parseFloat(getComputedStyle(el).lineHeight) + 1")
     expect(search.locator("#results a").nth(1)).to_be_in_viewport(ratio=0.5)
     capture(search, "extension-popup-zh-dark-320")

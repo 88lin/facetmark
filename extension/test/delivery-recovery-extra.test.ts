@@ -139,3 +139,13 @@ test("successful context save replaces an earlier failure title immediately", as
   assert.equal(stub.badges.at(-1), "+1");
   assert.equal(stub.titles.at(-1), "Facetmark");
 });
+
+test("a pending annotated save keeps its failure type so settings can translate it", async () => {
+  const page = { url: "https://example.com/guide", title: "Guide", reason: "Check tides" };
+  stub.routes.set("/bookmark/annotated", () => ({ status: 404, json: {} }));
+  await assert.rejects(savePage(page), /Update Facetmark/);
+  const [pending] = await readSaves();
+  assert.equal(pending.errorCode, "reason-unsupported");
+  assert.equal(pending.errorStatus, 404);
+  assert.equal(pending.body.reason, page.reason);
+});

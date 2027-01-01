@@ -271,7 +271,9 @@ async function renderPending(): Promise<void> {
       if (item.error) {
         const problem = document.createElement("p");
         problem.className = "pending-error";
-        problem.textContent = item.error;
+        problem.textContent = item.errorCode
+          ? describeError(new ApiError(item.error, item.errorStatus ?? 0, item.errorCode))
+          : item.error;
         content.appendChild(problem);
       }
       if (isSave) {

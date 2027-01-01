@@ -89,6 +89,7 @@ const STRINGS: Record<string, { en: string; zh: string }> = {
   "pop.sourceEmpty": { en: "No readable text is visible on this page yet.", zh: "这个页面还没有可读取的正文。" },
   "pop.sourceTabChanged": { en: "The page changed. Open the original tab and try again.", zh: "网页发生了变化，请打开原标签页重试。" },
   "pop.sourceUnsupported": { en: "Update the Facetmark app before sending page text.", zh: "请先更新 Facetmark 应用，再发送正文。" },
+  "pop.reasonUnsupported": { en: "Update the Facetmark app, then retry the original save with its note in settings.", zh: "请更新 Facetmark 应用，再到扩展设置中重试原保存请求。收藏理由会一起保留。" },
   "pop.saved": { en: "saved", zh: "已保存" },
   "pop.alreadySaved": { en: "already saved", zh: "已保存过" },
   "pop.saving": { en: "Saving…", zh: "正在保存…" },
