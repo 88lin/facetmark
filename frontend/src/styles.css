@@ -62,7 +62,7 @@
   --type-ui: 0.875rem;
   --type-meta: 0.8125rem;
   --type-caption: 0.75rem;
-  --type-card-title: 1.0625rem;
+  --type-card-title: 1.125rem;
   font-family: var(--font-ui);
   color-scheme: light;
   --canvas: #ffffff;

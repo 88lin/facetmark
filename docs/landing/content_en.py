@@ -332,14 +332,13 @@ EN = {
             "models, indexing, local use and server access."
         ),
         "qs_code": (
-            "python -m pip install https://github.com/88lin/facetmark/releases/download/v@@VERSION@@/facetmark-@@VERSION@@-py3-none-any.whl\nfacetmark import\nfacetmark index --no-fetch\nfacetmark serve"
+            "python -m pip install https://github.com/88lin/facetmark/releases/download/v@@VERSION@@/facetmark-@@VERSION@@-py3-none-any.whl\nfacetmark import bookmarks.html\nfacetmark serve"
         ),
         "qs_steps": [
-            "<b>On your computer.</b> Run the commands on the machine that holds your browser bookmarks.",
+            "<b>On your computer.</b> Export bookmarks as HTML and replace bookmarks.html with your filename.",
             "<b>On a server.</b> Export a bookmark file and transfer it to the server before importing.",
-            "<b>Check the flow first.</b> <code>--no-fetch</code> skips page downloads; existing stored text can "
-            "still be used.",
-            "<b>Add content.</b> Configure a model and run <code>facetmark index</code>.",
+            "<b>Search first.</b> Open <code>http://127.0.0.1:8787/app</code> and try a keyword.",
+            "<b>Add content.</b> Configure chat and embeddings before running <code>facetmark index</code>.",
             '<a href="quickstart.html">Follow the complete tutorial →</a>',
         ],
         "qs_offline": (
@@ -427,11 +426,7 @@ EN = {
             ),
             (
                 "Can I use it with no LLM at all?",
-                "<p>Yes, and it will be worse, and it will tell you so. Without a model you keep both lexical facets "
-                "and the whole session and domain graph. You lose the content facet — the one that measured best — "
-                "and the intent facet.</p><p>A middle path: run a local embedding model for the content facet and "
-                "skip the chat model. You lose enrichment summaries and generated intents, keep paraphrase "
-                "search.</p>",
+                "<p>Yes. Import bookmarks, write notes and search for keywords with no model configured. You can also run <code>facetmark search --quick</code> followed by your query.</p><p>Summary generation needs a chat connection. Full CLI indexing requires both chat and embeddings.</p>",
             ),
             (
                 "What does indexing cost?",
@@ -611,8 +606,7 @@ EN["quickstart"] = {
                 ("cb", "shell", "facetmark index\nfacetmark stats"),
                 (
                     "p",
-                    "Indexing fetches pages, prepares summaries and vectors, and builds sessions and links. The stages "
-                    "depend on your model settings. Fetching respects site limits; a large library can take time.",
+                    "Full CLI indexing requires chat and embedding models. It can fetch pages, generate summaries, embed text and build sessions and links. Fetching respects site limits; a large library can take time.",
                 ),
                 (
                     "callout",
@@ -2345,8 +2339,7 @@ EN["guide"] = {
                         [
                             "<code>export [FILE] [QUERY]</code>",
                             "Write the library, or the part a filter query names, as JSON that <code>import</code> reads "
-                            "back. Filters only — the top of a ranking is not a backup. Derived data is left out; "
-                            "<code>index</code> rebuilds it.",
+                            "back. Filters only — the top of a ranking is not a backup. With <code>--full</code>, saved text, notes, summaries and in-scope chats can be restored. Rebuild vectors after import.",
                             "<code>--full</code>",
                         ],
                         [

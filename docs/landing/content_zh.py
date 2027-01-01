@@ -327,13 +327,13 @@ ZH["index"] = {
         "在 Python 3.10+ 环境中安装，导入书签，然后打开应用。完整教程会带你选择模型、建立索引，并区分本机使用与服务器访问。"
     ),
     "qs_code": (
-        "python -m pip install https://github.com/88lin/facetmark/releases/download/v@@VERSION@@/facetmark-@@VERSION@@-py3-none-any.whl\nfacetmark import\nfacetmark index --no-fetch\nfacetmark serve"
+        "python -m pip install https://github.com/88lin/facetmark/releases/download/v@@VERSION@@/facetmark-@@VERSION@@-py3-none-any.whl\nfacetmark import bookmarks.html\nfacetmark serve"
     ),
     "qs_steps": [
-        "<b>本机使用。</b>在有浏览器书签的电脑上运行命令。",
+        "<b>本机使用。</b>将浏览器书签导出为 HTML，把 bookmarks.html 换成自己的文件名。",
         "<b>服务器部署。</b>先导出书签文件，再传到服务器导入。",
-        "<b>先验证流程。</b><code>--no-fetch</code> 跳过网页下载；已有的正文仍可使用。",
-        "<b>补全内容。</b>配置模型后运行 <code>facetmark index</code>。",
+        "<b>试搜关键词。</b>打开 <code>http://127.0.0.1:8787/app</code> 即可查找。",
+        "<b>补全内容。</b>配置聊天和向量模型后运行 <code>facetmark index</code>。",
         '<a href="quickstart.zh.html">按完整教程操作 →</a>',
     ],
     "qs_offline": (
@@ -413,8 +413,7 @@ ZH["index"] = {
         ),
         (
             "完全不用大模型能用吗？",
-            "<p>能，会差，而且它会告诉你差在哪。不接模型，你保留两个词面、整套保存会话和域名图。你失去内容面 —— 就是测得最好的那个 —— "
-            "和意图面。</p><p>折中方案：只跑一个本地嵌入模型支撑内容面，不接 chat 模型。你失去摘要和生成意图，保住换说法搜索。</p>",
+            "<p>可以。导入、笔记和关键词检索都不需要配置模型。命令行也可以在 <code>facetmark search --quick</code> 后面加上关键词。</p><p>生成摘要需要聊天连接。用命令行建立完整索引需要同时配置聊天和向量模型。</p>",
         ),
         (
             "建索引需要多少时间和费用？",
@@ -566,7 +565,7 @@ ZH["quickstart"] = {
                 ("cb", "shell", "facetmark index\nfacetmark stats"),
                 (
                     "p",
-                    "索引会依次抓取网页、准备摘要与向量、整理浏览批次和关联。具体阶段取决于模型配置。抓取遵守网站限制，大型书签库可能需要较长时间。",
+                    "命令行完整索引需要聊天和向量模型。它会抓取网页、准备摘要与向量、整理浏览批次和关联。抓取遵守网站限制，大型书签库可能需要较长时间。",
                 ),
                 (
                     "callout",
@@ -2048,7 +2047,7 @@ ZH["guide"] = {
                         [
                             "<code>export [FILE] [QUERY]</code>",
                             "把库、或者一条过滤查询选中的那部分，写成 <code>import</code> 能读回来的 "
-                            "JSON。只接受过滤器——排序结果的前几条不是备份。派生数据不写进去，<code>index</code> 会重建。",
+                            "JSON。只接受过滤器——排序结果的前几条不是备份。加上 <code>--full</code> 可恢复已存正文、笔记、摘要和范围内的对话。导入后需要重建向量。",
                             "<code>--full</code>",
                         ],
                         [
