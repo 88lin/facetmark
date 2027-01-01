@@ -82,6 +82,58 @@ def test_summarize_job_rebuilds_vectors_instead_of_leaving_search_holes(mock_cli
     assert stale_content_count(state.conn) == 0
 
 
+def test_vector_refresh_never_rescans_other_hashes_and_is_bounded(mock_client, monkeypatch):
+    from facetmark.enrich import vectors
+
+    state = mock_client.app.state.fm
+    ids = [_save_with_body(mock_client, f"article-{i}", f"Notes about lighthouse travel {i}.")
+           for i in range(66)]
+    asyncio.run(embed_content(state.conn, settings=state.settings, force=True))
+    untouched = content_vector_hashes(state.conn)[ids[-1]]
+    calls = []
+
+    def reject_scan(*args):
+        raise AssertionError("refresh already removed these vectors, no library-wide scan needed")
+
+    async def record(conn, **kwargs):
+        calls.append(list(kwargs["ids"]))
+        return await embed_content(conn, **kwargs)
+
+    monkeypatch.setattr(vectors, "content_vector_hashes", reject_scan)
+    monkeypatch.setattr(admin, "embed_content", record)
+    accepted = mock_client.post("/admin/jobs/start", json={
+        "mode": "summarize", "bookmark_ids": ids[:-1], "confirmed": True, "force": True,
+    })
+    assert accepted.status_code == 200, accepted.text
+    job = _wait_job(mock_client)
+    assert job["state"] == "done", job
+    assert sorted(len(batch) for batch in calls) == [1, 64]
+    assert sorted(bid for batch in calls for bid in batch) == sorted(ids[:-1])
+    assert content_vector_hashes(state.conn)[ids[-1]] == untouched
+    assert job["stages"][0]["value"]["vector_refresh"]["content_written"] == 65
+
+
+def test_embedding_error_keeps_new_summary_and_reports_rebuild(mock_client, monkeypatch):
+    state = mock_client.app.state.fm
+    bid = _save_with_body(mock_client, "failed-refresh", "When to check the high tide tables.")
+    asyncio.run(embed_content(state.conn, settings=state.settings, force=True))
+
+    async def fail(*args, **kwargs):
+        raise RuntimeError("synthetic embedding outage")
+
+    monkeypatch.setattr(admin, "embed_content", fail)
+    accepted = mock_client.post("/admin/jobs/start", json={
+        "mode": "summarize", "bookmark_ids": [bid], "confirmed": True, "force": True,
+    })
+    assert accepted.status_code == 200, accepted.text
+    job = _wait_job(mock_client)
+    assert job["state"] == "done", job
+    assert job["stages"][0]["value"]["vector_refresh"]["error"] == "RuntimeError"
+    assert any("Rebuild the search index" in line for line in job["log"])
+    assert state.conn.execute("SELECT summary FROM enrichment WHERE bookmark_id=?", (bid,)).fetchone()[0]
+    assert bid not in content_vector_hashes(state.conn)
+
+
 def test_chat_only_summarize_skips_embed_refresh_without_constructing_embed(monkeypatch, tmp_path):
     settings = Settings(
         data_dir=tmp_path / "chatonly",

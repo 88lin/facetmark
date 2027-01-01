@@ -45,7 +45,7 @@ from . import job_operations, processing, service
 from .collection import CollectionScope
 from .config import Settings, split_list
 from .configfile import external_setting_keys, read_config, update_config
-from .db import open_db
+from .db import open_db, vec_tables_exist
 from .enrich import enrich_all
 from .enrich import targets as enrichment_targets
 from .enrich.pipeline import MISSING_SOURCE
@@ -55,7 +55,7 @@ from .enrich.prompts import (
     resolve_summary_language,
     summary_prompt_hash,
 )
-from .enrich.vectors import embed_content
+from .enrich.vectors import BATCH, embed_content
 from .fetch import store as fetchstore
 from .fetch.render import PublicPageRenderer
 from .privacy import refresh_privacy
@@ -473,8 +473,9 @@ class JobRunner:
                     report = await self._fetch(conn, job, settings, progress, renderer)
             elif job.mode == "summarize":
                 provider = get_chat_provider(settings)
-                async with contextlib.aclosing(PublicPageRenderer()) as renderer:
-                    report = await self._summarize(conn, job, settings, provider, progress, renderer)
+                async with contextlib.AsyncExitStack() as resources:
+                    renderer = await resources.enter_async_context(contextlib.aclosing(PublicPageRenderer()))
+                    report = await self._summarize(conn, job, settings, provider, progress, renderer, resources)
             else:
                 provider = get_provider(settings)
                 report = await service.index_all(
@@ -587,13 +588,38 @@ class JobRunner:
         )
         return result.as_dict()
 
-    async def _summarize(self, conn, job: IndexJob, settings: Settings, provider, progress, renderer):
+    async def _summarize(self, conn, job: IndexJob, settings: Settings, provider, progress, renderer, resources):
         processing.snapshot(conn, job, planned_ids=self.planned_ids if job.snapshot_ready else None)
         self.record_planned(conn, job)
         self.persist(conn)
         connection = probe_fingerprint(settings, "chat") if self._durable else None
-        refreshed_ids: set[int] = set()
-        vector_steps: dict[str, Any] = {}
+        # Only maintain an existing, tested content index. Intent vectors and
+        # the full graph belong to explicit indexing, not a summary request.
+        pending_vectors: list[int] = []
+        refresh: dict[str, Any] = {"requested": 0, "content_written": 0}
+        maintain = vec_tables_exist(conn) and (settings.use_mock_provider or (
+            settings.channel_ready("embed") and matching_probe(settings, "embed", load_probes(settings.data_dir))
+        ))
+        embedder = None
+
+        async def flush_vectors():
+            nonlocal embedder
+            if not pending_vectors or job.pause_requested or job.cancel_requested:
+                return
+            try:
+                if embedder is None:
+                    embedder = await resources.enter_async_context(contextlib.aclosing(get_embed_provider(settings)))
+                # finished() retired these exact rows. force avoids reading every
+                # fingerprint in the entire library for each small batch.
+                ids = pending_vectors[:BATCH]
+                result = await embed_content(conn, provider=embedder, settings=settings, ids=ids, force=True)
+                refresh["content_written"] += result.content_written
+                del pending_vectors[:len(ids)]
+            except (RuntimeError, ValueError, sqlite3.Error, OSError) as exc:
+                conn.rollback()
+                pending_vectors.clear()
+                refresh["error"] = type(exc).__name__
+                job.log.append("Summaries saved. Rebuild the search index to refresh missing vectors.")
 
         def finished(target, enrichment, _error):
             if _error == MISSING_SOURCE and connection:
@@ -614,7 +640,9 @@ class JobRunner:
                 conn.execute("DELETE FROM vec_content_meta WHERE bookmark_id=?", (target.bookmark_id,))
                 conn.execute("DELETE FROM edge WHERE kind='semantic' AND (src=? OR dst=?)",
                              (target.bookmark_id, target.bookmark_id))
-                refreshed_ids.add(target.bookmark_id)
+                if maintain and "error" not in refresh:
+                    pending_vectors.append(target.bookmark_id)
+                    refresh["requested"] += 1
             processing.finished(conn, job, target.bookmark_id, _error or None)
         def after_commit():
             self.persist(conn)
@@ -646,49 +674,20 @@ class JobRunner:
                     progress=finished, after_commit=after_commit)
                 queries += result.queries_generated
             self.persist(conn)
+            if len(pending_vectors) >= BATCH:
+                await flush_vectors()
             if job.cancel_requested:
                 raise _Cancelled
             if job.pause_requested:
                 raise _Paused
             await asyncio.sleep(0)
-        if refreshed_ids:
-            await self._refresh_summarize_vectors(conn, settings, sorted(refreshed_ids), vector_steps, job)
-            if "error" in vector_steps["vector_refresh"]:
-                job.log.append("Summaries saved. Rebuild the search index to refresh missing vectors.")
-            if job.cancel_requested:
-                raise _Cancelled
-            if job.pause_requested:
-                raise _Paused
+        await flush_vectors()
         value = {"considered": job.items_total, "enriched": job.items_done - job.items_failed,
                  "failed": job.items_failed, "queries": queries, "usage": provider.usage.as_dict()}
+        if refresh["requested"]:
+            value["vector_refresh"] = refresh
         progress("enrich", value)
-        return service.IndexReport(steps={"enrich": value, **vector_steps})
-
-    async def _refresh_summarize_vectors(self, conn, settings, ids, out, job):
-        # Updating a summary must never start a new vector library, send
-        # unrelated intents or run the all-pairs graph build. Full indexing
-        # owns those stages. Only maintain an existing, tested content index.
-        from .db import vec_tables_exist
-
-        report = {"requested": len(ids), "content_written": 0}
-        out["vector_refresh"] = report
-        if not vec_tables_exist(conn) or not (
-            settings.use_mock_provider or (
-                settings.channel_ready("embed") and matching_probe(settings, "embed", load_probes(settings.data_dir))
-            )
-        ):
-            report["skipped"] = "no active tested embedding index"
-            return
-        try:
-            async with contextlib.aclosing(get_embed_provider(settings)) as provider:
-                for start in range(0, len(ids), 64):
-                    if job.cancel_requested or job.pause_requested:
-                        return
-                    result = await embed_content(conn, provider=provider, settings=settings, ids=ids[start:start + 64])
-                    report["content_written"] += result.content_written
-        except (ProviderError, RuntimeError, ValueError, sqlite3.Error) as exc:
-            conn.rollback()
-            report["error"] = type(exc).__name__
+        return service.IndexReport(steps={"enrich": value})
 
 
 # ---------------------------------------------------------------------------
