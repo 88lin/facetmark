@@ -197,3 +197,37 @@ test("long conflict notes and editing controls remain usable in both themes, lan
     }
   }
 });
+
+test("saved note survives Read-Related roundtrip and re-edits with fresh revision", async ({ page, owned }) => {
+  const record = await owned.create(), control = await intercept(page);
+  await open(page, record); await edit(page); await input(page).fill(text);
+  await notes(page).getByRole("button", { name: "保存笔记", exact: true }).click();
+  await expect(input(page)).toHaveCount(0);
+  await expect(notes(page).getByRole("button", { name: "编辑笔记", exact: true })).toBeFocused();
+  await page.getByRole("tab", { name: "相关书签", exact: true }).click();
+  await page.getByRole("tab", { name: "阅读", exact: true }).click();
+  await notes(page).locator(".reader-note-saved > summary").press("Enter");
+  expect(await notes(page).locator(".reader-note-saved .reader-note-text").textContent()).toBe(text);
+  await edit(page);
+  await expect(input(page)).toHaveValue(text);
+  const revised = text + "\nsecond pass";
+  await input(page).fill(revised);
+  await notes(page).getByRole("button", { name: "保存笔记", exact: true }).click();
+  await expect(input(page)).toHaveCount(0);
+  expect(control.writes).toHaveLength(2);
+  expect(control.writes[1]).toMatchObject({ base_revision: 1 });
+});
+
+test("reverting draft back to saved text clears local entry and restores edit-button focus", async ({ page, owned }) => {
+  const record = await owned.create(), control = await intercept(page);
+  await open(page, record); await edit(page); await input(page).fill("temporary draft to discard");
+  await input(page).fill("");
+  await notes(page).getByRole("button", { name: "收起编辑，保留草稿", exact: true }).click();
+  await expect(notes(page).getByText("未保存的草稿已保留。")).toHaveCount(0);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("fm-note-draft:")))).toEqual([]);
+  await expect(notes(page).getByRole("button", { name: "写笔记", exact: true })).toBeFocused();
+  await page.getByRole("tab", { name: "相关书签", exact: true }).click();
+  await page.getByRole("tab", { name: "阅读", exact: true }).click();
+  await expect(input(page)).toHaveCount(0);
+  expect(control.writes).toHaveLength(0);
+});

@@ -48,6 +48,9 @@ export function ModelProfiles({ channel, values, revision, hasDraft, disabled, r
   const mounted = useRef(true);
   const requestVersion = useRef(0);
   const [action, setAction] = useState("");
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const renameRefs = useRef(new Map<string, HTMLButtonElement>()), removeRefs = useRef(new Map<string, HTMLButtonElement>());
+  const prevMode = useRef<{ editing: string | null; removing: string | null }>({ editing, removing });
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
     const request = new AbortController(), version = ++requestVersion.current;
@@ -61,6 +64,17 @@ export function ModelProfiles({ channel, values, revision, hasDraft, disabled, r
       .finally(() => { if (!request.signal.aborted && version === requestVersion.current) setLoading(false); });
     return () => request.abort();
   }, [channel, revision, reload]);
+  useEffect(() => {
+    const prev = prevMode.current;
+    if (!editing && !removing && (prev.editing || prev.removing)) {
+      const target = prev.editing
+        ? renameRefs.current.get(prev.editing)
+        : prev.removing ? removeRefs.current.get(prev.removing) : undefined;
+      const focusTarget = target?.isConnected ? target : detailsRef.current?.querySelector<HTMLElement>("summary");
+      focusTarget?.focus({ preventScroll: true });
+    }
+    prevMode.current = { editing, removing };
+  }, [editing, removing]);
 
   const locked = disabled || loading || Boolean(action);
   async function act(operation: string, work: () => Promise<void>) {
@@ -124,7 +138,7 @@ export function ModelProfiles({ channel, values, revision, hasDraft, disabled, r
     });
   }
 
-  return <details className="model-profiles">
+  return <details ref={detailsRef} className="model-profiles">
     <summary><span>{t("已保存连接", "Saved connections")}</span><span className="model-profile-count">{profiles.length}</span><ChevronDown size={16} aria-hidden="true"/></summary>
     <p className="model-profile-intro">{t("为不同模型或服务保存名称，之后直接切换。密钥只保存在本机，不会随书签导出或同步。", "Name connections for different models or services, then switch directly. Keys stay on this machine and are excluded from bookmark exports and sync.")}</p>
     <form className="model-profile-create" onSubmit={event => { event.preventDefault(); void create(); }}>
@@ -158,8 +172,8 @@ export function ModelProfiles({ channel, values, revision, hasDraft, disabled, r
             <CapsuleButton type="button" className="secondary" disabled={locked || (profile.current && !hasDraft)} onClick={() => void apply(profile)} aria-label={t(`使用连接：${profile.name}`, `Use connection: ${profile.name}`)}>
               {action === "apply-" + profile.id ? <LoaderCircle size={15} className="spin"/> : <Check size={15}/>}<span>{t("使用", "Use")}</span>
             </CapsuleButton>
-            <CapsuleButton type="button" className="text-button" disabled={locked} onClick={() => { setEditName(profile.name); setEditing(profile.id); setRemoving(null); }} aria-label={t(`重命名连接：${profile.name}`, `Rename connection: ${profile.name}`)}><Pencil size={15}/></CapsuleButton>
-            <CapsuleButton type="button" className="text-button" disabled={locked} onClick={() => { setRemoving(profile.id); setEditing(null); }} aria-label={t(`移除连接：${profile.name}`, `Remove connection: ${profile.name}`)}><Trash2 size={15}/></CapsuleButton>
+            <CapsuleButton type="button" className="text-button" disabled={locked} ref={element => { if (element) renameRefs.current.set(profile.id, element); else renameRefs.current.delete(profile.id); }} onClick={() => { setEditName(profile.name); setEditing(profile.id); setRemoving(null); }} aria-label={t(`重命名连接：${profile.name}`, `Rename connection: ${profile.name}`)}><Pencil size={15}/></CapsuleButton>
+            <CapsuleButton type="button" className="text-button" disabled={locked} ref={element => { if (element) removeRefs.current.set(profile.id, element); else removeRefs.current.delete(profile.id); }} onClick={() => { setRemoving(profile.id); setEditing(null); }} aria-label={t(`移除连接：${profile.name}`, `Remove connection: ${profile.name}`)}><Trash2 size={15}/></CapsuleButton>
           </div>
         </>}
         {removing === profile.id && <div className="model-profile-confirm"><p>{t(`移除“${profile.name}”的命名记录？当前配置和收藏不会删除。`, `Remove the named record “${profile.name}”? Your current settings and bookmarks will be retained.`)}</p>
