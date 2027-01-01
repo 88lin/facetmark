@@ -365,9 +365,9 @@ export async function drainQueue(manual = false): Promise<ReadCounts> {
     activeController = undefined;
     activeSettings = undefined;
     draining = false;
-    clearBadgeTimer();
-    await chrome.action.setBadgeText({ text: "" });
+    // An idle queue poll must not clear an unrelated save notification.
     if (problem) await badge("err", problem);
+    else if (badgeTimer === undefined) await chrome.action.setBadgeText({ text: "" });
   }
   if (manual && failure) throw failure;
   return counts;
@@ -520,7 +520,7 @@ async function badge(kind: "ok" | "err", title?: string): Promise<void> {
   await chrome.action.setBadgeBackgroundColor({
     color: kind === "ok" ? "#2563eb" : "#d13456",
   });
-  if (title) await chrome.action.setTitle({ title: `Facetmark: ${title}` });
+  await chrome.action.setTitle({ title: title ? `Facetmark: ${title}` : "Facetmark" });
   badgeTimer = setTimeout(() => {
     badgeTimer = undefined;
     void chrome.action.setBadgeText({ text: "" });

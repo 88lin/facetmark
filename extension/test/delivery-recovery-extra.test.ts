@@ -125,3 +125,17 @@ test("a saved link is insufficient evidence for a note, including on receipt rec
   await savePage(page);
   assert.deepEqual(await readSaves(), []);
 });
+
+test("successful context save replaces an earlier failure title immediately", async () => {
+  stub.routes.set("/bookmark", () => ({ status: 503, json: { detail: "offline" } }));
+  stub.routes.set("/client/operations/", () => ({ status: 404, json: {} }));
+  const save = async (url: string) => {
+    for (const fn of stub.menuClicks) await fn({ menuItemId: "facetmark-save", linkUrl: url }, { id: 1, url });
+  };
+  await save("https://example.com/one");
+  assert.match(stub.titles.at(-1)!, /offline/);
+  stub.routes.set("/bookmark", () => ({ status: 200, json: { bookmark_id: 3 } }));
+  await save("https://example.com/two");
+  assert.equal(stub.badges.at(-1), "+1");
+  assert.equal(stub.titles.at(-1), "Facetmark");
+});
