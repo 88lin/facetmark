@@ -82,6 +82,13 @@ export function ReaderOutline({
       if (!track || !plane || !button) return;
       const trackBox = track.getBoundingClientRect();
       const buttonBox = button.getBoundingClientRect();
+      const nav = track.parentElement;
+      if (nav && nav.scrollHeight > nav.clientHeight) {
+        const box = nav.getBoundingClientRect();
+        const delta = buttonBox.top < box.top ? buttonBox.top - box.top - 6
+          : buttonBox.bottom > box.bottom ? buttonBox.bottom - box.bottom + 6 : 0;
+        if (delta) nav.scrollTop += delta;
+      }
       const next = buttonBox.top - trackBox.top + buttonBox.height / 2 - plane.offsetHeight / 2;
       setPlaneY((previous) => (Math.abs(previous - next) < 0.05 ? previous : next));
     };
@@ -131,7 +138,7 @@ export function ReaderOutline({
           className="reader-outline-plane" aria-hidden="true" ref={planeRef}
           style={{ transform: `translate3d(0, ${planeY}px, 0)` }}
         >
-          <span style={{ width: 6, height: 6, borderRadius: "50%", background: "currentColor" }} />
+          <span />
         </div>
       </div>
     </nav>

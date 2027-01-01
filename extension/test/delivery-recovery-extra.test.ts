@@ -111,3 +111,17 @@ test("stale badge timer does not wipe a newer error badge or its title early", a
     mock.timers.reset();
   }
 });
+
+test("a saved link is insufficient evidence for a note, including on receipt recovery", async () => {
+  const page = { url: "https://example.com/travel", title: "Trip", reason: "night train" };
+  stub.routes.set("/bookmark/annotated", () => ({ status: 200, json: { bookmark_id: 9 } }));
+  await assert.rejects(savePage(page));
+  assert.equal((await readSaves()).length, 1);
+  stub.routes.set("/client/operations/", () => ({ status: 200, json: { action: "save", result: { bookmark_id: 9 } } }));
+  await assert.rejects(savePage(page));
+  assert.equal((await readSaves()).length, 1);
+  stub.routes.set("/client/operations/", () => ({ status: 404, json: {} }));
+  stub.routes.set("/bookmark/annotated", () => ({ status: 200, json: { bookmark_id: 9, reason_saved: true } }));
+  await savePage(page);
+  assert.deepEqual(await readSaves(), []);
+});

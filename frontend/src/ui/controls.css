@@ -1,4 +1,4 @@
-/* Facetmark-owned button & capsule primitives (Porcelain & Obsidian Glass).
+/* Facetmark-owned button & capsule primitives.
    Zero third-party UI kit overrides; clean native focus, hover and active feedback. */
 .fm-button {
   --button-bg: transparent;
@@ -88,11 +88,10 @@
   --button-bg-pressed: var(--accent-solid-hover);
   padding: 8px 18px;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 58%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), var(--pill-shadow);
+  box-shadow: var(--pill-shadow);
 }
 .primary:hover:not(:disabled) {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 4px 10px rgba(37, 99, 235, 0.24), 0 14px 28px -6px rgba(37, 99, 235, 0.36);
+  box-shadow: var(--pill-shadow);
 }
 .primary:active:not(:disabled),
 .primary[data-pressed="true"]:not(:disabled) {
@@ -106,7 +105,6 @@
   --button-bg-pressed: var(--soft);
   padding: 8px 17px;
   border: 1px solid var(--rule);
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 100%);
   box-shadow: var(--lit), var(--card-shadow);
 }
 .secondary:hover:not(:disabled) {
@@ -118,31 +116,11 @@
   --button-bg-hover: rgba(255, 255, 255, 0.085);
   background-image: none;
   border-color: rgba(255, 255, 255, 0.10);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 8px rgba(4, 10, 24, 0.42);
+  box-shadow: var(--pill-shadow);
 }
 .secondary:active:not(:disabled),
 .secondary[data-pressed="true"]:not(:disabled) {
   box-shadow: inset 0 2px 4px rgba(28, 43, 89, 0.10);
-}
-
-.primary::after,
-.secondary::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.15) 45%, transparent 65%);
-  background-size: 240% 100%;
-  background-position: 100% 0;
-  opacity: 0;
-  transition: background-position 650ms var(--ease), opacity 180ms ease;
-}
-.primary:hover:not(:disabled)::after,
-.secondary:hover:not(:disabled)::after {
-  background-position: 0 0;
-  opacity: 1;
 }
 
 .text-button {
@@ -162,6 +140,4 @@
   .fm-button { transition: none; }
   .fm-button:active,
   .fm-button[data-pressed="true"] { transform: none; }
-  .primary::after,
-  .secondary::after { transition: none; }
 }

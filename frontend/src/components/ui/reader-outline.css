@@ -80,15 +80,16 @@
   place-items: center;
   width: 24px;
   height: 24px;
-  border-radius: 8px;
-  background: var(--canvas);
   color: var(--accent);
-  box-shadow: var(--card-shadow);
+  transition: transform 220ms var(--ease);
   pointer-events: none;
 }
 
 .reader-outline-plane > span {
-  display: flex;
+  width: 10px;
+  height: 15px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%);
 }
 
 .reader-outline-link:hover,
@@ -108,7 +109,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reader-outline-link {
+  .reader-outline-plane, .reader-outline-link {
     transition: none;
   }
 }

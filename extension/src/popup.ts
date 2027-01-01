@@ -37,6 +37,7 @@ const input = $<HTMLInputElement>("#q");
 const list = $<HTMLUListElement>("#results");
 const status = $<HTMLDivElement>("#status");
 const retrySearch = $<HTMLButtonElement>("#search-retry");
+const reasonField = $<HTMLInputElement>("#reason");
 const saveBtn = $<HTMLButtonElement>("#save");
 const sourceBtn = $<HTMLButtonElement>("#save-source");
 
@@ -347,7 +348,12 @@ function row(h: Hit, neighbour = false): HTMLLIElement {
   const meta = document.createElement("div");
   meta.className = "meta";
   const lead = [h.domain, h.folder].filter(Boolean).join(" · ");
-  if (lead) meta.appendChild(document.createTextNode(lead));
+  if (lead) {
+    const path = document.createElement("span");
+    path.className = "hit-path";
+    path.title = path.textContent = lead;
+    meta.appendChild(path);
+  }
   if (neighbour) {
     const chip = document.createElement("span");
     chip.className = "chip";
@@ -430,6 +436,7 @@ async function saveActivePage(source: boolean): Promise<void> {
   if (saving) return;
   saving = true;
   savingSource = source;
+  const reason = reasonField.value.trim();
   saveNote = "";
   saveError = undefined;
   renderSave();
@@ -437,14 +444,16 @@ async function saveActivePage(source: boolean): Promise<void> {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab?.url || !/^https?:\/\//i.test(tab.url)) throw new Error(t("pop.unsupportedPage"));
     const value = await workerRequest<{ result: SaveResult }>(source ? {
-      type: "save-source", tabId: tab.id, url: tab.url,
+      type: "save-source", tabId: tab.id, url: tab.url, reason,
     } : {
-      type: "save-page", body: { url: tab.url, title: tab.title ?? tab.url },
+      type: "save-page", body: { url: tab.url, title: tab.title ?? tab.url, ...(reason ? { reason } : {}) },
     });
     const res = value.result;
     if (!res || !Number.isSafeInteger(res.bookmark_id) || res.bookmark_id <= 0
       || (res.created !== undefined && typeof res.created !== "boolean")) throw new ApiError(t("opt.badResponse"), 200, "invalid");
-    saveNote = source ? "pop.sourceSaved" : res.created === false ? "pop.alreadySaved" : "pop.saved";
+    if (reason && !res.reason_saved) throw new ApiError(t("opt.badResponse"), 200, "invalid");
+    reasonField.value = "";
+    saveNote = reason ? "pop.annotated" : source ? "pop.sourceSaved" : res.created === false ? "pop.alreadySaved" : "pop.saved";
   } catch (e) {
     saveNote = "";
     saveError = e;
@@ -456,7 +465,7 @@ async function saveActivePage(source: boolean): Promise<void> {
 }
 
 function renderSave(): void {
-  saveBtn.disabled = sourceBtn.disabled = saving;
+  reasonField.disabled = saveBtn.disabled = sourceBtn.disabled = saving;
   saveBtn.textContent = t(saving && !savingSource ? "pop.saving" : "pop.save");
   sourceBtn.textContent = t(saving && savingSource ? "pop.saving" : "pop.saveSource");
   const message = $("#save-status");

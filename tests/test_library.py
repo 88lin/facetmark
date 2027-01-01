@@ -401,3 +401,17 @@ def test_helpers_participate_in_callers_transaction_without_implicit_commit(conn
     conn.rollback()
     assert conn.execute("SELECT count(*) FROM bookmark").fetchone()[0] == 0
     assert conn.execute("SELECT count(*) FROM fts_tri").fetchone()[0] == 0
+
+
+def test_save_reason_is_searchable_and_replays_never_duplicate_or_replace_notes(client):
+    bid = create(client, "clue", reason="my first clue")
+    body = {"url": "https://example.org/clue", "reason": "nighttrain", "request_id": "trip-1"}
+    response = client.post("/bookmark/annotated", json=body)
+    assert response.status_code == 200 and response.json()["reason_saved"]
+    assert "note" not in response.json()
+    assert client.post("/bookmark/annotated", json=body).json() == response.json()
+    assert client.post("/bookmark/annotated", json={**body, "reason": "changed"}).status_code == 409
+    note = client.get(f"{BASE}/bookmarks/{bid}/note").json()
+    assert note["note"] == "my first clue\n\nnighttrain" and note["revision"] == 2
+    assert client.get("/bookmarks", params={"q": "nighttrain"}).json()["items"][0]["bookmark_id"] == bid
+    assert client.post("/bookmark/annotated", json={**body, "reason": "\0"}).status_code == 422

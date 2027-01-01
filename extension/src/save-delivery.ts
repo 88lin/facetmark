@@ -15,11 +15,15 @@ export const SAVE_DELIVERIES_KEY = "save-deliveries";
 const KEY = SAVE_DELIVERIES_KEY;
 let saving = false;
 
+function validReason(value: unknown): boolean {
+  return value === undefined || (typeof value === "string" && !!value.trim() && value.length <= 1000 && !value.includes("\0"));
+}
+
 export async function readSaves(): Promise<PendingSave[]> {
   const stored = (await chrome.storage.local.get({ [KEY]: [] }))[KEY] as unknown;
   if (!Array.isArray(stored) || stored.length > 24 || stored.some((value) => value?.version !== 1
     || typeof value.owner !== "string" || typeof value.endpoint !== "string" || !Number.isFinite(value.savedAt)
-    || !value.body || typeof value.body.url !== "string" || !/^https?:\/\//i.test(value.body.url)
+    || !value.body || !validReason(value.body.reason) || typeof value.body.url !== "string" || !/^https?:\/\//i.test(value.body.url)
     || typeof value.body.title !== "string" || typeof value.body.request_id !== "string"
     || !/^[a-zA-Z0-9_.-]{1,128}$/.test(value.body.request_id)
     || (value.body.folder !== undefined && typeof value.body.folder !== "string")
@@ -54,6 +58,7 @@ async function remove(requestId: string): Promise<void> {
 
 function confirmedResult(action: string, value: Record<string, unknown>, body: SaveBody): SaveResult {
   if (action !== "save" || !Number.isSafeInteger(value.bookmark_id) || Number(value.bookmark_id) <= 0
+    || (body.reason && value.reason_saved !== true)
     || (value.created !== undefined && typeof value.created !== "boolean") || (body.source_text && value.source_saved !== true)) {
     throw new ApiError("The original page save could not be confirmed", 200, "invalid");
   }
@@ -73,6 +78,8 @@ async function deliver(pending: PendingSave, settings: Settings, recovering: boo
       }
     }
     const result = await api.save(pending.body, { settings }).catch((error: unknown) => {
+      if (pending.body.reason && error instanceof ApiError && error.status === 404)
+        throw new ApiError("Update Facetmark to save notes", 404, "reason-unsupported");
       if (pending.body.source_text && error instanceof ApiError && error.status === 404)
         throw new ApiError("Update Facetmark to save the source text", 404, "source-unsupported");
       throw error;
@@ -91,7 +98,7 @@ export async function savePage(input: SaveBody): Promise<SaveResult> {
   try {
     // Freeze the complete payload before storage, hashing or any other await.
     const snapshot = structuredClone(input);
-    if (!snapshot || typeof snapshot.url !== "string" || typeof snapshot.title !== "string"
+    if (!snapshot || !validReason(snapshot.reason) || typeof snapshot.url !== "string" || typeof snapshot.title !== "string"
       || (snapshot.folder !== undefined && typeof snapshot.folder !== "string")
       || (snapshot.source_text !== undefined && (typeof snapshot.source_text !== "string"
         || !snapshot.source_text.trim() || snapshot.source_text.length > 200_000))

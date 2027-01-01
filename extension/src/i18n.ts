@@ -75,6 +75,8 @@ const STRINGS: Record<string, { en: string; zh: string }> = {
   "queue.failed": { en: "%1 need review", zh: "%1 项需核对" },
   "pop.placeholder": { en: "Search your saved pages", zh: "检索自己的收藏" },
   "pop.results": { en: "Search results", zh: "检索结果" },
+  "pop.reason": { en: "Add a note to this save (optional)", zh: "为什么收藏这页？选填，追加到笔记" },
+  "pop.annotated": { en: "Saved with your note", zh: "已保存，线索已记入笔记" },
   "pop.save": { en: "Save link", zh: "保存链接" },
   "pop.saveSource": { en: "Save with text", zh: "连同正文保存" },
   "pop.choose": { en: "Choose", zh: "选择" },

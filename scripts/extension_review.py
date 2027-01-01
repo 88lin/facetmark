@@ -304,6 +304,13 @@ def review(context, worker, report: dict):
     assert row["body_text"] == captured["source_text"]
     report["scenarios"].append("visible challenge is rejected, then the existing open tab supplies real rendered text without opening a background tab")
 
+    page.locator("#reason").fill("Night train timetable")
+    page.locator("#save").click()
+    expect(page.locator("#save-status")).to_contain_text("线索已记入笔记")
+    expect(page.locator("#reason")).to_have_value("")
+    assert calls("/bookmark/annotated")[-1]["body"]["reason"] == "Night train timetable"
+    report["scenarios"].append("annotated save clears only after confirmation")
+
     queued = server("/_test/queue", {})
     options.locator("#drain").click()
     expect(options.locator("#state")).to_contain_text("已保存 1 页正文，0 页未读到正文")

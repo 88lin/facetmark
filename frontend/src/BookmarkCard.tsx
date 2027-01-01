@@ -122,16 +122,6 @@ export function BookmarkCard({ record, selected, indexVisible, checked, disabled
       if (selection && !selection.isCollapsed && event.currentTarget.contains(selection.anchorNode)) return;
       if (previewControl.current) onPreview(previewControl.current);
     }}
-    onPointerMove={event => {
-      if (reduced || event.pointerType !== "mouse") return;
-      const bounds = event.currentTarget.getBoundingClientRect();
-      event.currentTarget.style.setProperty("--glint-x", `${event.clientX - bounds.left}px`);
-      event.currentTarget.style.setProperty("--glint-y", `${event.clientY - bounds.top}px`);
-    }}
-    onPointerLeave={event => {
-      event.currentTarget.style.removeProperty("--glint-x");
-      event.currentTarget.style.removeProperty("--glint-y");
-    }}
     className={`result-row ${selected ? "selected" : ""} ${checked ? "batch-selected" : ""}`}>
     <header className="result-source">
       <span className="source-symbol" aria-hidden="true">{sourceLetter}</span>

@@ -295,6 +295,14 @@ class ReleaseRequest(BaseModel):
 
 
 class SaveRequest(BaseModel):
+    reason: str = Field(default="", strict=True, max_length=1000)
+
+    @field_validator("reason")
+    @classmethod
+    def validate_reason(cls, value):
+        from .reading_notes import clean_reason
+        return clean_reason(value)
+
     url: str
     title: str = ""
     folder: str = ""
@@ -636,12 +644,15 @@ def _register(app: FastAPI) -> None:  # noqa: C901 - a route table, not a branch
 
     # ---------------- writes ----------------
 
+    @app.post("/bookmark/annotated", dependencies=auth)
     @app.post("/bookmark/source", dependencies=auth)
     @app.post("/bookmark", dependencies=auth)
     async def save(req: SaveRequest, state: AppState = Depends(get_state)) -> dict:
         async with state.lock:
             try:
                 excluded = {"request_id"}
+                if not req.reason:
+                    excluded.add("reason")
                 if req.source_text is None:
                     excluded.add("source_text")
                 digest = client_operations.fingerprint("save", req.model_dump(exclude=excluded))
@@ -662,6 +673,10 @@ def _register(app: FastAPI) -> None:  # noqa: C901 - a route table, not a branch
                         record = service.bookmark_record(state.conn, bid, settings=state.settings)
                         assert record is not None
                         result = {**record, "created": result["created"], "source_saved": True}
+                    if req.reason:
+                        from .reading_notes import append_reason
+                        append_reason(state.conn, result["bookmark_id"], req.reason)
+                        result["reason_saved"] = True
                     client_operations.accept(state.conn, req.request_id, action="save", digest=digest, result=result)
                     return result
             except client_operations.ClientOperationConflict as error:

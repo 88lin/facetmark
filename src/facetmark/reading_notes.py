@@ -15,6 +15,24 @@ def validate_note(value: str) -> str:
     return value
 
 
+def clean_reason(value: str) -> str:
+    if len(validate_note(value)) > 1000:
+        raise ValueError("Save reasons can be up to 1000 characters")
+    return value.strip()
+
+
+def append_reason(conn: sqlite3.Connection, bookmark_id: int, reason: str) -> None:
+    """Run inside the caller's save transaction. Never return prior notes in a save receipt."""
+    current = read_note(conn, bookmark_id)
+    text = current["note"]
+    if text == reason or text.endswith("\n\n" + reason):
+        return
+    combined = f"{text}\n\n{reason}" if text else reason
+    if len(combined) > MAX_NOTE_CHARS:
+        raise HTTPException(409, "Reading note full. Shorten it before adding a save reason.")
+    save_note(conn, bookmark_id, combined, current["revision"])
+
+
 def read_note(conn: sqlite3.Connection, bookmark_id: int) -> dict:
     if not conn.execute("SELECT 1 FROM bookmark WHERE id=?", (bookmark_id,)).fetchone():
         raise HTTPException(404, "This bookmark no longer exists; your note draft can still be copied")

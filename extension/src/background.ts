@@ -88,7 +88,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
   if (msg?.type === "save-source") {
-    saveSource(msg.tabId, msg.url).then((result) => sendResponse({ ok: true, result }))
+    saveSource(msg.tabId, msg.url, msg.reason).then((result) => sendResponse({ ok: true, result }))
       .catch((error) => sendResponse(messageError(error)));
     return true;
   }
@@ -380,7 +380,7 @@ interface Rendered {
   verification?: boolean;
 }
 
-async function saveSource(tabId: number, url: string) {
+async function saveSource(tabId: number, url: string, reason?: string) {
   if (!Number.isInteger(tabId) || typeof url !== "string" || !/^https?:\/\//i.test(url))
     throw new ApiError("Open the original page before saving its text", 0, "source-tab-changed");
   const [result] = await chrome.scripting.executeScript({ target: { tabId }, func: extractFromPage });
@@ -388,7 +388,7 @@ async function saveSource(tabId: number, url: string) {
   if (!page || page.url !== url) throw new ApiError("The active page changed", 0, "source-tab-changed");
   if (page.verification) throw new ApiError("Complete verification in the browser first", 0, "source-verification");
   if (!page.text) throw new ApiError("The page has no readable text yet", 0, "source-empty");
-  return savePage({ url, title: page.title || url, source_text: page.text });
+  return savePage({ url, title: page.title || url, source_text: page.text, ...(reason ? { reason } : {}) });
 }
 
 function renderInTab(url: string, signal: AbortSignal): Promise<Rendered> {
@@ -509,6 +509,7 @@ function clearBadgeTimer(): void {
 
 async function progress(done: number, total: number): Promise<void> {
   clearBadgeTimer();
+  await chrome.action.setTitle({ title: "Facetmark" });
   await chrome.action.setBadgeText({ text: `${done}/${total}` });
   await chrome.action.setBadgeBackgroundColor({ color: "#0279EE" });
 }

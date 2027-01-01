@@ -141,3 +141,15 @@ def test_pages_staging_excludes_generators_and_resolves_local_links(tmp_path):
     assert not (out / "tools").exists()
     assert "build.py" not in files
     assert (out / "assets/fonts/OFL-PlusJakartaSans.txt").is_file()
+
+
+
+def test_pages_rejects_links_that_escape_the_project_prefix(tmp_path):
+    import pytest
+
+    src = tmp_path / "source"
+    src.mkdir()
+    (src / "index.html").write_text('<a href="/guide.html">Guide</a>', encoding="utf-8")
+    (src / "guide.html").touch()
+    with pytest.raises(SystemExit, match="guide.html"):
+        _load_stage_pages().stage(src, tmp_path / "site")
