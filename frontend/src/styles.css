@@ -422,15 +422,6 @@ kbd {
   background: var(--accent);
   pointer-events: none;
 }
-.reader-original {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-  font-size: var(--type-caption);
-  color: var(--muted);
-  white-space: nowrap;
-}
 .preview-scroll {
   overflow: auto;
   flex: 1;

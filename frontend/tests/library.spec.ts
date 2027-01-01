@@ -208,6 +208,7 @@ test("save a searchable reason and preserve literal folder names and tags after 
 
   await search(page, reason, 1);
   await row(page, record.bookmark_id).locator(".bookmark-preview").click();
+  await expect(page.locator(".reader-note-peek")).toHaveText(reason);
   await page.getByRole("button", { name: "编辑", exact: true }).click();
   const edit = page.getByRole("dialog", { name: "编辑收藏", exact: true });
   await expect(edit.getByLabel("收藏网址", { exact: true })).toHaveValue(original.url);

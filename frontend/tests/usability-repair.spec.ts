@@ -224,7 +224,7 @@ test("reading size persists after reopening without changing collection typograp
   await expect(title).toBeVisible();
   const collectionSize = await title.evaluate(element => getComputedStyle(element).fontSize);
   await page.locator(".result-row").first().getByRole("button", { name: /^预览：/ }).click();
-  const reading = page.locator(".reading").first();
+  const reading = page.locator(".body-text p").first();
   await expect(reading).toBeVisible();
   const initial = await reading.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
   await page.getByRole("button", { name: "增大阅读字号", exact: true }).click();
