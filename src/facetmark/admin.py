@@ -46,8 +46,10 @@ from .collection import CollectionScope
 from .config import Settings, split_list
 from .configfile import external_setting_keys, read_config, update_config
 from .db import open_db
+from .edges import build_edges
 from .enrich import enrich_all
 from .enrich import targets as enrichment_targets
+from .enrich.intent import filter_intents
 from .enrich.pipeline import MISSING_SOURCE
 from .enrich.prompts import (
     DEFAULT_SUMMARY_PROMPTS,
@@ -55,6 +57,7 @@ from .enrich.prompts import (
     resolve_summary_language,
     summary_prompt_hash,
 )
+from .enrich.vectors import embed_content, embed_intents
 from .fetch import store as fetchstore
 from .fetch.render import PublicPageRenderer
 from .privacy import refresh_privacy
@@ -591,6 +594,8 @@ class JobRunner:
         self.record_planned(conn, job)
         self.persist(conn)
         connection = probe_fingerprint(settings, "chat") if self._durable else None
+        refreshed_ids: set[int] = set()
+        vector_steps: dict[str, Any] = {}
 
         def finished(target, enrichment, _error):
             if _error == MISSING_SOURCE and connection:
@@ -612,6 +617,7 @@ class JobRunner:
                 conn.execute("DELETE FROM edge WHERE kind='semantic' AND (src=? OR dst=?)",
                              (target.bookmark_id, target.bookmark_id))
                 service.sync_fts_tag_refresh(conn, target.bookmark_id)
+                refreshed_ids.add(target.bookmark_id)
             processing.finished(conn, job, target.bookmark_id, _error or None)
         def after_commit():
             self.persist(conn)
@@ -620,38 +626,76 @@ class JobRunner:
         width = min(64, max(1, settings.enrich_concurrency))
         if settings.chat_backend == "agent":
             width = min(width, settings.agent_concurrency)
-        while batch := processing.pending_batch(conn, job, size=width):
-            if job.cancel_requested:
-                raise _Cancelled
-            if job.pause_requested:
-                raise _Paused
-            # Only this small batch may load body text or create provider work.
-            todo = enrichment_targets(conn, ids=batch, force=job.force, body_chars=0,
-                                      prompt_hash=job.summary_prompt_hash)
-            eligible = {target.bookmark_id for target in todo}
-            for bid in batch:
-                if bid not in eligible:
-                    processing.finished(conn, job, bid)
-            if eligible:
-                await fetchstore.crawl(conn, ids=list(eligible), settings=settings, renderer=renderer)
+        try:
+            while batch := processing.pending_batch(conn, job, size=width):
                 if job.cancel_requested:
                     raise _Cancelled
                 if job.pause_requested:
                     raise _Paused
-                result = await enrich_all(conn, provider=provider, settings=settings,
-                    ids=list(eligible), force=job.force, report_missing_body=True,
-                    progress=finished, after_commit=after_commit)
-                queries += result.queries_generated
-            self.persist(conn)
-            if job.cancel_requested:
-                raise _Cancelled
-            if job.pause_requested:
-                raise _Paused
-            await asyncio.sleep(0)
+                # Only this small batch may load body text or create provider work.
+                todo = enrichment_targets(conn, ids=batch, force=job.force, body_chars=0,
+                                          prompt_hash=job.summary_prompt_hash)
+                eligible = {target.bookmark_id for target in todo}
+                for bid in batch:
+                    if bid not in eligible:
+                        processing.finished(conn, job, bid)
+                if eligible:
+                    await fetchstore.crawl(conn, ids=list(eligible), settings=settings, renderer=renderer)
+                    if job.cancel_requested:
+                        raise _Cancelled
+                    if job.pause_requested:
+                        raise _Paused
+                    result = await enrich_all(conn, provider=provider, settings=settings,
+                        ids=list(eligible), force=job.force, report_missing_body=True,
+                        progress=finished, after_commit=after_commit)
+                    queries += result.queries_generated
+                self.persist(conn)
+                if job.cancel_requested:
+                    raise _Cancelled
+                if job.pause_requested:
+                    raise _Paused
+                await asyncio.sleep(0)
+        finally:
+            if refreshed_ids:
+                await self._refresh_summarize_vectors(
+                    conn, settings, sorted(refreshed_ids), vector_steps
+                )
         value = {"considered": job.items_total, "enriched": job.items_done - job.items_failed,
                  "failed": job.items_failed, "queries": queries, "usage": provider.usage.as_dict()}
         progress("enrich", value)
-        return service.IndexReport(steps={"enrich": value})
+        return service.IndexReport(steps={"enrich": value, **vector_steps})
+
+    async def _refresh_summarize_vectors(
+        self, conn, settings: Settings, ids: list[int], out: dict[str, Any]
+    ) -> None:
+        """Rebuild content/intent vectors and semantic edges invalidated by summaries."""
+        if not ids:
+            return
+        if not (settings.use_mock_provider or settings.channel_ready("embed")):
+            out["vector_refresh"] = {
+                "requested": len(ids),
+                "skipped": "embedding channel not configured",
+            }
+            return
+        emb = get_embed_provider(settings)
+        try:
+            conn.commit()
+            vc = await embed_content(conn, provider=emb, settings=settings, ids=ids, force=True)
+            await filter_intents(conn, provider=emb, settings=settings, ids=ids)
+            vi = await embed_intents(conn, provider=emb, settings=settings)
+            es = build_edges(conn, kinds=["semantic"])
+            out["vector_refresh"] = {
+                "requested": len(ids),
+                "content_written": vc.content_written,
+                "intents_written": vi.intent_written,
+                "semantic_edges": es.counts.get("semantic", 0),
+            }
+        except (ProviderError, RuntimeError, ValueError, sqlite3.Error) as exc:
+            conn.rollback()
+            out["vector_refresh"] = {"requested": len(ids), "error": str(exc)[:500]}
+        finally:
+            with contextlib.suppress(Exception):
+                await emb.aclose()
 
 
 # ---------------------------------------------------------------------------

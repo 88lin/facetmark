@@ -7,10 +7,17 @@
     "",
     "check-upstream-drift.sh re-fetches each path and compares. A mismatch does",
     "not mean the plugin is broken -- it means nobody has checked since the file",
-    "moved, and `npm run typecheck` is now checking against a stale contract."
+    "moved, and `npm run typecheck` is now checking against a stale contract.",
+    "",
+    "ref is an immutable upstream commit SHA whose file blobs match the entries",
+    "below (latest commit with all four pinned blobs before search.ts moved on",
+    "2026-11-28), rather than rolling main. Weekly checks verify that the vendored",
+    "stubs still match the pinned contract instead of failing on every upstream",
+    "edit. Bump ref, fetched and the blob SHAs together when re-deriving the stubs",
+    "against a newer release; KARAKEEP_REF / KARAKEEP_REPO still override ad hoc."
   ],
   "repo": "karakeep-app/karakeep",
-  "ref": "main",
+  "ref": "3685e39af3a86efcbc67cdab8d2b068dfb7357b1",
   "fetched": "2026-11-27",
   "files": {
     "packages/shared/search.ts": {

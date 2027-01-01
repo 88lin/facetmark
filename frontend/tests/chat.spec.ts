@@ -372,10 +372,12 @@ test("missing models lead to settings and deleting history requires confirmation
   const confirm = page.getByRole("dialog", { name: "删除这段对话？", exact: true });
   await confirm.getByRole("button", { name: "取消", exact: true }).click();
   expect(fixture.deleted).toHaveLength(0);
+  await expect(history.getByRole("button", { name: "删除对话：已保存的任务讨论", exact: true })).toBeFocused();
   await history.getByRole("button", { name: "删除对话：已保存的任务讨论", exact: true }).click();
   await confirm.getByRole("button", { name: "删除对话", exact: true }).click();
   await expect(confirm).toHaveCount(0);
   expect(fixture.deleted).toEqual(["saved-chat"]);
+  await expect.poll(() => page.evaluate(() => Boolean(document.activeElement && document.activeElement !== document.body))).toBe(true);
   await page.getByRole("button", { name: "设置 AI 连接", exact: true }).click();
   await expect(page.locator(".model-chat")).toBeVisible();
   expect(fixture.sent).toHaveLength(0);

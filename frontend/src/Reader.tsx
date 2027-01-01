@@ -243,7 +243,7 @@ export default function Reader({
   }, [selected]);
   useLayoutEffect(() => {
     setSourceExpanded(!longSource);
-  }, [selected, tab, longSource]);
+  }, [selected, longSource]);
   useLayoutEffect(() => {
     if (scroller.current) scroller.current.scrollTop = scrollPositions.current[tab] || 0;
   }, [tab]);

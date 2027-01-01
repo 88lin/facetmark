@@ -179,3 +179,27 @@ for (const [language, theme, width, height] of [
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: `screenshots/collection-review/model-profiles-${language}-${theme}-${width}.png`, animations: "disabled" });
 });
+
+test("profile rename and remove restore focus to a live control instead of body", async ({ page }) => {
+  await fixture(page);
+  const { profiles } = await enter(page);
+  const renameBtn = profiles.getByRole("button", { name: "重命名连接：本机深入阅读", exact: true });
+  await renameBtn.click();
+  await expect(profiles.getByLabel("新连接名称", { exact: true })).toBeVisible();
+  await profiles.getByLabel("新连接名称", { exact: true }).press("Escape");
+  await expect(renameBtn).toBeFocused();
+
+  await renameBtn.click();
+  await profiles.getByRole("button", { name: "取消重命名", exact: true }).click();
+  await expect(renameBtn).toBeFocused();
+
+  const removeBtn = profiles.getByRole("button", { name: "移除连接：日常摘要", exact: true });
+  await removeBtn.click();
+  await profiles.locator(".model-profile-confirm").getByRole("button", { name: "取消", exact: true }).click();
+  await expect(removeBtn).toBeFocused();
+
+  await removeBtn.click();
+  await profiles.getByRole("button", { name: "确认移除连接", exact: true }).click();
+  await expect(profiles.locator(".model-profile-info > strong")).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => Boolean(document.activeElement && document.activeElement !== document.body && document.activeElement.isConnected))).toBe(true);
+});
