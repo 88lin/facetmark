@@ -136,7 +136,13 @@ def test_chat_only_summarize_skips_embed_refresh_without_constructing_embed(monk
         assert accepted.status_code == 200, accepted.text
         job = _wait_job(client)
         assert job["state"] == "done", job
-        assert content_vector_hashes(state.conn) == {}
+        tables = {
+            row[0]
+            for row in state.conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+        assert "vec_content" not in tables
 
 
 def test_karakeep_pins_ref_is_immutable_commit_and_pins_intact():
