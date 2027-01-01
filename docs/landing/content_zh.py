@@ -289,93 +289,13 @@ ZH["index"] = {
     "app_cta": "\u4ece\u96f6\u5f00\u59cb\u4e0a\u624b \u2192",
     # --- extension
     "shot_label": "\u5728\u6d4f\u89c8\u5668\u91cc",
-    "shot_h2": "\u4e00\u4e2a\u53ea\u548c localhost \u8bf4\u8bdd\u7684\u6269\u5c55",
-    "shot_lede": (
-        "Manifest V3\u3002\u4e3b\u673a\u6743\u9650\u53ea\u6709 "
-        "<code>http://127.0.0.1:8787/*</code> \u548c "
-        "<code>http://localhost:8787/*</code>\u3002\u5b83\u53ea\u8bbf\u95ee\u4f60\u81ea\u5df1"
-        "\u7684\u673a\u5668\uff0c\u7528\u4e00\u4e2a\u914d\u5bf9\u4ee4\u724c\u63e1\u624b\uff0c"
-        "\u5e76\u4e14\u4ece\u4e0d\u5199\u4f60\u6d4f\u89c8\u5668\u7684\u4e66\u7b7e\u5e93\u3002"
-    ),
-    "shots": [
-        (
-            "assets/popup-mock.png",
-            "facetmark \u5f39\u7a97\u641c\u7d22\u7ed3\u679c",
-            "<b>\u5f39\u7a97\u3002</b>\u6bcf\u6761\u7ed3\u679c\u90fd\u5e26\u7740\u547d\u4e2d"
-            "\u5b83\u7684\u9762\uff0c\u800c\u540c\u4e00\u6b21\u4fdd\u5b58\u4f1a\u8bdd\u91cc"
-            "\u7684\u9875\u9762\u4f1a\u5355\u72ec\u6210\u4e00\u7ec4\uff0c\u4e0d\u6df7\u8fdb"
-            "\u6392\u540d\u3002\u8fd9\u4e2a\u753b\u6846\u8ddf\u7740\u4f60\u6b63\u5728\u770b"
-            "\u7684\u8fd9\u4e2a\u9875\u9762\u5207\u4e3b\u9898\u3002",
-        ),
-        (
-            "assets/options.png",
-            "facetmark \u8bbe\u7f6e\u9875",
-            "<b>\u8bbe\u7f6e\u9875\u3002</b>\u7aef\u70b9\u3001\u914d\u5bf9\u4ee4\u724c\u3001"
-            "\u4e00\u4e2a\u53ef\u9009\u7684\u7b2c\u4e8c\u901a\u9053\uff0c\u4e00\u4e2a\u6682"
-            "\u505c\u5f00\u5173\u3002\u56db\u4e2a\u5b57\u6bb5\uff0c\u6ca1\u6709\u8d26\u53f7"
-            "\u3002",
-        ),
-    ],
-    "shot_dark": (
-        "assets/popup-mock-dark.png",
-        "\u6df1\u8272\u6a21\u5f0f\u4e0b\u7684\u540c\u4e00\u4e2a\u5f39\u7a97",
-    ),
-    "shot_dark_opts": (
-        "assets/options-dark.png",
-        "\u6df1\u8272\u6a21\u5f0f\u4e0b\u7684\u540c\u4e00\u4e2a\u8bbe\u7f6e\u9875",
-    ),
-    "shot_legend": (
-        "\u7ed3\u679c\u884c\u4e0a\u7684\u6bcf\u4e2a\u6807\u8bb0\u662f\u4ec0\u4e48\u610f\u601d",
-        [
-            (
-                "chip",
-                "about",
-                "\u547d\u4e2d\u4e86<b>\u5185\u5bb9</b>\u9762\uff1a\u6b63\u6587\u7684"
-                "\u5411\u91cf\u3002\u552f\u4e00\u4e00\u4e2a\u9ed8\u8ba4\u5f00\u7740"
-                "\u7684\u9762\u3002",
-            ),
-            (
-                "chip",
-                "asked as",
-                "\u547d\u4e2d\u4e86<b>\u610f\u56fe</b>\u9762\uff1a\u4e3a\u8fd9\u4e2a"
-                "\u9875\u9762\u751f\u6210\u7684\u95ee\u53e5\u7684\u5411\u91cf\u3002"
-                "\u9ed8\u8ba4\u5173\u95ed\u3002",
-            ),
-            (
-                "chip",
-                "words",
-                "\u547d\u4e2d\u4e86<b>\u8bcd\u9762 \u00b7 \u5206\u8bcd</b>\u9762\uff1a"
-                "FTS5\uff0c\u6309\u8bcd\u5207\u3002\u9ed8\u8ba4\u5173\u95ed\u3002",
-            ),
-            (
-                "chip",
-                "substring",
-                "\u547d\u4e2d\u4e86<b>\u8bcd\u9762 \u00b7 \u4e09\u5143\u7ec4</b>\u9762"
-                "\uff1aFTS5\uff0c\u6309\u5b57\u7b26\u5207\u3002\u9ed8\u8ba4\u5173\u95ed"
-                "\u3002",
-            ),
-            (
-                "cold",
-                "cold",
-                "\u94fe\u63a5\u770b\u8d77\u6765\u5df2\u7ecf\u6b7b\u4e86\uff0c\u8fd9"
-                "\u4e00\u884c\u53ea\u964d\u6743\uff0c\u4e0d\u5220\u3002\u4e3a\u4ec0"
-                "\u4e48\uff0c\u95ee <code>facetmark health</code>\u3002",
-            ),
-            (
-                "group",
-                "saved around these",
-                "\u5355\u72ec\u7684\u7b2c\u4e8c\u7ec4\uff0c\u6cbf\u4f1a\u8bdd\u8fb9"
-                "\u548c\u8bed\u4e49\u8fb9\u8d70\u4e00\u8df3\u5f97\u5230\u3002\u6c38"
-                "\u8fdc\u4e0d\u6df7\u8fdb\u4e0a\u9762\u7684\u6392\u540d\u3002",
-            ),
-        ],
-    ),
-    "shot_note": (
-        "\u8fd9\u4e9b\u662f\u7528 mock \u6570\u636e\u6e32\u67d3\u7684\u754c\u9762\u9884"
-        "\u89c8\uff0c\u4e0d\u662f\u771f\u5b9e\u5e93\u7684\u622a\u56fe \u2014\u2014 \u771f\u7684"
-        "\u622a\u4e00\u5f20\uff0c\u7b49\u4e8e\u628a\u67d0\u4e2a\u4eba\u7684\u6d4f\u89c8\u5386"
-        "\u53f2\u8d34\u5230\u516c\u5f00\u7f51\u9875\u4e0a\u3002"
-    ),
+    "shot_h2": "趁页面还开着，记下为什么收藏",
+    "shot_lede": "Chromium 扩展与本机服务配对后，可只保存链接，也可以一起保存正文。后台读取排队页面需要另行授予站点权限。",
+    "shots": [["assets/popup-mock.png", "保存操作与关键词结果", "<b>弹窗</b>　可写下能搜到的个人笔记。用上下键选择结果，按回车打开。"], ["assets/options.png", "本机服务与页面读取设置", "<b>设置</b>　检查服务连接、暂停正文读取，或确认上次的保存结果。"]],
+    "shot_dark": ["assets/popup-mock-dark.png", "深色弹窗"],
+    "shot_dark_opts": ["assets/options-dark.png", "深色设置页"],
+    "shot_legend": ["保存到哪里", [["chip", "链接", "网址和标题保存在 Facetmark 书库。"], ["chip", "正文", "提取当前页面中的文字，供稍后阅读。保存前请检查登录后的私人内容。"], ["group", "笔记", "收藏理由存入个人笔记，不随共享文件夹同步。"]]],
+    "shot_note": "图为开发版在 Chromium 中使用合成数据的实拍。已发布版的功能和布局可能有所不同。",
     "meas_label": "\u8bc1\u636e",
     "meas_h2": "检索默认值是怎么选的",
     "meas_lede": "W1 用同一个书签库的 479 条查询比较不同组合。这里的召回率只代表这次实验。",
@@ -2701,7 +2621,7 @@ ZH["meta"]["integrations"] = (
 ZH["webui"] = {
     "h1": "应用使用指南",
     "lede": (
-        "在浅色光感瓷釉与深色黑曜玻璃双主题下检索书签：支持 J/K 无缝连续预览、交互式 SVG 记忆关系星图、"
+        "用关键词搜书签，打开阅读器后可用 J/K 切换文章，也能查看相关收藏。支持 "
         "Ctrl+Shift+P 快捷命令中心与 Ctrl+B 一键收放目录栏。"
     ),
     "toc_title": "本页目录",

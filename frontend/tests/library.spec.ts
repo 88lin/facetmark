@@ -174,7 +174,7 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
 });
 
-test("create and edit preserve literal folder names and tags after reload", async ({ page, library }) => {
+test("save a searchable reason and preserve literal folder names and tags after reload", async ({ page, request, library }) => {
   const token = marker();
   const original = {
     url: `https://library-ui.example/${token}`,
@@ -187,6 +187,8 @@ test("create and edit preserve literal folder names and tags after reload", asyn
   const create = page.getByRole("dialog", { name: "新增收藏", exact: true });
   await create.getByLabel("收藏网址", { exact: true }).fill(original.url);
   await create.getByLabel("收藏标题", { exact: true }).fill(original.title);
+  const reason = marker();
+  await create.getByLabel("为什么收藏？", { exact: true }).fill(reason);
   await chooseFolder(create, "收藏文件夹", original.folder);
   for (const tag of original.tags) await addTag(create, tag);
   await addTag(create, original.tags[0]);
@@ -201,8 +203,10 @@ test("create and edit preserve literal folder names and tags after reload", asyn
   library.remember(record.bookmark_id);
   await expect(create).toHaveCount(0);
   expect(await library.read(record.bookmark_id)).toMatchObject(original);
+  const note = await request.get(`/admin/library/bookmarks/${record.bookmark_id}/note`, { headers: library.headers });
+  expect(await note.json()).toMatchObject({ note: reason, revision: 1 });
 
-  await search(page, token, 1);
+  await search(page, reason, 1);
   await row(page, record.bookmark_id).locator(".bookmark-preview").click();
   await page.getByRole("button", { name: "编辑", exact: true }).click();
   const edit = page.getByRole("dialog", { name: "编辑收藏", exact: true });

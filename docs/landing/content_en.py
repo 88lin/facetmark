@@ -300,85 +300,13 @@ EN = {
         "app_cta": "Start from nothing \u2192",
         # --- extension
         "shot_label": "In the browser",
-        "shot_h2": "An extension that talks to localhost and nothing else",
-        "shot_lede": (
-            "Manifest V3. Host permissions are "
-            "<code>http://127.0.0.1:8787/*</code> and "
-            "<code>http://localhost:8787/*</code>. It reaches your own "
-            "machine, pairs with a token, and never writes to your browser's "
-            "bookmark store."
-        ),
-        "shots": [
-            (
-                "assets/popup-mock.png",
-                "facetmark popup showing grouped results",
-                "<b>Popup.</b> Every result carries the facets that matched, "
-                "and pages you saved in the same session arrive as their own "
-                "group rather than shuffled into the ranking. This frame "
-                "follows the theme of the page you are reading.",
-            ),
-            (
-                "assets/options.png",
-                "facetmark options page",
-                "<b>Options.</b> Endpoint, pairing token, an optional second "
-                "channel, and a pause switch. Four fields, no account.",
-            ),
-        ],
-        "shot_dark": (
-            "assets/popup-mock-dark.png",
-            "the same popup in dark mode",
-        ),
-        "shot_dark_opts": (
-            "assets/options-dark.png",
-            "the same options page in dark mode",
-        ),
-        "shot_legend": (
-            "What the markers on a row mean",
-            [
-                (
-                    "chip",
-                    "about",
-                    "the <b>content</b> facet matched: a vector over the page "
-                    "body. The one facet that is on by default.",
-                ),
-                (
-                    "chip",
-                    "asked as",
-                    "the <b>intent</b> facet matched: vectors over questions "
-                    "generated for the page. Off by default.",
-                ),
-                (
-                    "chip",
-                    "words",
-                    "the <b>lexical \u00b7 segments</b> facet matched: FTS5 "
-                    "over words. Off by default.",
-                ),
-                (
-                    "chip",
-                    "substring",
-                    "the <b>lexical \u00b7 trigram</b> facet matched: FTS5 "
-                    "over characters. Off by default.",
-                ),
-                (
-                    "cold",
-                    "cold",
-                    "the link looks dead, so the row is demoted rather than "
-                    "removed. <code>facetmark health</code> says why.",
-                ),
-                (
-                    "group",
-                    "saved around these",
-                    "a second group, from one hop over session and semantic "
-                    "edges. Never mixed into the ranking above it.",
-                ),
-            ],
-        ),
-        "shot_note": (
-            "These are UI previews rendered against mock data, not screenshots "
-            "of a real library \u2014 a real one would put somebody's browsing "
-            "history on a public page."
-        ),
-        # --- measured
+        "shot_h2": "Save a page while it’s open",
+        "shot_lede": "The Chromium extension pairs with your local service. Save the link or include page text. Background reading of queued pages needs extra site permissions.",
+        "shots": [["assets/popup-mock.png", "Save controls and keyword matches", "<b>Popup.</b> Add a searchable note, or use ↑ and ↓ to pick a result and Enter to open it."], ["assets/options.png", "Local service and page reading options", "<b>Options.</b> Check the connection, pause page reading or confirm a pending save."]],
+        "shot_dark": ["assets/popup-mock-dark.png", "Popup in dark mode"],
+        "shot_dark_opts": ["assets/options-dark.png", "Options in dark mode"],
+        "shot_legend": ["What gets saved", [["chip", "Link", "Save the URL and title to your Facetmark library."], ["chip", "Text", "Capture text from the open page for later reading. Check private pages before saving."], ["group", "Note", "Your reason stays with the reading note. Shared-folder sync leaves it out."]]],
+        "shot_note": "Development builds shown with synthetic data in Chromium. Features and layout may differ in the latest release.",
         "meas_label": "Evidence",
         "meas_h2": "What changed after testing",
         "meas_lede": "W1 compared retrieval strategies on 479 queries from one library. These results describe that experiment.",
@@ -3100,7 +3028,7 @@ EN["webui"] = {
     "h1": "Using the app",
     "lede": (
         "Search, read continuously with J/K, explore the interactive SVG relation graph, jump anywhere with "
-        "the Ctrl+Shift+P command palette, or collapse the sidebar (Ctrl+B) in Porcelain Light and Obsidian Dark."
+        "the Ctrl+Shift+P command palette, or collapse the sidebar (Ctrl+B) in light or dark mode."
     ),
     "toc_title": "On this page",
     "sections": [
