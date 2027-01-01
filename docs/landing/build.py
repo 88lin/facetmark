@@ -898,86 +898,35 @@ def _shot(item: tuple, dark: tuple | None = None) -> str:
 
 
 def hero_workbench(z: bool) -> str:
-    """Live interactive Facetmark workbench collage for the dealt collage hero."""
-    modes = (
-        [
-            ("semantic", "语义描述", "让应用在断网时也能搜索", [
-                ("sqlite-vec: 本地向量索引笔记", "alexgarcia.xyz · 内容面", "0.94", "正文提及在单文件 SQLite 中嵌入 1536 维向量，无需独立服务即可完成离线语义检索。"),
-                ("Local-first software: You own your data", "inkandswitch.com · 内容面", "0.89", "系统论述本地优先软件架构：离线可读可搜，云端仅作可选同步介质。"),
-                ("FTS5 Trigram 中文无分词检索实战", "sqlite.org · 词面", "0.81", "通过字符三元组索引解决中英文混排与报错堆栈的精确子串定位。"),
-            ]),
-            ("keyword", "关键词", "domain:github.com sqlite-vec", [
-                ("asg017/sqlite-vec · Vector search SQLite", "github.com · 词面", "0.98", "零依赖 C 扩展，在单个 SQLite 文件内执行余弦相似度与 KNN 查询。"),
-                ("88lin/facetmark · 本地优先书签检索", "github.com · 词面", "0.95", "支持浏览器只读导入、多面检索、AI 摘要阅读与 13 工具 MCP 服务。"),
-                ("simonw/llm · CLI utility for LLMs", "github.com · 词面", "0.79", "将嵌入向量与对话记录全部写入本地 SQLite，方便回溯与二次过滤。"),
-            ]),
-            ("session", "保存批次", "上个月收藏的数据库文章", [
-                ("Evaluating pgvector HNSW vs IVFFlat", "jkatz05.com · 会话批次", "同批次", "与 sqlite-vec 笔记在同一晚 22:14 连续收藏，属于向量数据库选型调研。"),
-                ("SQLite WAL 模式并发读写的边界条件", "sqlite.org · 会话批次", "同批次", "同一次浏览会话保存，解释桌面端读写并发与锁等待处理。"),
-                ("Hybrid Search RRF 融合消融实验记录", "facetmark · 关联图", "一跳扩展", "通过语义边与会话边一跳扩展发现，单独分组展示不污染主排名。"),
-            ]),
-        ]
-        if z
-        else [
-            ("semantic", "By idea", "search that works without a connection", [
-                ("sqlite-vec: local vector search notes", "alexgarcia.xyz · content", "0.94", "Embeds 1536-dim vectors right inside a single SQLite file for offline semantic recall."),
-                ("Local-first software: You own your data", "inkandswitch.com · content", "0.89", "Explains local-first architecture where your data stays searchable on your own machine."),
-                ("SQLite FTS5 Trigram substring matching", "sqlite.org · lexical", "0.81", "Character trigrams for exact identifiers, stack traces, and CJK substrings."),
-            ]),
-            ("keyword", "By words", "domain:github.com sqlite-vec", [
-                ("asg017/sqlite-vec · Vector search SQLite", "github.com · lexical", "0.98", "Zero-dependency C extension for fast cosine similarity inside SQLite."),
-                ("88lin/facetmark · Local-first bookmark search", "github.com · lexical", "0.95", "Read-only browser import, faceted recall, AI reading summaries, and 13-tool MCP hub."),
-                ("simonw/llm · CLI utility for LLMs", "github.com · lexical", "0.79", "Stores embeddings and logs in local SQLite for inspectable personal workflows."),
-            ]),
-            ("session", "By session", "database articles saved last month", [
-                ("Evaluating pgvector HNSW vs IVFFlat", "jkatz05.com · session", "batch", "Saved in the same 22:14 research session alongside your sqlite-vec notes."),
-                ("SQLite WAL concurrency boundaries", "sqlite.org · session", "batch", "Saved in the same sitting; covers local desktop read/write concurrency."),
-                ("Hybrid RRF fusion ablation notes", "facetmark · 1-hop graph", "linked", "Surfaced via 1-hop session & semantic edges in a separate group."),
-            ]),
-        ]
+    """A local substring search over three fictional reading notes."""
+    examples = [
+        ("夜车", "通往北方的慢旅行", "journeys.example", "周五下班后搭夜车，早上七点到海边看日出。"),
+        ("月台", "旧车站摄影地图", "atlas.example", "西侧月台下午四点有斜射光，记得带长焦镜头。"),
+        ("海边", "沿海步道开放日历", "trails.example", "海边这段步道只在退潮时开放，出发前查潮汐。"),
+    ] if z else [
+        ("night train", "The slow route north", "journeys.example", "Catch the Friday night train after work. Arrive at the coast in time for sunrise."),
+        ("platform", "A photographer’s station map", "atlas.example", "Take the long lens. Light hits the west platform at four in the afternoon."),
+        ("coast", "Walking the tidal path", "trails.example", "The coast path opens at low tide. Check the tide tables before leaving."),
+    ]
+    label = "试搜示例笔记" if z else "Search sample notes"
+    clear = "全部" if z else "All"
+    empty = "没找到这条线索，试试上方的示例词。" if z else "No match. Try a sample word above."
+    choices = "".join(f'<button type="button" data-clue="{word}">{word}</button>' for word, *_ in examples)
+    rows = "".join(
+        f'<li><small>{host}</small><strong>{title}</strong><p>{note}</p></li>'
+        for _, title, host, note in examples
     )
-    tabs_html = "".join(
-        f'<button type="button" class="wb-tab{" is-on" if idx == 0 else ""}" '
-        f'data-wb-tab="{mid}" aria-pressed="{"true" if idx == 0 else "false"}">{esc(label)}</button>'
-        for idx, (mid, label, _, _) in enumerate(modes)
-    )
-    panels_html = []
-    for idx, (mid, _label, query, rows) in enumerate(modes):
-        hidden = "" if idx == 0 else " hidden"
-        row_items = []
-        for ridx, (rtitle, rmeta, rscore, rsum) in enumerate(rows):
-            sel = " is-selected" if ridx == 0 else ""
-            row_items.append(
-                f'<button type="button" class="wb-row{sel}" data-wb-row '
-                f'data-wb-title="{html.escape(rtitle, quote=True)}" '
-                f'data-wb-meta="{html.escape(rmeta, quote=True)}" '
-                f'data-wb-summary="{html.escape(rsum, quote=True)}">'
-                f'<span class="wb-row-main"><b>{esc(rtitle)}</b><small>{esc(rmeta)}</small></span>'
-                f'<span class="wb-score">{esc(rscore)}</span></button>'
-            )
-        panels_html.append(
-            f'<div class="wb-panel" data-wb-panel="{mid}"{hidden}>'
-            f'<div class="wb-query"><span class="wb-q-mark" aria-hidden="true">/</span>'
-            f'<span class="wb-q-text">{esc(query)}</span></div>'
-            f'<div class="wb-rows">{"".join(row_items)}</div></div>'
-        )
-    first_row = modes[0][3][0]
-    card_tag = "AI 摘要 · 原文线索" if z else "AI Summary · Source"
     return (
-        '<div class="hero-art" data-wb-root>'
-        '<div class="wb-win">'
-        '<div class="wb-bar">'
-        '<span class="wb-brand">facetmark</span>'
-        f'<div class="wb-tabs" role="tablist">{tabs_html}</div>'
-        '</div>'
-        f'<div class="wb-body">{"".join(panels_html)}</div>'
-        '</div>'
-        '<div class="wb-float">'
-        f'<div class="wb-float-head"><span class="wb-float-tag">{esc(card_tag)}</span>'
-        f'<span class="wb-float-meta" data-wb-out-meta>{esc(first_row[1])}</span></div>'
-        f'<h3 class="wb-float-title" data-wb-out-title>{esc(first_row[0])}</h3>'
-        f'<p class="wb-float-sum" data-wb-out-summary>{esc(first_row[3])}</p>'
-        '</div></div>'
+        '<section class="sample" data-sample aria-labelledby="sample-label">'
+        f'<label id="sample-label" for="sample-query">{label}</label>'
+        '<div class="sample-paper"><div class="sample-search">'
+        '<svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" '
+        'fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>'
+        f'<input id="sample-query" type="search" value="{examples[0][0]}" maxlength="80" '
+        'autocomplete="off" spellcheck="false" aria-controls="sample-results" disabled></div>'
+        f'<div class="sample-choices" hidden>{choices}<button type="button" data-clue="">{clear}</button></div>'
+        f'<ul id="sample-results" aria-live="polite">{rows}</ul><p role="status" hidden>{empty}</p>'
+        '</div></section>'
     )
 
 
@@ -988,8 +937,8 @@ def page_index(t: dict) -> str:
     suffix = ".zh.html" if z else ".html"
     o: list[str] = ['<main id="main">']
 
-    # ---- 00 hero: dealt `collage` split (left copy + right live workbench) -
-    o.append('<section class="hero hero--collage"><div class="hero-inner">')
+    # ---- 00 hero: product and searchable sample notes -
+    o.append('<section class="hero"><div class="hero-inner">')
     o.append('<div class="hero-copy">')
     o.append(f"<h1>{i['h1']}</h1>")
     o.append(f'<p class="lede">{i["lede"]}</p>')
@@ -1303,6 +1252,8 @@ def page_doc(t: dict, key: str) -> str:
     # Spacious centered editorial canvas + always-visible lightweight right-edge TOC rail
     o.append('<div class="wrap doc-shell-wrap"><div class="doc doc-editorial">')
     o.append("<article>")
+    search_label = "查找本页章节" if z else "Find a section"
+    no_results = "没有匹配章节" if z else "No matching sections"
     for idx, (sid, title, blocks) in enumerate(d["sections"], 1):
         companion = GUIDE_COMPANIONS.get(sid) if key == "guide" else None
         back = ""
@@ -1337,7 +1288,9 @@ def page_doc(t: dict, key: str) -> str:
     o.append(
         f'<aside class="toc toc-rail"><details open>'
         f'<summary><span>{esc(d["toc_title"])}</span>'
-        f'<span class="toc-count">{len(d["sections"])}</span></summary><ol>'
+        f'<span class="toc-count">{len(d["sections"])}</span></summary>'
+        f'<input class="toc-search" type="search" aria-label="{search_label}" placeholder="{search_label}" hidden>'
+        f'<p class="toc-empty" role="status" hidden>{no_results}</p><ol>'
     )
     for idx, (sid, title, _) in enumerate(d["sections"], 1):
         o.append(f'<li><a href="#{sid}"><span class="toc-n">{idx:02d}</span><span>{esc(title)}</span></a></li>')

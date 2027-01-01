@@ -107,12 +107,10 @@ ZH = {
 
 ZH["index"] = {
     "kicker": "\u672c\u5730\u4f18\u5148\u7684\u4e66\u7b7e\u68c0\u7d22",
-    "h1": "只记得一点，<br><em>也能找到那一篇。</em>",
-    "lede": (
-        "把浏览器里的书签变成可搜索的个人资料库。用关键词、内容描述或保存时间找回页面，再顺着来源继续阅读。数据保存在你运行 facetmark 的电脑或服务器上。"
-    ),
+    "h1": "想起一句话，<br><em>找回那一页。</em>",
+    "lede": "把书签和随手记下的理由留在自己的资料库。用标题、笔记或存过的正文找回网页，关键词搜索无需配置 AI。",
     "cta": [("开始使用", "quickstart.zh.html", True), ("了解应用界面", "webui.zh.html", False)],
-    "chips": [("运行环境", "Python 3.10+"), ("存储", "SQLite"), ("开源许可", "MIT")],
+    "chips": [("命令行", "Python 3.10+"), ("存储", "SQLite"), ("开源许可", "MIT")],
     "term_title": "facetmark demo --size 60",
     "term_note": (
         "\u8fd9\u662f <code>facetmark demo</code> \u7684\u771f\u5b9e\u8f93\u51fa\uff0c\u5b83"
@@ -182,8 +180,7 @@ ZH["index"] = {
         ),
         (
             '<b>\u5185\u5bb9\u9762</b><br><span class="tiny">\u7a20\u5bc6\u5411\u91cf</span>',
-            "\u9875\u9762\u6b63\u6587\u62bd\u53d6\u540e\u7684\u5d4c\u5165\uff0c\u4e0d\u662f"
-            "\u6807\u9898\u7684\u3002",
+            "由标题、摘要、上下文和截取的正文构成。个人笔记不进入向量。",
             "\u6362\u8bf4\u6cd5\u3002\u8bcd\u5fd8\u4e86\u3001\u610f\u601d\u8fd8\u5728\u7684"
             "\u90a3\u79cd\u3002",
             '<span class="badge pass">\u5f00</span><br>'
@@ -380,20 +377,15 @@ ZH["index"] = {
         "\u53f2\u8d34\u5230\u516c\u5f00\u7f51\u9875\u4e0a\u3002"
     ),
     "meas_label": "\u8bc1\u636e",
-    "meas_h2": "\u56db\u4e2a\u529f\u80fd\u88ab\u5b9e\u6d4b\uff0c\u56db\u4e2a\u90fd\u8f93\u4e86\u3002\u5b83\u4eec\u73b0\u5728\u662f\u5173\u7684\u3002",
-    "meas_lede": (
-        "\u8fd9\u4e2a\u9879\u76ee\u6709\u610f\u601d\u7684\u90e8\u5206\u4e0d\u662f\u90a3\u4e9b"
-        "\u6210\u529f\u7684\u529f\u80fd\uff0c\u800c\u662f\u90a3\u4e9b\u5199\u5b8c\u4e86\u3001"
-        "\u9884\u6ce8\u518c\u4e86\u3001\u6d4b\u5b8c\u4e86\u3001\u7136\u540e\u88ab\u5173\u6389"
-        "\u7684 \u2014\u2014 \u5305\u62ec\u4e00\u4e2a\u5df2\u7ecf\u53d1\u51fa\u53bb\u7684\u3002"
-    ),
+    "meas_h2": "检索默认值是怎么选的",
+    "meas_lede": "W1 用同一个书签库的 479 条查询比较不同组合。这里的召回率只代表这次实验。",
     "meas_stats": [
         (
             "0.643",
             "479 \u6761\u771f\u5b9e\u67e5\u8be2\u3001\u5355\u4e00\u4e2a\u9762\u7684 Recall@5",
             "good",
         ),
-        ("\u22125.4pp", "\u56db\u4e2a\u9762\u5168\u6253\u5f00\u7684\u4ee3\u4ef7", "bad"),
+        ("\u22125.4pp", "A 到 B 加入两路关键词后的变化", "bad"),
         (
             "\u221218.83pp",
             "\u5df2\u7ecf\u53d1\u51fa\u53bb\u7684\u60c5\u666f\u95e8\u7684\u4ee3\u4ef7",
@@ -407,25 +399,7 @@ ZH["index"] = {
         ("<b>C</b> \u56db\u4e2a\u9762\u5168\u4e0a", "0.635", 63.5, False),
         ("<b>D</b> \uff0b\u4e0a\u4e0b\u6587\uff0b\u56fe", "0.639", 63.9, False),
     ],
-    "meas_body": (
-        "<p>\u4e09\u6761\u6807\u51c6\u5728\u8dd1\u4e4b\u524d\u5c31\u5199\u597d\u4e86\u3002"
-        "\u4e09\u6761\u5168\u6ca1\u8fbe\u5230\u3002\u878d\u5408\u4ed8\u51fa\u4e86 5.4 \u4e2a"
-        "\u767e\u5206\u70b9\u7684 Recall@5\uff0c\u5e76\u4e14\u628a\u67e5\u8be2\u53d8\u6162"
-        "\u4e86 3.5 \u500d \u2014\u2014 p50 \u4ece 148 ms \u5230 526 ms\u3002\u56db\u9762"
-        "\u878d\u5408\u7684\u9ed8\u8ba4\u5f53\u5929\u5c31\u64a4\u4e86\u3002</p>"
-        "<p>\u90a3\u4e00\u8f6e\u91cc\u6d3b\u4e0b\u6765\u4e24\u4e2a\uff0c\u73b0\u5728\u90fd"
-        "\u5728\u8dd1\uff1a\u56fe\u6269\u5c55\u4f5c\u4e3a\u5355\u72ec\u4e00\u7ec4\u8fd4\u56de"
-        "\uff08+2.09pp\uff0c10 \u80dc 0 \u8d1f\uff0cp=0.0019\uff09\uff0c\u4ee5\u53ca\u91cd"
-        "\u6392\u5bf9 Recall@1 \u7684\u63d0\u5347\uff08+4.80pp\uff0cCI95 [+1.46, +8.35]"
-        "\uff09\u3002</p>"
-        "<p>\u7136\u540e\u662f\u60c5\u666f\u95e8\u3002\u5b83\u5728\u81ea\u5df1\u7684 holdout "
-        "\u4e0a\u8d62\u4e86\uff08+3.09pp\uff0c19 \u80dc 0 \u8d1f\uff0cp=3.8e\u22126\uff09"
-        "\u5e76\u4e14\u53d1\u4e86\u51fa\u53bb\u3002\u4e4b\u540e\u53e6\u5efa\u7684 361 \u6761"
-        "\u63a2\u9488\u96c6\u95ee\u4e86\u53e6\u4e00\u4e2a\u95ee\u9898 \u2014\u2014 \u5b83\u5728"
-        "<em>\u4e0d\u8be5</em>\u89e6\u53d1\u7684\u67e5\u8be2\u4e0a\u89e6\u53d1\u4e86\u4f1a"
-        "\u600e\u6837\uff1f\u7b54\u6848\u662f <b>\u221218.83pp</b>\uff0c3 \u80dc 71 \u8d1f"
-        "\u3002\u9ed8\u8ba4\u56de\u6eda\u4e86\u3002</p>"
-    ),
+    "meas_body": "<p>内容向量 A 的 Recall@5 为 0.643。加入两路关键词的 B 降到 0.589，加入意图的 C 回到 0.635。A 与 C 的中位延迟分别为 148 和 526 毫秒。</p><p>当前默认语义搜索使用内容向量和冷链接衰减，关联结果单独展示。重排仅在选用相应配置时启用。日常关键词检索仍可独立使用。</p>",
     "meas_cta": "\u770b\u5b8c\u6574\u7684\u4e5d\u4e2a\u7ed3\u679c \u2192",
     "qs_label": "\u5feb\u901f\u5f00\u59cb",
     "qs_h2": "先跑通，再逐步完善你的库",
@@ -528,8 +502,7 @@ ZH["index"] = {
         ),
         (
             "为什么默认只开一个面？",
-            "<p>因为四面融合在 479 条真实查询上被测了，结果比单独用内容面<em>低</em> 5.4 个百分点的 Recall@5，延迟还高 3.5 倍。</p><p>机制也写下来了：平权重的 RRF "
-            "下，两个弱面碰巧的一致（0.0279）能投赢一个强面的确定（0.0164）。四个面都还在，都还有测试。<code>--config C</code> 一下就全打开了，你可以自己看。</p>",
+            "<p>W1 中内容向量的 Recall@5 为 0.643，四路融合为 0.635。后者的中位延迟从 148 毫秒增加到了 526 毫秒。可用 <code>--config C</code> 对比四路融合。</p>",
         ),
         (
             "适合用来做什么？",
@@ -1199,7 +1172,7 @@ ZH["guide"] = {
                 (
                     "p",
                     "选中的每个面各返回最多 <code>CANDIDATES_PER_FACET</code> 条候选。RRF 按 <code>sum_f w_f / (k + rank_f)</code> "
-                    "合并，<code>k = 60</code>。然后按顺序跑上下文、衰减、重排；一跳图扩展作为<em>单独一组</em>返回 —— "
+                    "合并，<code>k = 60</code>。上下文、衰减和重排按配置启用，一跳图扩展作为<em>单独一组</em>返回 —— "
                     "不混进排名，因为当初测的就是它作为“补充”的效果，不是“替代”。",
                 ),
                 (
@@ -2339,7 +2312,7 @@ ZH["measured"] = {
                 ),
                 (
                     "p",
-                    "融合付出了 <b>5.4pp</b> 的 Recall@5，并且慢了 <b>3.5 倍</b>。A 档分类型看：内容型 <b>0.959</b>、模糊型 <b>0.706</b>、情景型 "
+                    "从 A 到 B 的 Recall@5 下降了 <b>5.43 个百分点</b>。C 为 0.635，中位延迟约为 A 的 <b>3.5 倍</b>。A 档分类型看：内容型 <b>0.959</b>、模糊型 <b>0.706</b>、情景型 "
                     "<b>0.279</b>。",
                 ),
                 ("h3", "它为什么输"),
@@ -2360,7 +2333,7 @@ ZH["measured"] = {
                             "9 ms",
                         ],
                         [
-                            "重排，对 Recall@1",
+                            "实验重排，对 Recall@1",
                             "<b>+4.80pp</b> CI95 [+1.46, +8.35]",
                             "45 / 22",
                             "0.0067",
@@ -2370,7 +2343,7 @@ ZH["measured"] = {
                 ),
                 (
                     "p",
-                    "两个都发了出去。注意图扩展只在作为<em>补充</em>时成立 —— 单独成组返回，不合进排名。",
+                    "默认启用图扩展，结果单独成组。重排可选，默认关闭。",
                 ),
             ],
         ),

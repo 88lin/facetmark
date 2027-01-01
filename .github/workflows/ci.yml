@@ -133,6 +133,21 @@ jobs:
       - name: browser
         working-directory: frontend
         run: npx playwright install --with-deps chromium
+      - name: Review the public site and capture the synthetic workbench
+        run: |
+          python docs/landing/build.py
+          python scripts/stage_pages.py artifacts/pages/facetmark
+          cd frontend
+          npx playwright test --config site.config.ts
+      - name: Keep rendered documentation and visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-site-review
+          path: |
+            docs/landing/*.html
+            artifacts/review/*.png
+          retention-days: 7
       - name: drive the shipped workbench
         working-directory: frontend
         run: npm test

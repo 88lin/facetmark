@@ -114,14 +114,10 @@ EN = {
     # ----------------------------------------------------------------- index
     "index": {
         "kicker": "Local-first bookmark retrieval",
-        "h1": "Good things you saved.<br><em>Find them again.</em>",
-        "lede": (
-            "Turn your browser bookmarks into a searchable personal library. Search by keywords, describe what "
-            "you remember, or browse by date. Your library lives on the computer or server where you run "
-            "facetmark."
-        ),
+        "h1": "Find the page<br><em>you meant to keep.</em>",
+        "lede": "Keep bookmarks and notes in your own library. Search a phrase from a saved page or your own words, even without an AI account.",
         "cta": [("Get started", "quickstart.html", True), ("Explore the app", "webui.html", False)],
-        "chips": [("Requires", "Python 3.10+"), ("Storage", "SQLite"), ("License", "MIT")],
+        "chips": [("CLI", "Python 3.10+"), ("Storage", "SQLite"), ("License", "MIT")],
         "term_title": "facetmark demo --size 60",
         "term_note": (
             "Real output from <code>facetmark demo</code>, which builds a "
@@ -192,7 +188,7 @@ EN = {
             ),
             (
                 '<b>Content</b><br><span class="tiny">dense vector</span>',
-                "An embedding of the extracted page body, not the title.",
+                "Title, summary, context and a body excerpt. Personal notes stay out of vectors.",
                 "Paraphrase. The idea you remember when the words are gone.",
                 '<span class="badge pass">on</span><br><span class="tiny">W1 winner, 0.643</span>',
             ),
@@ -384,16 +380,11 @@ EN = {
         ),
         # --- measured
         "meas_label": "Evidence",
-        "meas_h2": "Four features were measured and lost. They are off.",
-        "meas_lede": (
-            "The interesting part of this project is not the features that "
-            "worked. It is the ones that were built, pre-registered, "
-            "measured, and then turned off \u2014 including one that had "
-            "already shipped."
-        ),
+        "meas_h2": "What changed after testing",
+        "meas_lede": "W1 compared retrieval strategies on 479 queries from one library. These results describe that experiment.",
         "meas_stats": [
             ("0.643", "Recall@5 on 479 real queries, one facet", "good"),
-            ("\u22125.4pp", "what turning on all four facets cost", "bad"),
+            ("\u22125.4pp", "change from A to B after adding lexical signals", "bad"),
             ("\u221218.83pp", "what the shipped episodic gate cost", "bad"),
         ],
         "meas_bars_title": "W1 \u00b7 Recall@5 by rung, 479 queries, one real library",
@@ -403,22 +394,7 @@ EN = {
             ("<b>C</b> all four facets", "0.635", 63.5, False),
             ("<b>D</b> + context + graph", "0.639", 63.9, False),
         ],
-        "meas_body": (
-            "<p>Three criteria were registered before the run. All three "
-            "failed. Fusion cost 5.4 percentage points of Recall@5 and made "
-            "queries 3.5\u00d7 slower \u2014 148 ms at p50 became 526 ms. The "
-            "four-facet default was withdrawn the same day.</p>"
-            "<p>Two things did survive that run and are shipped: graph "
-            "expansion as a separate result group (+2.09pp, 10 wins, 0 "
-            "losses, p=0.0019) and the reranker on Recall@1 (+4.80pp, CI95 "
-            "[+1.46, +8.35]).</p>"
-            "<p>Then there is the episodic gate. It won its holdout "
-            "(+3.09pp, 19 wins, 0 losses, p=3.8e\u22126) and shipped. A "
-            "361-query probe set built afterwards to ask what it does when it "
-            "fires on the <em>wrong</em> query answered "
-            "<b>\u221218.83pp</b>, 3 wins against 71 losses. The default was "
-            "reverted.</p>"
-        ),
+        "meas_body": "<p>Recall@5 was 0.643 with content vectors (A), 0.589 after adding lexical signals (B), and 0.635 with all four signals (C). Median latency was 148 ms for A and 526 ms for C.</p><p>The semantic default uses content vectors and cold-link decay, with graph results shown separately. Reranking is optional. Keyword search works independently.</p>",
         "meas_cta": "Read all nine results \u2192",
         # --- quickstart
         "qs_label": "Quickstart",
@@ -538,11 +514,7 @@ EN = {
             ),
             (
                 "Why is the default only using one facet?",
-                "<p>Because four-facet fusion was measured on 479 real queries and came out 5.4 points of Recall@5 "
-                "<em>behind</em> the content facet on its own, at 3.5× the latency.</p><p>The mechanism is written "
-                "up: flat-weight RRF lets a coincidence on two weak facets (0.0279) outvote confidence on one strong "
-                "facet (0.0164). The facets still exist and are still tested. <code>--config C</code> turns them all "
-                "on if you want to see it for yourself.</p>",
+                "<p>On W1, Recall@5 was 0.643 for content vectors and 0.635 for four-way fusion. Median latency rose from 148 to 526 ms. Compare the latter with <code>--config C</code>.</p>",
             ),
             (
                 "Who is it for?",
@@ -1328,7 +1300,7 @@ EN["guide"] = {
                 (
                     "p",
                     "Selected facets each return up to <code>CANDIDATES_PER_FACET</code> hits. Reciprocal rank fusion "
-                    "combines them as <code>sum_f w_f / (k + rank_f)</code> with <code>k = 60</code>. Then context, "
+                    "combines them as <code>sum_f w_f / (k + rank_f)</code> with <code>k = 60</code>. When enabled, context, "
                     "decay and rerank run in that order, and one-hop graph expansion is returned as a <em>separate "
                     "group</em> — not mixed into the ranking, because it was measured as an addition, not a "
                     "replacement.",
@@ -2663,7 +2635,7 @@ EN["measured"] = {
                 ),
                 (
                     "p",
-                    "Fusion cost <b>5.4pp</b> of Recall@5 and made queries <b>3.5×</b> slower. Config A by query type: "
+                    "Moving from A to B cost <b>5.43pp</b> of Recall@5. C scored 0.635 at <b>3.5×</b> the median latency of A. Config A by query type: "
                     "content-style <b>0.959</b>, vague <b>0.706</b>, episodic <b>0.279</b>.",
                 ),
                 ("h3", "Why it lost"),
@@ -2686,7 +2658,7 @@ EN["measured"] = {
                             "9 ms",
                         ],
                         [
-                            "Reranker, on Recall@1",
+                            "Experimental reranker, on Recall@1",
                             "<b>+4.80pp</b> CI95 [+1.46, +8.35]",
                             "45 / 22",
                             "0.0067",
@@ -2696,7 +2668,7 @@ EN["measured"] = {
                 ),
                 (
                     "p",
-                    "Both shipped. Note that graph expansion only works as an <em>addition</em> — returned as its own "
+                    "Reranking is optional and off by default. Graph expansion returns its own "
                     "group rather than merged into the ranking.",
                 ),
             ],
