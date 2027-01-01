@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { Pencil, StickyNote } from "lucide-react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { createPortal, flushSync } from "react-dom";
+import { Pencil, Quote, StickyNote } from "lucide-react";
 import { api, ApiError, type Bookmark } from "./api";
 import { useText } from "./locale";
 import { CapsuleButton } from "./ui/controls";
-import { readNoteDraft, removeNoteDraft, savedNote, writeNoteDraft, type NoteDraft, type SavedNote } from "./note-local-state";
+import { appendExcerpt, readNoteDraft, removeNoteDraft, savedNote, writeNoteDraft, type NoteDraft, type SavedNote } from "./note-local-state";
 import "./reader-notes.css";
 
 type State = { saved: SavedNote; local: NoteDraft; editing: boolean; conflict: boolean; canEditPending: boolean; error: string; message: string };
@@ -24,7 +24,12 @@ function notePreview(text: string, clue = "") {
   return <>{start > 0 && "…"}{text.slice(start, index)}<mark>{text.slice(index, end)}</mark>{text.slice(end, stop)}{stop < text.length && "…"}</>;
 }
 
-export default function ReaderNotes({ record, emptyToolbar, clue }: { record: Bookmark; emptyToolbar?: HTMLElement | null; clue?: string }) {
+type ReaderNotesProps = {
+  record: Bookmark; emptyToolbar?: HTMLElement | null; clue?: string;
+  sourceBody: RefObject<HTMLDivElement | null>; quoteSlot: HTMLSpanElement | null;
+};
+
+export default function ReaderNotes({ record, emptyToolbar, clue, sourceBody, quoteSlot }: ReaderNotesProps) {
   const t = useText();
   const [state, render] = useState<State>(() => {
     const saved = fromRecord(record);
@@ -36,6 +41,21 @@ export default function ReaderNotes({ record, emptyToolbar, clue }: { record: Bo
   const current = useRef(state), alive = useRef(true), lock = useRef(false), editor = useRef<HTMLTextAreaElement>(null);
   const editButton = useRef<HTMLButtonElement>(null), wasEditing = useRef(state.editing);
   const [busy, setBusy] = useState(false);
+  const [excerpt, setExcerpt] = useState("");
+  useEffect(() => {
+    const body = sourceBody.current;
+    if (!body || !quoteSlot) { setExcerpt(""); return; }
+    const read = () => {
+      const selection = body.ownerDocument.getSelection();
+      // Both ends must belong to this article, including selections across paragraphs.
+      const inside = selection?.rangeCount === 1 && !selection.isCollapsed &&
+        body.contains(selection.getRangeAt(0).commonAncestorContainer);
+      setExcerpt(inside ? selection.toString().trim() : "");
+    };
+    read();
+    body.ownerDocument.addEventListener("selectionchange", read);
+    return () => body.ownerDocument.removeEventListener("selectionchange", read);
+  }, [sourceBody, quoteSlot, record.body_text]);
   const update = (next: State) => { current.current = next; if (alive.current) render(next); };
   const persist = (value: NoteDraft) => { try { return writeNoteDraft(localStorage, value); } catch { return false; } };
   const clear = () => { try { return removeNoteDraft(localStorage, record.bookmark_id); } catch { return false; } };
@@ -193,5 +213,26 @@ export default function ReaderNotes({ record, emptyToolbar, clue }: { record: Bo
   </section>;
   // Only the truly empty entry shares the reader toolbar. The editor, saved
   // text and recovery states retain their original place in the reading flow.
-  return empty && emptyToolbar ? createPortal(section, emptyToolbar) : section;
+  const quote = excerpt && !state.local.pending && !busy && !state.conflict;
+  const next = quote ? appendExcerpt(state.local.draft, excerpt) : null;
+  return <>
+    {empty && emptyToolbar ? createPortal(section, emptyToolbar) : section}
+    {quote && quoteSlot && createPortal(
+      <CapsuleButton type="button" className="reader-quote" disabled={!next}
+        onPointerDown={event => { if (event.button === 0) event.preventDefault(); }}
+        onClick={() => {
+          if (!next || lock.current || current.current !== state) return;
+          flushSync(() => { change(next); start(); });
+          sourceBody.current?.ownerDocument.getSelection()?.removeAllRanges();
+          const field = editor.current;
+          if (!field) return;
+          field.focus({ preventScroll: true });
+          field.setSelectionRange(next.length, next.length);
+          field.scrollTop = field.scrollHeight;
+          field.scrollIntoView({ block: "center", behavior: "instant" });
+        }}>
+        <Quote size={15} aria-hidden="true" />
+        {next ? t("摘入笔记", "Quote in note") : t("超出笔记字数", "Note limit reached")}
+      </CapsuleButton>, quoteSlot)}
+  </>;
 }

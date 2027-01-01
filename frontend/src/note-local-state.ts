@@ -2,6 +2,15 @@ export type SavedNote = { bookmark_id: number; note: string; revision: number; u
 export type NoteDraft = { version: 1; bookmarkId: number; url: string; draft: string; baseRevision: number;
   pending?: { requestId: string; note: string; baseRevision: number } };
 export const noteStoragePrefix = "fm-note-draft:";
+
+export function appendExcerpt(draft: string, selection: string): string | null {
+  const excerpt = selection.trim();
+  if (!excerpt || excerpt.includes("\0") || draft.length + excerpt.length > 60_000) return null;
+  const space = !draft || draft.endsWith("\n\n") ? "" : draft.endsWith("\n") ? "\n" : "\n\n";
+  const next = draft + space + "> " + excerpt.replace(/\r\n?|\n/g, "\n> ") + "\n\n";
+  return next.length <= 60_000 ? next : null;
+}
+
 const plain = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value));
 const revision = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 const text = (value: unknown, maximum: number): value is string => typeof value === "string" && value.length <= maximum && !value.includes("\0");

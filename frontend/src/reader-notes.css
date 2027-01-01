@@ -33,3 +33,12 @@
 @media (forced-colors: active) {
   .reader-note-editor > textarea:focus-visible { outline-color: Highlight; }
 }
+.reader-quote-slot:empty { display: none; }
+.reader-quote-slot { flex: none; }
+.reader-quote-slot .reader-quote { min-height: 36px; padding: 0 12px; gap: 6px; border-radius: var(--radius-pill); background: var(--accent-solid); color: var(--on-accent); font-size: .875rem; font-weight: 650; white-space: nowrap; }
+.reader-quote-slot .reader-quote:hover:not(:disabled) { background: var(--accent-solid-hover); box-shadow: var(--card-shadow-lift); }
+@media (max-width: 480px) {
+  .reader-quote-slot .reader-quote { min-height: 44px; padding-inline: 10px; }
+  .reading-position-surface:has(.reader-quote) :is(.reading-percent, .reading-position-label) { display: none; }
+  .reader-quote-slot { margin-left: auto; }
+}

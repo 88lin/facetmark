@@ -91,6 +91,51 @@ async function intercept(page: Page) {
   return control;
 }
 
+test("quote only saved source into a local draft and save explicitly", async ({ page, request, owned }) => {
+  const record = await owned.create(), control = await intercept(page);
+  const body = "潮水退去后再出发。\n\n第二段原文。";
+  expect((await request.post(`/admin/library/bookmarks/${record.bookmark_id}/source`,
+    { headers: owned.headers, data: { url: record.url, body } })).ok()).toBeTruthy();
+  await page.addInitScript(() => localStorage.setItem("fm-language", "zh"));
+  await open(page, record);
+  await page.setViewportSize({ width: 320, height: 760 });
+  await settleVisualLayout(page);
+  const quote = page.getByRole("button", { name: "摘入笔记", exact: true });
+  const selectText = (selector: string) => page.locator(selector).first().evaluate(element => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+  await selectText(".preview-title h1");
+  await expect(quote).toHaveCount(0);
+  await selectText(".body-text p");
+  await expect(quote).toBeInViewport();
+  expect(await page.locator(".reading-position-surface").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await mkdir("screenshots/collection-review", { recursive: true });
+  await settleVisualLayout(page);
+  await page.screenshot({ path: "screenshots/collection-review/reader-quote-320.png" });
+  await quote.click();
+  await expect(input(page)).toBeFocused();
+  await expect(input(page)).toHaveValue("> 潮水退去后再出发。\n\n");
+  await input(page).pressSequentially("Low tide");
+  await notes(page).getByRole("button", { name: "收起编辑，保留草稿" }).click();
+  await selectText(".body-text p:last-child");
+  await quote.press("Enter");
+  const expected = "> 潮水退去后再出发。\n\nLow tide\n\n> 第二段原文。\n\n";
+  await expect(input(page)).toHaveValue(expected);
+  expect(control.writes).toHaveLength(0);
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await page.reload();
+  await open(page, record);
+  await expect(input(page)).toHaveValue(expected);
+  await notes(page).getByRole("button", { name: "保存笔记", exact: true }).click();
+  await expect(notes(page).locator(".reader-note-peek")).toContainText("Low tide");
+  expect(control.writes).toHaveLength(1);
+  expect((await owned.read(record.bookmark_id)).note).toBe(expected);
+});
+
 test("native save preserves rapid multiline input, has one receipt and is searchable", async ({ page, owned }) => {
   const record = await owned.create(), control = await intercept(page);
   await open(page, record); await edit(page); await input(page).fill(text);

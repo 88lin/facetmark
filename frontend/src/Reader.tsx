@@ -146,6 +146,8 @@ export default function Reader({
   const compact = useMediaQuery("(max-width: 719px)");
   const readingMenu = useRef<HTMLDetailsElement>(null);
   const [noteToolbar, setNoteToolbar] = useState<HTMLDivElement | null>(null);
+  const [quoteSlot, setQuoteSlot] = useState<HTMLSpanElement | null>(null);
+  const sourceBody = useRef<HTMLDivElement>(null);
   const scales = [.88, 1, 1.12, 1.24, 1.36];
   const [readingSize, setReadingSize] = useState(() => {
     try {
@@ -387,7 +389,7 @@ export default function Reader({
       {record?.body_text ? <details className="reader-original" key={selected} ref={sourceDetails} open={sourceExpanded}
         onToggle={event => setSourceExpanded(event.currentTarget.open)}>
         <summary>{sourceExpanded ? t("收起全文", "Hide full text") : t("展开全文", "Show full text")}</summary>
-        <div className="body-text">
+        <div className="body-text" ref={sourceBody}>
         {paragraphs.map((p, i) =>
           /^#{1,3}\s+[^\n]+$/.test(p.trim()) ? (
             <h2 id={`reader-section-${i}`} key={i}>
@@ -724,7 +726,7 @@ export default function Reader({
                   tabIndex={0}
                 >
                   {tab === "body" && !pending && !error && record && <ReaderNotes key={record.bookmark_id} record={record} emptyToolbar={noteToolbar}
-                    clue={hit?.note_match ? search : undefined}/>}
+                    clue={hit?.note_match ? search : undefined} sourceBody={sourceBody} quoteSlot={quoteSlot}/>}
                   {content}
                 </div>
                 {record?.privacy_skipped && (
@@ -747,6 +749,7 @@ export default function Reader({
           </div>
           {!pending && !error && tab === "body" && sourceExpanded && record?.body_text && <ScrollProgress
             containerRef={scroller}
+            quoteSlot={setQuoteSlot}
             sections={tab === "body" ? sections : []}
             contentKey={`${selected}-${tab}`}
           />}
