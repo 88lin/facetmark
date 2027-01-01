@@ -75,6 +75,8 @@ def converge(a, b):
 def test_metadata_roundtrip_stable_identity_url_edit_and_local_backup(peers):
     a, b, shared = peers
     bid = add(a, tags=["z", "a"])
+    a.conn.execute("INSERT INTO bookmark_note(bookmark_id,note,revision,updated_at) VALUES(?,?,1,1)",
+                   (bid, "PRIVATE_SAVE_REASON"))
     a.conn.execute("UPDATE bookmark SET date_added=1700000000 WHERE id=?", (bid,))
     a.conn.execute("INSERT INTO content(bookmark_id,body_text) VALUES(?,?)", (bid, "PRIVATE_SAVED_BODY"))
     a.conn.commit()
@@ -98,6 +100,7 @@ def test_metadata_roundtrip_stable_identity_url_edit_and_local_backup(peers):
     assert run(b)["counts"]["unchanged"] == 1
     text = "\n".join(path.read_text(encoding="utf-8") for path in (shared / library_sync.DIRECTORY).glob("*.json"))
     assert "SYNTHETIC_SECRET" not in text and "PRIVATE_SAVED_BODY" not in text
+    assert "PRIVATE_SAVE_REASON" not in text and '"reason"' not in text
     for path in (shared / library_sync.DIRECTORY).glob("*.json"):
         for record in json.loads(path.read_text(encoding="utf-8"))["changes"].values():
             assert record is None or set(record) == set(library_sync.FIELDS)
