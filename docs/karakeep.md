@@ -2,7 +2,7 @@
 
 如果你已经用 Karakeep 存网页，可以保留原来的界面和抓取流程，用 Facetmark 做检索。插件把文档发送到本机服务，搜索时返回 Karakeep 的文档 ID。只用 Facetmark 管理个人收藏时，无需安装这个插件。
 
-本文对应 [Karakeep v0.36.0](https://github.com/karakeep-app/karakeep/releases/tag/v0.36.0) 和本仓库**同一提交**中的插件与服务。按用户清理索引需要新的服务端路由。升级时先备份资料库，更新服务端，再部署插件。已发布的 Facetmark v2.5.0 不含该路由。
+本文对应 [Karakeep v0.36.0](https://github.com/karakeep-app/karakeep/releases/tag/v0.36.0) 和Facetmark v2.6.0 **同一版本**的插件与服务。按用户清理索引需要新的服务端路由。升级时先备份资料库，更新服务端，再部署插件。Facetmark v2.5.0 不含该路由。
 
 ## 安装
 

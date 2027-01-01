@@ -11,13 +11,14 @@
   <img src="docs/landing/assets/workbench-en-light.png" width="100%" alt="A synthetic library with folders, search results and an open reader">
 </picture>
 
-*The [screenshot](docs/landing/assets/workbench-provenance.md) and “Why save this?” field show the development version. The published [v2.5.0](https://github.com/88lin/facetmark/releases/tag/v2.5.0) has the previous interface.*
+*The [screenshot](docs/landing/assets/workbench-provenance.md) uses a synthetic library. Use the [v2.6.0](https://github.com/88lin/facetmark/releases/tag/v2.6.0) workbench and matching extension for the steps below.*
 
 ## Find your first bookmark
 
-1. Save an article from the extension or add its URL in the workbench. Enter **check this when the nightly backup stalls** under “Why save this?”. This goes into your personal reading note. On older versions, write the note in the reader.
+1. Save an article from the extension or add its URL in the workbench. Enter **check this when the nightly backup stalls** under “Why save this?”. This goes into your personal reading note.
 2. Search for **nightly backup** in keyword mode. If you remember saving it last week, add `added:<7d` to narrow the list to the last seven days.
 3. Open the preview to see your note and any saved text. Follow a body match to its passage or open the title to visit the source. A link saved without text can be filled in later.
+4. Select a passage in the saved source and choose **Quote in note** in the reading bar. Add your thoughts below the quote. The draft stays on this device until you save the note.
 
 See the [workbench guide](https://88lin.github.io/facetmark/webui.html) and [query syntax](docs/query-language.md).
 
@@ -32,7 +33,7 @@ Download the installer ending in `windows-x64-setup.exe` from [Releases](https:/
 Use a fresh virtual environment and the wheel from GitHub Releases. The demo runs an offline CLI search against a bundled sample.
 
 ```sh
-python -m pip install https://github.com/88lin/facetmark/releases/download/v2.5.0/facetmark-2.5.0-py3-none-any.whl
+python -m pip install https://github.com/88lin/facetmark/releases/download/v2.6.0/facetmark-2.6.0-py3-none-any.whl
 facetmark demo
 ```
 
@@ -52,7 +53,7 @@ Run `docker compose up -d --build` from this repository and open the [local work
 Unzip the matching `facetmark-extension-*.zip` from Releases. Enable developer mode on the Chrome or Edge extensions page and choose **Load unpacked**. Start the service and enter its address and pairing token in extension settings.
 
 - Save just the URL or include the page text. Check the contents first on pages that require a login.
-- In development builds, type <kbd>fm</kbd> followed by a space in the address bar to search. In the popup, use ↑ / ↓ to select and Enter to open. The suggested shortcut is <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd>. Check browser shortcuts if it is already assigned.
+- Type <kbd>fm</kbd> followed by a space in the address bar to search. In the popup, use ↑ / ↓ to select and Enter to open. The suggested shortcut is <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd>. Check browser shortcuts if it is already assigned.
 - For a queued save, check the connection, pairing and delivery status. Update both components if an older service cannot accept a save reason.
 
 ## Data, models and backups

@@ -7,8 +7,8 @@ def extend(content):
     body = ('安装后可直接新增一条收藏或导入浏览器导出的书签。按 Ctrl+K 搜索，点标题打开原网页，点预览在库内阅读。' if zh else
             'Add one bookmark or import a browser export. Press Ctrl+K to search. Open the original from its title or preview the saved text in your library.')
     download = '<a href="https://github.com/88lin/facetmark/releases">' + ('前往 GitHub Releases 下载正式安装包' if zh else 'Download latest release from GitHub Releases') + '</a>'
-    note = ('下载页提供 Windows x64 安装包、扩展 ZIP、Python wheel 和 SHA-256 校验文件。安装包未签名，可能出现 SmartScreen 提示。截图来自开发版合成数据，已发布版本可能不同。' if zh else
-            'Releases include the Windows x64 installer, extension ZIP, Python wheel and SHA-256 checksums. The unsigned installer may trigger SmartScreen. Screenshots use synthetic data from development builds and may differ from the release.')
+    note = ('下载页提供 Windows x64 安装包、扩展 ZIP、Python wheel 和 SHA-256 校验文件。安装包未签名，可能出现 SmartScreen 提示。截图使用合成示例库。' if zh else
+            'Releases include the Windows x64 installer, extension ZIP, Python wheel and SHA-256 checksums. The unsigned installer may trigger SmartScreen. Screenshots use a synthetic library.')
     blocks = [('p', body), ('p', download), ('callout', '', title, '<p>' + note + '</p>')]
     content['quickstart']['sections'].insert(0, ('desktop-preview', title, blocks))
     content['webui']['sections'].insert(0, ('desktop-preview', title, blocks))
@@ -36,7 +36,7 @@ def extend(content):
             [say('浏览批次', 'Saving sessions'), say('选择收藏时段，以批次范围继续检索。', 'Select a saving session and search within it.')],
             [say('任务与设置', 'Tasks and settings'), say('索引、取消、诊断、双模型连接、扩展配对和手动检查更新。', 'Indexing, cancellation, diagnostics, independent models, extension pairing and manual update checks.')],
         ])],
-        'read': [('p', say('开发版支持在新增收藏或扩展保存时写下理由。通过扩展再次保存同一链接会追加新理由，原笔记保留。用关键词可以搜到笔记。笔记包含在完整 JSON 备份中，不随共享文件夹同步，也不自动加入 AI 提示词。', 'In development builds, add a reason in the new bookmark form or the matching extension. Saving an existing link through the extension appends a new reason. Notes are keyword searchable and included in full JSON backups. Folder sync and AI prompts exclude them.')), ('shot', light, alt, caption, dark, alt), ('p', say('从收藏索引中打开文章，搜索条件和列表位置会保留。桌面可展开专注阅读；窄窗口以全屏阅读打开，点击“返回收藏”继续查找。展开“收藏信息与检索线索”查看来源信息；排名不是事实核查。', 'Open an article from the collection while keeping your query and list position. Expand focused reading on desktop; narrow windows use full-screen reading with a “Back to collection” action. Expand “Saved details &amp; search context” for source information; ranking is not fact checking.'))],
+        'read': [('p', say('新增收藏或通过扩展保存时可以写下理由。选中已保存的原文，点底部的「摘入笔记」可将引文追加到本机草稿。点「保存笔记」后写入书库。通过扩展再次保存同一链接会追加新理由，原笔记保留。用关键词可以搜到笔记。笔记包含在完整 JSON 备份中，不随共享文件夹同步，也不自动加入 AI 提示词。', 'Add a reason in the new bookmark form or the matching extension. Select a passage from the saved text and choose “Quote in note” to append it to your local draft. Choose “Save note” to keep it in your library. Saving an existing link through the extension appends a new reason. Notes are keyword searchable and included in full JSON backups. Folder sync and AI prompts exclude them.')), ('shot', light, alt, caption, dark, alt), ('p', say('从收藏索引中打开文章，搜索条件和列表位置会保留。桌面可展开专注阅读；窄窗口以全屏阅读打开，点击“返回收藏”继续查找。展开“收藏信息与检索线索”查看来源信息；排名不是事实核查。', 'Open an article from the collection while keeping your query and list position. Expand focused reading on desktop; narrow windows use full-screen reading with a “Back to collection” action. Expand “Saved details &amp; search context” for source information; ranking is not fact checking.'))],
         'keys': [('table', [say('操作', 'Action'), say('结果', 'Result')], [
             ['Ctrl+K', say('聚焦搜索；支持中文输入法组合输入。', 'Focus search; IME composition is preserved.')],
             ['Ctrl+Shift+P', say('打开全局快捷命令中心，一键跳转视图、MCP 中心或切换主题。', 'Open the global Command Palette to jump to any view, MCP hub, or theme.')],
