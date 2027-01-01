@@ -34,6 +34,7 @@ export type Page = {
   summary_counts?: { total: number; pending: number; done: number; failed: number };
   items?: Bookmark[];
   hits?: Bookmark[];
+  expanded?: Bookmark[];
   total: number;
   offset: number;
   limit: number;

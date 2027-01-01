@@ -277,3 +277,9 @@
     transition: none;
   }
 }
+
+.search-expanded-group { margin-top: 12px; padding: 12px 14px; border-top: 1px solid var(--rule); }
+.search-expanded-group h2 { margin: 0 0 8px; color: var(--muted); font-size: var(--type-caption); font-weight: 600; }
+.search-expanded-group ul { display: flex; flex-direction: column; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.search-expanded-item { display: flex; justify-content: space-between; gap: 12px; width: 100%; text-align: start; }
+.search-expanded-item small { color: var(--muted); flex-shrink: 0; }

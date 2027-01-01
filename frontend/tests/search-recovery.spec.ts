@@ -302,3 +302,30 @@ test("localized long search failures retain capsule recovery and can switch to k
   await expect(page.locator(".search-ranking-recovery")).toHaveCount(0);
   await expect(page.locator(".result-list")).toHaveAttribute("aria-busy", "false");
 });
+
+test("one-hop expanded results stay in a separate group and open without losing query", async ({ page, request }) => {
+  const records = await prepare(page, request);
+  const neighbor = records[40];
+  await page.route("**/quick?**", route => route.fulfill({ json: result(records) }));
+  await page.route("**/search", route => route.fulfill({ json: { ...result(records), expanded: [neighbor] } }));
+  await page.goto("/app");
+  const input = page.getByRole("textbox", { name: "搜索书签", exact: true });
+  await expect(page.locator(".result-row")).toHaveCount(30);
+  await input.fill("synthetic staged retrieval");
+  await page.getByRole("combobox", { name: "检索方式", exact: true }).selectOption("semantic");
+
+  const group = page.getByRole("region", { name: "相关扩展结果" });
+  await expect(group).toBeVisible();
+  await expect(group.getByRole("button")).toHaveCount(1);
+  await expect(group.getByRole("button")).toContainText(title(neighbor));
+  await expect(page.locator(".result-row")).toHaveCount(30);
+  await expect(page.locator(`.result-row[data-bookmark-id="${neighbor.bookmark_id}"]`)).toHaveCount(0);
+
+  await group.getByRole("button").press("Enter");
+  await expect(page.locator(".preview-title h1")).toContainText(title(neighbor));
+  await expect(page.locator(".reader-count")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "返回收藏", exact: true }).press("Enter");
+  await expect(group).toBeVisible();
+  await expect(input).toHaveValue("synthetic staged retrieval");
+});
