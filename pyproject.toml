@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "facetmark"
-version = "2.5.0"
+version = "2.6.0"
 description = "Local-first bookmark library with full-text search, reading notes, optional semantic search and MCP."
 readme = "README.md"
 license = { text = "MIT" }

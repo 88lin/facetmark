@@ -306,7 +306,7 @@ EN = {
         "shot_dark": ["assets/popup-mock-dark.png", "Popup in dark mode"],
         "shot_dark_opts": ["assets/options-dark.png", "Options in dark mode"],
         "shot_legend": ["What gets saved", [["chip", "Link", "Save the URL and title to your Facetmark library."], ["chip", "Text", "Capture text from the open page for later reading. Check private pages before saving."], ["group", "Note", "Your reason stays with the reading note. Shared-folder sync leaves it out."]]],
-        "shot_note": "Development builds shown with synthetic data in Chromium. Features and layout may differ in the latest release.",
+        "shot_note": "Captured in Chromium using a synthetic library.",
         "meas_label": "Evidence",
         "meas_h2": "What changed after testing",
         "meas_lede": "W1 compared retrieval strategies on 479 queries from one library. These results describe that experiment.",
@@ -1934,7 +1934,7 @@ EN["guide"] = {
                 (
                     "steps",
                     [
-                        "Use Karakeep v0.36.0 with the matching development version of Facetmark. Copy the plugin into Karakeep’s plugin package.",
+                        "Use Karakeep v0.36.0 with Facetmark v2.6.0. Copy the plugin into Karakeep’s plugin package.",
                         "Register it in the exports map.",
                         "Load it <b>after</b> search-turbopuffer. The plugin manager uses the last provider "
                         "registered.",

@@ -11,13 +11,14 @@
   <img src="docs/landing/assets/workbench-zh-light.png" width="100%" alt="合成示例库中的文件夹、搜索结果和打开的阅读器">
 </picture>
 
-*上图和下文的「为什么收藏」来自开发版。已发布的 [v2.5.0](https://github.com/88lin/facetmark/releases/tag/v2.5.0) 使用旧界面。截图使用[合成资料](docs/landing/assets/workbench-provenance.md)。*
+*图为[合成示例库](docs/landing/assets/workbench-provenance.md)。使用 [v2.6.0](https://github.com/88lin/facetmark/releases/tag/v2.6.0) 的工作台和配套扩展体验以下操作。*
 
 ## 先找回一条收藏
 
-1. 在「新增收藏」或扩展里贴入或打开一篇文章。在「为什么收藏」写下 **下次排查夜间备份超时**。这句话会存进个人笔记。旧版可以在阅读器里直接写笔记。
+1. 在「新增收藏」或扩展里贴入或打开一篇文章。在「为什么收藏」写下 **下次排查夜间备份超时**。这句话会存进个人笔记。
 2. 回到「我的收藏」，用关键词搜索 **夜间备份**。不记得站点、标题也能搜。若记得保存时间，可加上 `added:<7d` 缩小范围。
 3. 打开预览核对笔记和已保存的正文。正文命中时可以从片段回到文中，点标题则在原网站打开。只保存了网址的条目，可以随后补存正文。
+4. 选中已保存原文里的一段话，点击底部的 **摘入笔记**，在引文下写下自己的想法。草稿留在本机，点「保存笔记」后可用关键词找回。
 
 常用操作见[收藏、阅读与同步](docs/library-management.md)和[查询语法](docs/query-language.md)。
 
@@ -32,7 +33,7 @@
 在新的虚拟环境中安装 GitHub Release 的 wheel。`facetmark demo` 用内置示例离线演示命令行检索。
 
 ```sh
-python -m pip install https://github.com/88lin/facetmark/releases/download/v2.5.0/facetmark-2.5.0-py3-none-any.whl
+python -m pip install https://github.com/88lin/facetmark/releases/download/v2.6.0/facetmark-2.6.0-py3-none-any.whl
 facetmark demo
 ```
 
@@ -52,7 +53,7 @@ facetmark serve
 下载与服务匹配的 `facetmark-extension-*.zip`，解压，在 Chrome 或 Edge 的扩展管理页打开开发者模式，选择「加载已解压的扩展程序」。运行本机服务，在扩展设置里填写服务地址和配对令牌。
 
 - 在弹窗中选择保存链接或连正文一起保存。登录后可见的页面可能包含私人内容，保存正文前请先检查页面。
-- 开发版支持在地址栏输入 <kbd>fm</kbd> 后按空格搜索，弹窗用 ↑ / ↓ 选择，Enter 打开。默认快捷键为 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd>，可能需要在浏览器里重新分配。
+- 在地址栏输入 <kbd>fm</kbd> 后按空格搜索，弹窗用 ↑ / ↓ 选择，Enter 打开。默认快捷键为 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd>，可能需要在浏览器里重新分配。
 - 如果保存被排队，检查服务和配对状态，再看队列回执。旧服务无法接收收藏理由时，请同步更新服务和扩展。
 
 ## 资料、模型与备份

@@ -10,10 +10,12 @@ export function ScrollProgress({
   containerRef,
   sections,
   contentKey,
+  quoteSlot,
 }: {
   containerRef: RefObject<HTMLDivElement | null>;
   sections: ScrollProgressSection[];
   contentKey: string;
+  quoteSlot?: (element: HTMLSpanElement | null) => void;
 }) {
   const t = useText();
   const reduceMotion = useReducedMotion();
@@ -125,6 +127,7 @@ export function ScrollProgress({
             {t("阅读位置", "Reading position")}
           </span>
         )}
+        <span className="reader-quote-slot" ref={quoteSlot} />
         <span className="reading-percent" aria-label={t("滚动位置", "Scroll position")}>
           {`${percent}%`}
         </span>

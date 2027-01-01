@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import ts from "typescript";
 const source = await readFile(new URL("../../src/note-local-state.ts", import.meta.url), "utf8");
 const js = ts.transpileModule(source, { fileName: "note-local-state.ts", compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;
-const { savedNote, noteDraft, readNoteDraft, writeNoteDraft, removeNoteDraft, noteStoragePrefix } =
+const { savedNote, noteDraft, readNoteDraft, writeNoteDraft, removeNoteDraft, noteStoragePrefix, appendExcerpt } =
   await import("data:text/javascript;base64," + Buffer.from(js).toString("base64"));
 const store = () => {
   const values = new Map();
@@ -13,6 +13,15 @@ const store = () => {
 };
 const original = { version: 1, bookmarkId: 42, url: "https://notes.example/page", draft: "  原来的笔记\n  keep spaces\n", baseRevision: 3,
   pending: { requestId: "original-note-save", note: "  原来的笔记\n  keep spaces\n", baseRevision: 3 } };
+test("an excerpt preserves the user's draft, separates paragraphs and never truncates a quote", () => {
+  assert.equal(appendExcerpt(original.draft, " 原文\r\n\r\n第二段 "), original.draft + "\n> 原文\n> \n> 第二段\n\n");
+  assert.equal(appendExcerpt("", "short"), "> short\n\n");
+  assert.equal(appendExcerpt("idea", "line"), "idea\n\n> line\n\n");
+  assert.equal(appendExcerpt("x", " \t "), null);
+  assert.equal(appendExcerpt("", "x".repeat(59996)).length, 60000);
+  assert.equal(appendExcerpt("", "x".repeat(59997)), null);
+  assert.equal(appendExcerpt("x".repeat(59996), "🪸"), null);
+});
 test("refresh retains exact note and version and cannot attach it to another page", () => {
   const storage = store();
   assert.equal(writeNoteDraft(storage, original), true);

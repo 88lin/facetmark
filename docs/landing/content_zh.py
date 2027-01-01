@@ -295,7 +295,7 @@ ZH["index"] = {
     "shot_dark": ["assets/popup-mock-dark.png", "深色弹窗"],
     "shot_dark_opts": ["assets/options-dark.png", "深色设置页"],
     "shot_legend": ["保存到哪里", [["chip", "链接", "网址和标题保存在 Facetmark 书库。"], ["chip", "正文", "提取当前页面中的文字，供稍后阅读。保存前请检查登录后的私人内容。"], ["group", "笔记", "收藏理由存入个人笔记，不随共享文件夹同步。"]]],
-    "shot_note": "图为开发版在 Chromium 中使用合成数据的实拍。已发布版的功能和布局可能有所不同。",
+    "shot_note": "截图来自 Chromium 中运行的示例书库，使用合成数据。",
     "meas_label": "\u8bc1\u636e",
     "meas_h2": "检索默认值是怎么选的",
     "meas_lede": "W1 用同一个书签库的 479 条查询比较不同组合。这里的召回率只代表这次实验。",
@@ -1691,7 +1691,7 @@ ZH["guide"] = {
                 (
                     "steps",
                     [
-                        "本说明适用于 Karakeep v0.36.0 与对应的 Facetmark 开发版。将插件复制到 Karakeep 的插件包。",
+                        "本说明适用于 Karakeep v0.36.0 与 Facetmark v2.6.0。将插件复制到 Karakeep 的插件包。",
                         "在 exports 映射里注册它。",
                         "在 search-turbopuffer <b>之后</b>加载。插件管理器使用最后注册的搜索服务。",
                         "建议每人使用独立的 Facetmark 资料库。用户筛选在排序之后生效。",
