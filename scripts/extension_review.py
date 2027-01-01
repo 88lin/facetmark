@@ -363,6 +363,15 @@ def review(context, worker, report: dict):
     assert title.evaluate("el => el.scrollHeight > el.clientHeight && el.clientHeight <= 2 * parseFloat(getComputedStyle(el).lineHeight) + 1")
     expect(search.locator("#results a").nth(1)).to_be_in_viewport(ratio=0.5)
     capture(search, "extension-popup-zh-dark-320")
+    boot_from_extension = worker.evaluate("""async base => {
+      const response = await fetch(base + '/app/boot');
+      return await response.json();
+    }""", BASE)
+    boot_meta = server().get("boot_requests", [])[-1:]
+    assert boot_from_extension.get("token") == "" and boot_from_extension.get("paired") is False, (
+        f"extension fetch got boot token: {boot_from_extension!r}, headers={boot_meta!r}"
+    )
+    report["scenarios"].append("extension origin fetch of /app/boot receives no pairing token")
     report["scenarios"].append("source-matched light/dark, Chinese/English, 320px/short window, long original payload, keyboard focus and reduced-motion captures")
     report["requests"] = server()["requests"]
     report["extension_id"] = extension_id

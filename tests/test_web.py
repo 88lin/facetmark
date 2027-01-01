@@ -123,6 +123,56 @@ class TestPairing:
         assert body["token"] == ""
         assert body["reason"] == "peer_not_loopback"
 
+    @pytest.mark.parametrize("origin", [
+        "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "moz-extension://11111111-2222-3333-4444-555555555555",
+        "safari-web-extension://ABC123",
+        "http://evil.example",
+        "http://127.0.0.1:9999",
+        "http://localhost:8791",
+    ])
+    def test_a_cross_origin_browser_caller_gets_no_token(self, local, origin):
+        """Any other browser extension or local web origin must not read the token."""
+        body = local.get(
+            "/app/boot", headers={"Host": "127.0.0.1:8787", "Origin": origin}
+        ).json()
+        assert body["paired"] is False
+        assert body["token"] == ""
+        assert body["reason"] == "cross_origin"
+
+    @pytest.mark.parametrize("headers", [
+        {"Sec-Fetch-Site": "cross-site"},
+        # Chrome host-permissioned extension fetch: Origin stripped, site is none.
+        {"Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty", "Sec-Fetch-Site": "none"},
+        {"Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty", "Sec-Fetch-Site": "same-site"},
+        {"Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document", "Sec-Fetch-Site": "none"},
+    ])
+    def test_fetch_metadata_non_same_origin_gets_no_token(self, local, headers):
+        body = local.get("/app/boot", headers={"Host": "127.0.0.1:8787", **headers}).json()
+        assert body["paired"] is False
+        assert body["token"] == ""
+        assert body["reason"] == "cross_origin"
+
+    def test_workbench_same_origin_fetch_metadata_without_origin_gets_token(self, local):
+        body = local.get("/app/boot", headers={
+            "Host": "127.0.0.1:8787",
+            "Sec-Fetch-Mode": "cors",
+            "Sec-Fetch-Dest": "empty",
+            "Sec-Fetch-Site": "same-origin",
+        }).json()
+        assert body["paired"] is True
+        assert body["token"] == local.app.state.fm.token
+
+    @pytest.mark.parametrize("origin,host", [
+        ("http://127.0.0.1:8787", "127.0.0.1:8787"),
+        ("http://localhost:8787", "localhost:8787"),
+        ("http://[::1]:8787", "[::1]:8787"),
+    ])
+    def test_the_workbench_own_origin_still_gets_the_token(self, local, origin, host):
+        body = local.get("/app/boot", headers={"Host": host, "Origin": origin}).json()
+        assert body["paired"] is True
+        assert body["token"] == local.app.state.fm.token
+
     def test_the_answer_is_never_cached(self, local):
         """A cached ``paired: true`` would survive the condition that produced
         it, and a cached token would sit in the browser's disk cache."""

@@ -34,6 +34,7 @@ def main() -> None:
         conn.close()
         app = create_app(settings)
         requests: list[dict] = []
+        boot_requests: list[dict] = []
         flags: dict = {}
         finished_quick = 0
         next_page = 100
@@ -45,6 +46,10 @@ def main() -> None:
             if not path.startswith(("/_test/", "/fixture/")):
                 body = await request.json() if request.method == "POST" else None
                 requests.append({"path": path, "method": request.method, "body": body, "query": request.url.query})
+                if path == "/app/boot":
+                    boot_requests.append({k: request.headers.get(k) for k in (
+                        "origin", "referer", "host", "sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest"
+                    )})
             if path == "/quick" and request.query_params.get("q") == "slow":
                 await asyncio.sleep(0.8)
                 finished_quick += 1
@@ -70,7 +75,7 @@ def main() -> None:
         @app.get("/_test/state")
         async def inspect():
             state = app.state.fm
-            return {"token": state.token, "requests": requests, "finished_quick": finished_quick,
+            return {"token": state.token, "requests": requests, "boot_requests": boot_requests, "finished_quick": finished_quick,
                     "bookmarks": [dict(row) for row in state.conn.execute(
                         "SELECT b.id,b.url,b.title,b.tags,c.body_text,q.state AS queue_state,q.attempts,q.lease_id "
                         "FROM bookmark b LEFT JOIN content c ON c.bookmark_id=b.id "

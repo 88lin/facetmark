@@ -457,10 +457,19 @@ class Settings(BaseSettings):
     """Whether ``/admin/*`` -- import, index and settings -- is mounted.
 
     On by default because it is the entire first-run experience for anyone who
-    is not going to use a terminal, and it is already gated twice: the pairing
-    token, and a hard loopback check on the TCP peer that no configuration can
-    lift. Turn it off on a shared or LAN-bound host where the token file is
-    readable by someone you would not hand the API key to."""
+    is not going to use a terminal, and it is gated twice: the pairing token and
+    a loopback TCP peer check (or opted-in Docker bridge peers below). Turn it
+    off on a shared or LAN-bound host where the token file is readable by someone
+    you would not hand the API key to."""
+
+    admin_allow_bridge: bool = False
+    """Opt-in for Docker Compose's host-loopback published port.
+
+    Docker NAT presents bridge gateway peer IPs inside the container; keep this
+    False by default so LAN-bound peers never gain admin access. Even when True,
+    ``admin_gate`` still requires loopback ``Host`` and same-origin browser
+    metadata on non-loopback peers.
+    """
 
     @field_validator("data_dir", mode="before")
     @classmethod

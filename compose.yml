@@ -21,6 +21,10 @@ services:
       - ALL
     ports:
       - '127.0.0.1:8787:8787'
+    environment:
+      # Published only on host loopback above; Docker bridge NAT still needs
+      # loopback Host + same-origin browser metadata + Bearer token.
+      - FACETMARK_ADMIN_ALLOW_BRIDGE=true
     volumes:
       - facetmark_data:/data
     tmpfs:

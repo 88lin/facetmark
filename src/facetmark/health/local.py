@@ -51,6 +51,7 @@ from ..fetch.response import (
     stream_page,
 )
 from ..fetch.robots import DEFAULT_ROBOTS_TOKEN, RobotsCache
+from ..fetch.safety import PublicFetchTransport
 from ..normalize import body_hash, body_normalize_for_hash
 from ..text import CJK_RE
 from .verdicts import (
@@ -379,6 +380,11 @@ async def probe_many(
         timeout=pol.timeout_s,
         follow_redirects=True,
         max_redirects=pol.max_redirects,
+        limits=httpx.Limits(max_connections=pol.concurrency,
+                            max_keepalive_connections=pol.concurrency),
+        transport=PublicFetchTransport(excluded_domains=pol.excluded_domains,
+                                       max_connections=pol.concurrency, fake_ip_dns=pol.fake_ip_dns),
+        trust_env=False,
     )
     out: list[LocalProbe | None] = [None] * len(items)
 
