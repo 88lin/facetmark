@@ -472,7 +472,7 @@ function renderInTab(url: string, signal: AbortSignal): Promise<Rendered> {
 }
 
 /** Runs in the page. Keep it dependency-free: it is injected as source. */
-function extractFromPage(): Rendered {
+export function extractFromPage(): Rendered {
   const title = document.title, url = location.href;
   if (/^(just a moment|checking your browser|verify (that )?you are human|human verification|captcha|人机验证|安全验证)[.!…\s]*$/i.test(title.trim())
       || document.querySelector("#challenge-form, #cf-challenge-running"))
@@ -482,7 +482,8 @@ function extractFromPage(): Rendered {
   if (!root) return { text: "", title, url };
   const clone = root.cloneNode(true) as HTMLElement;
   clone.querySelectorAll(drop).forEach((n) => n.remove());
-  clone.querySelectorAll("p,h1,h2,h3,h4,h5,h6,li,pre,blockquote,tr,section,article,br").forEach((node) => node.after("\n\n"));
+  clone.querySelectorAll("p,h1,h2,h3,h4,h5,h6,li,pre,blockquote,tr,section,article,div,br").forEach((node) => node.after("\n\n"));
+  clone.querySelectorAll("td,th").forEach((node) => node.after("\t"));
   const text = (clone.innerText || clone.textContent || "").replace(/\n{3,}/g, "\n\n").trim();
   return { text: text.slice(0, 200_000), title, url };
 }
