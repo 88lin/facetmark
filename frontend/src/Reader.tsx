@@ -723,7 +723,8 @@ export default function Reader({
                   aria-labelledby={`preview-tab-${tab}`}
                   tabIndex={0}
                 >
-                  {tab === "body" && !pending && !error && record && <ReaderNotes key={record.bookmark_id} record={record} emptyToolbar={noteToolbar}/>}
+                  {tab === "body" && !pending && !error && record && <ReaderNotes key={record.bookmark_id} record={record} emptyToolbar={noteToolbar}
+                    clue={hit?.note_match ? search : undefined}/>}
                   {content}
                 </div>
                 {record?.privacy_skipped && (

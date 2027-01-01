@@ -413,5 +413,8 @@ def test_save_reason_is_searchable_and_replays_never_duplicate_or_replace_notes(
     assert client.post("/bookmark/annotated", json={**body, "reason": "changed"}).status_code == 409
     note = client.get(f"{BASE}/bookmarks/{bid}/note").json()
     assert note["note"] == "my first clue\n\nnighttrain" and note["revision"] == 2
-    assert client.get("/bookmarks", params={"q": "nighttrain"}).json()["items"][0]["bookmark_id"] == bid
+    item = client.get("/bookmarks", params={"q": "NIGHTTRAIN"}).json()["items"][0]
+    assert item["bookmark_id"] == bid and item["note_match"] is True
+    assert "note" not in item and "my first clue" not in str(item) and "nighttrain" not in str(item)
+    assert not client.get("/bookmarks").json()["items"][0].get("note_match")
     assert client.post("/bookmark/annotated", json={**body, "reason": "\0"}).status_code == 422

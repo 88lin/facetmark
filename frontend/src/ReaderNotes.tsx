@@ -14,7 +14,17 @@ function fromRecord(record: Bookmark): SavedNote {
 }
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
 
-export default function ReaderNotes({ record, emptyToolbar }: { record: Bookmark; emptyToolbar?: HTMLElement | null }) {
+function notePreview(text: string, clue = "") {
+  const term = clue.trim().replace(/^"([^"]+)"$/, "$1");
+  const index = term ? text.toLowerCase().indexOf(term.toLowerCase()) : -1;
+  if (index < 0) return text.length > 220 ? text.slice(0, 220) + "…" : text;
+  const start = Math.max(0, index - 20);
+  const end = index + term.length;
+  const stop = Math.max(end, start + 220);
+  return <>{start > 0 && "…"}{text.slice(start, index)}<mark>{text.slice(index, end)}</mark>{text.slice(end, stop)}{stop < text.length && "…"}</>;
+}
+
+export default function ReaderNotes({ record, emptyToolbar, clue }: { record: Bookmark; emptyToolbar?: HTMLElement | null; clue?: string }) {
   const t = useText();
   const [state, render] = useState<State>(() => {
     const saved = fromRecord(record);
@@ -146,7 +156,7 @@ export default function ReaderNotes({ record, emptyToolbar }: { record: Bookmark
         <Pencil size={14} aria-hidden="true"/>{dirty || state.local.pending ? t("继续编辑笔记", "Continue note draft") : state.saved.note ? t("编辑笔记", "Edit note") : t("写笔记", "Write a note")}
       </CapsuleButton>}</div>
     {!state.editing && !empty && (state.saved.note ? <details className="reader-note-saved">
-      <summary><span>{t("阅读完整笔记", "Read full note")}</span><span className="reader-note-peek">{state.saved.note.length > 220 ? state.saved.note.slice(0, 220) + "…" : state.saved.note}</span></summary>
+      <summary><span>{t("阅读完整笔记", "Read full note")}</span><span className="reader-note-peek">{notePreview(state.saved.note, clue)}</span></summary>
       <p className="reader-note-text">{state.saved.note}</p></details> : <p className="reader-note-invitation">{t("记下收藏的原因，或自己的想法。", "Remember why you saved this page, or add your own thoughts.")}</p>)}
     {!state.editing && dirty && <p className="reader-note-help" role="status">{t("未保存的草稿已保留。", "Your unsaved draft is retained.")}</p>}
     {state.editing && <form className="reader-note-editor" onSubmit={event => { event.preventDefault(); void save(); }}>

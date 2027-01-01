@@ -1,6 +1,6 @@
 import { CapsuleButton as Button } from "./ui/controls";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { AlertCircle, ArrowUpRight, Check, CheckCircle2, ChevronDown, Clock3, Eye, Pencil, Sparkles } from "lucide-react";
+import { AlertCircle, ArrowUpRight, Check, CheckCircle2, ChevronDown, Clock3, Eye, Pencil, Sparkles, StickyNote } from "lucide-react";
 import { post, safeUrl, type Bookmark } from "./api";
 import { useText } from "./locale";
 import { highlightSegments } from "./highlight";
@@ -53,6 +53,7 @@ export function BookmarkCard({ record, selected, indexVisible, checked, disabled
   }, [selected, indexVisible, reduced, revealPreview]);
   const href = safeUrl(record.url);
   const title = record.ai_title || record.title || record.url;
+  const previewLabel = record.note_match ? t("笔记匹配", "Note match") : t("预览", "Preview");
   const trackOpen = (event?: { button: number }) => {
     // Native auxiliary activation is counted separately from the primary click.
     if (event && event.button !== 0) return;
@@ -206,8 +207,9 @@ export function BookmarkCard({ record, selected, indexVisible, checked, disabled
             const controls = [...(event.currentTarget.closest(".result-list")?.querySelectorAll<HTMLButtonElement>(".bookmark-preview:not(:disabled)") || [])];
             controls[controls.indexOf(event.currentTarget) + (event.key === "ArrowDown" ? 1 : -1)]?.focus();
           }}
-          aria-label={t(`预览：${title}`, `Preview: ${title}`)} aria-pressed={selected}>
-          <Eye size={16}/><span>{t("预览", "Preview")}</span>
+          data-note-match={record.note_match || undefined}
+          aria-label={record.note_match ? t(`笔记匹配，预览：${title}`, `Note match, preview: ${title}`) : t(`预览：${title}`, `Preview: ${title}`)} aria-pressed={selected}>
+          {record.note_match ? <StickyNote size={16}/> : <Eye size={16}/>}<span>{previewLabel}</span>
         </Button>
       </div>
     </footer>
