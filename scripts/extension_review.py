@@ -128,11 +128,16 @@ def review(context, worker, report: dict):
     search.locator("#q").fill("Original")
     first_hit = search.locator("#results a").first
     expect(first_hit).to_be_visible()
+    expect(first_hit.locator(".title mark")).to_have_text("Original")
+    search.locator("#q").press("ArrowDown")
+    search.locator("#q").press("ArrowDown")
+    selected_id = search.locator("#results a.active").get_attribute("data-id")
     first_hit.focus()
     focused_id = first_hit.get_attribute("data-id")
     ranked = until(search, lambda: held_ranked, "ranked request did not start")[0]
     ranked.continue_()
     expect(search.locator("li.more button")).to_be_visible()
+    expect(search.locator("#results a.active")).to_have_attribute("data-id", selected_id)
     expect(search.locator(f'#results a[data-id="{focused_id}"]')).to_be_focused()
     opened = len(calls("/open"))
     pages = len(context.pages)
@@ -180,6 +185,24 @@ def review(context, worker, report: dict):
     search.locator("#q").fill("Original")
     expect(search.locator("#results a").first).to_be_visible()
     capture(search, "extension-popup-results")
+    search.locator("#q").focus()
+    search.locator("#q").press("ArrowDown")
+    search.locator("#q").press("ArrowDown")
+    chosen = search.locator("#results a[data-id].active")
+    expect(chosen).to_have_count(1)
+    first_id = search.locator("#results a").first.get_attribute("data-id")
+    assert chosen.get_attribute("data-id") != first_id, "two ArrowDowns should select the second result"
+    chosen_href = chosen.get_attribute("href")
+    opened_before_pick = len(calls("/open"))
+    with context.expect_page() as picked_page_info:
+        search.locator("#q").press("Enter")
+    picked_page = picked_page_info.value
+    picked_page.wait_for_url(chosen_href)
+    until(options, lambda: len(calls("/open")) == opened_before_pick + 1, "selected Enter open record missing")
+    picked_page.close()
+    search.locator("#q").press("ArrowUp")
+    expect(search.locator("#results a[data-id].active")).to_have_attribute("data-id", first_id)
+    report["scenarios"].append("ArrowDown to second result then Enter opens that selected item URL")
     report["scenarios"].append("real search, two-stage paging, double click, language switch, IME Enter and clear during a late response")
     report["scenarios"].append("both independent read failures, retained keyword results and exact search retry, focus through ranking and paging")
     first_url = search.locator("#results a").first.get_attribute("href")
@@ -192,6 +215,32 @@ def review(context, worker, report: dict):
     assert calls("/open")[-1]["body"]["query"] == "Original"
     report["scenarios"].append("normal keyboard Enter opens the original URL and the worker retains its opening record")
     search = popup()
+
+    body_page = popup()
+    def fulfill_body_match(route):
+        response = route.fetch()
+        data = response.json()
+        data["hits"] = [{
+            "bookmark_id": 1, "url": BASE + "/fixture/page/1", "title": "Original bookmark 00",
+            "score": 1, "facets": [], "snippet": "fallback",
+            "match": {
+                "source": "body", "before": "前文 <img src=x onerror=alert(1)> ",
+                "text": "蓝色灯塔", "after": " 后文 " * 6, "terms": ["蓝色灯塔"], "start": 10, "end": 14,
+            },
+            "folder": "F", "domain": "127.0.0.1", "date_added": 1700000000, "cold": False, "tags": [],
+        }]
+        data["total"] = 1
+        data["has_more"] = False
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(data, ensure_ascii=False))
+
+    body_page.route(BASE + "/search", fulfill_body_match, times=1)
+    body_page.locator("#q").fill("zzbodymatchquery")
+    expect(body_page.locator("#results a")).to_have_count(1)
+    expect(body_page.locator("#results .snippet-source")).to_have_text("原文匹配")
+    expect(body_page.locator("#results .snippet mark")).to_have_text("蓝色灯塔")
+    assert body_page.locator("#results .snippet img").count() == 0, "match context must never inject HTML"
+    body_page.close()
+    report["scenarios"].append("body match snippet renders source label, highlight, and HTML-safe text")
 
     website = context.new_page()
     website.goto(BASE + "/fixture/page/90")

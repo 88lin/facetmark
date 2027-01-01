@@ -131,3 +131,5 @@
   .result-row:is(.selected, .batch-selected) { outline: 3px solid Highlight; outline-offset: -3px; border-color: Highlight; }
   .result-row .bookmark-preview[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
 }
+
+.result-row mark { background: color-mix(in srgb, var(--accent) 20%, transparent); color: inherit; border-radius: 4px; box-decoration-break: clone; }

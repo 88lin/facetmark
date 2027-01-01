@@ -8,6 +8,7 @@ import ts from "typescript";
 const source = await readFile(new URL("../../src/api.ts", import.meta.url), "utf8");
 const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;
 const { api, ApiError, setToken } = await import("data:text/javascript;base64," + Buffer.from(js).toString("base64"));
+const moduleUrl = "data:text/javascript;base64," + Buffer.from(js).toString("base64");
 afterEach(() => { mock.restoreAll(); setToken(""); });
 
 test("HTTP error pages retain their status and give a recoverable message", async () => {
@@ -67,4 +68,26 @@ test("caller cancellation remains distinguishable from service failure", async (
 test("validation messages do not lose the actual field error", async () => {
   mock.method(globalThis, "fetch", async () => Response.json({ detail: [{ msg: "URL is invalid" }] }, { status: 422 }));
   await assert.rejects(api("/bookmark", { method: "POST", body: "{}" }), error => error instanceof ApiError && error.status === 422 && error.message.includes("URL is invalid"));
+});
+
+test("session token survives module reload via sessionStorage and clears cleanly", async () => {
+  const values = new Map();
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: key => values.delete(key),
+  } });
+  try {
+    setToken("");
+    setToken("persisted-session-token");
+    const reloaded = await import(moduleUrl + "#reload-1");
+    assert.equal(reloaded.getToken(), "persisted-session-token");
+    reloaded.setToken("");
+    const cleared = await import(moduleUrl + "#reload-2");
+    assert.equal(cleared.getToken(), "");
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "sessionStorage", previous);
+    else delete globalThis.sessionStorage;
+  }
 });

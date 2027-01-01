@@ -31,7 +31,8 @@ class CollectionScope(CollectionFilters):
     exclude_ids: list[int] = Field(default_factory=list, max_length=10000)
 
 
-def predicate(scope: CollectionScope, *, include_status: bool = True) -> tuple[str, list]:
+def predicate(scope: CollectionScope, *, include_status: bool = True,
+              include_text: bool = True, allow_ignored: bool = False) -> tuple[str, list]:
     clauses, params = [], []
     for field in ("folder", "domain"):
         value = getattr(scope, field)
@@ -45,7 +46,7 @@ def predicate(scope: CollectionScope, *, include_status: bool = True) -> tuple[s
         clauses.append("EXISTS(SELECT 1 FROM bookmark_session bs WHERE bs.bookmark_id=b.id AND bs.session_id=?)")
         params.append(scope.session)
     parsed = parse_query(scope.q)
-    if parsed.ignored:
+    if parsed.ignored and not allow_ignored:
         raise ValueError("Invalid query filters: " + ", ".join(parsed.ignored))
     for field in parsed.filters:
         part = _field_sql(field, now=time.time())
@@ -54,7 +55,7 @@ def predicate(scope: CollectionScope, *, include_status: bool = True) -> tuple[s
         sql, values = part
         clauses.append(f"{'NOT ' if field.negate else ''}(COALESCE(({sql}),0))")
         params.extend(values)
-    if parsed.text:
+    if parsed.text and include_text:
         selects = []
         for table, segmented in (("fts_seg", True), ("fts_tri", False)):
             match = build_fts_query(parsed.text, segmented=segmented)

@@ -126,6 +126,16 @@ export function QuerySuggestions({
               "Filter with domain:, folder: or tag:. Use - to exclude and quotes for phrases.",
             )}
           </p>
+          {!/(?:^|\s)-?(added|saved|before|after):/i.test(text) && <div className="query-dates" role="group" aria-label={t("收藏时间", "Saved date")}>
+            {[
+              ["added:<7d", t("最近 7 天", "Last 7 days")],
+              ["added:<30d", t("最近 30 天", "Last 30 days")],
+              ["added:>365d", t("超过一年", "Over a year ago")],
+            ].map(([filter, label]) => <CapsuleButton type="button" key={filter} onClick={() => {
+              setOpen(false);
+              onSelect([text.trim(), filter].filter(Boolean).join(" "));
+            }}>{label}</CapsuleButton>)}
+          </div>}
           <Command shouldFilter={false} loop label={t("检索建议", "Search suggestions")}>
             <Command.List
               ref={list}

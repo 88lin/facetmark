@@ -18,7 +18,7 @@ from ..config import Settings, get_settings
 from ..db import in_chunks, jdump, now
 from ..fetch.extract import CONFIGURATION_ERROR, DESCRIPTION_EXTRACTOR, is_application_configuration
 from ..providers import Provider, ProviderError, get_provider
-from ..text import sync_fts, truncate_head_tail
+from ..text import sync_stored_fts, truncate_head_tail
 from .grounding import SHORT_SOURCE_CHARS, checked_translation, needs_fact_review, numbered_source
 from .prompts import (
     DEFAULT_SUMMARY_PROMPTS,
@@ -199,11 +199,9 @@ def store_enrichment(
         "INSERT INTO intent_query(bookmark_id, text, kept, created_at) VALUES(?,?,0,?)",
         [(target.bookmark_id, q, ts) for q in enr.intent_queries],
     )
-    sync_fts(
-        conn, target.bookmark_id,
-        title=target.title, ai_title=enr.ai_title, body=target.body, summary=enr.summary,
-        topics=enr.topics, entities=enr.entities, key_points=enr.key_points,
-    )
+    # target.body may be prompt-truncated and carries no user tags/folder; rebuild
+    # lexical rows from the saved full record so enrichment never shrinks recall.
+    sync_stored_fts(conn, target.bookmark_id)
     return len(enr.intent_queries)
 
 

@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import {
   api,
+  getToken,
   ApiError,
   post,
   query,
@@ -157,15 +158,17 @@ function Workbench({
   const [filters, setFilters] = useState<Filters>({});
   const [folderPath, setFolderPath] = useState<{ value: string; parts: string[] } | null>(null);
   const selectedFolderParts = folderPath && folderPath.value === filters.folder ? folderPath.parts : undefined;
-  const [input, setInput] = useState("");
-  const [search, setSearch] = useState("");
+  const [input, setInput] = useState(() => new URLSearchParams(window.location.search).get("q") || "");
+  const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get("q") || "");
   const [offset, setOffset] = useState(0);
   const [pageInput, setPageInput] = useState("1");
   const [depth, setDepth] = useState<number>();
   const [loadedPage, setPage] = useState<Page | null>(null);
   const [loadedContext, setLoadedContext] = useState("");
   const [loadedScope, setLoadedScope] = useState("");
-  const [collectionLayout, setCollectionLayout] = useState(() => remember("fm-collection-layout") === "list" ? "list" : "grid");
+  const [preferredLayout, setCollectionLayout] = useState(() => remember("fm-collection-layout") || "");
+  const searching = Boolean(search.trim());
+  const collectionLayout = preferredLayout === "grid" || preferredLayout === "list" ? preferredLayout : searching ? "list" : "grid";
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [ranking, setRanking] = useState(false);
@@ -187,10 +190,13 @@ function Workbench({
   const [batchMode, setBatchMode] = useState(false);
   const [summaryStatus, setSummaryStatus] = useState<CollectionScope["status"]>("all");
   const [searchMode, setSearchMode] = useState("keyword");
-  const [collectionSort, setCollectionSort] = useState(() => {
+  const [browseSort, setBrowseSort] = useState(() => {
     const saved = remember("fm-collection-sort");
     return saved === "oldest" || saved === "title" ? saved : "newest";
   });
+  const [searchSort, setSearchSort] = useState("relevance");
+  const collectionSort = searching ? searchSort : browseSort;
+  const [searchDisplay, setSearchDisplay] = useState<"match" | "summary" | "original">("match");
   const [summaryDisplay, setSummaryDisplay] = useState<"summary" | "original">(() =>
     remember("fm-summary-display") === "original" ? "original" : "summary",
   );
@@ -312,6 +318,7 @@ function Workbench({
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     event.preventDefault();
     setFilters({});
+    setSummaryStatus("all");
     changeQuery("", true);
     openView("library");
   };
@@ -447,6 +454,13 @@ function Workbench({
         setToken(data.token);
         setPaired(true);
         setPairingRequired(false);
+      } else if (getToken()) {
+        try {
+          await api("/stats");
+          setPaired(true); setPairingRequired(false); setConnectionError("");
+        } catch {
+          setToken(""); setPairingRequired(true);
+        }
       } else setPairingRequired(true);
       setConnectionError("");
     } catch (e) {
@@ -568,10 +582,8 @@ function Workbench({
       });
     };
   }, [navOpen]);
-  function changeQuery(value: string, force = false) {
-    setInput(value);
-    if (composing.current) return;
-    if (value === search && offset === 0 && !force) return;
+  function commitQuery(value: string, force: boolean) {
+    if (!force && value === search && offset === 0) return;
     browseScroll.current = 0;
     list.current?.scrollTo({ top: 0 });
     setSelected(null);
@@ -579,9 +591,18 @@ function Workbench({
     abortRef.current?.abort();
     requestId.current++;
     setSearch(value);
+    if (!value.trim()) {
+      setSearchSort("relevance");
+      setSearchDisplay("match");
+    }
     setOffset(0);
     setDepth(undefined);
-    if (force) setRequestRevision(value => value + 1);
+    if (force) setRequestRevision(revision => revision + 1);
+  }
+  function changeQuery(value: string, force = false) {
+    setInput(value);
+    if (composing.current) return;
+    commitQuery(value, force);
   }
   const filterKey = JSON.stringify(filters);
   const resultScope = JSON.stringify([search, filterKey, summaryStatus, collectionSort, searchMode]);
@@ -726,6 +747,7 @@ function Workbench({
   }, [selected, previewRevision]);
   const items = page?.items || page?.hits || [];
   const semanticSelection = Boolean(search.trim() && searchMode === "semantic" && semantic);
+  const display = semanticSelection ? "match" : searching ? searchDisplay : summaryDisplay;
   // At a pinned ranking depth, has_more can indicate candidates beyond the
   // ranked pool. Only request pages that can be read at the same depth.
   const moreRankedRows = page && page.offset + page.limit < page.total;
@@ -861,7 +883,7 @@ function Workbench({
       running={job.state === "running"}
       processingDisabled={processingBusy}
       onQuery={(q) => {
-        changeQuery(q);
+        changeQuery(q, true);
         if (drawer) closePreview();
       }}
       onTag={(tag) => {
@@ -907,7 +929,8 @@ function Workbench({
             onClick={() => {
               openView("library");
               setFilters({});
-              changeQuery("");
+              setSummaryStatus("all");
+              changeQuery("", true);
             }}
           >
             <SelectionPill active={view === "library"} group="app-navigation" />
@@ -937,7 +960,7 @@ function Workbench({
             <input
               ref={searchInput}
               aria-label={t("搜索书签", "Search bookmarks")}
-              placeholder={t("搜索标题、网址或一段记忆…", "Search a title, URL, or remembered phrase…")}
+              placeholder={t("搜标题、标签或记得的一句话", "Search titles, tags or a phrase you remember")}
               value={input}
               onChange={event => changeQuery(event.target.value)}
               onCompositionStart={() => {
@@ -955,16 +978,21 @@ function Workbench({
                 changeQuery(event.currentTarget.value, true);
               }}
               onKeyDown={event => {
-                if (event.key === "Enter" && !event.nativeEvent.isComposing && !composing.current)
-                  changeQuery(input, true);
+                if (event.nativeEvent.isComposing || composing.current || event.nativeEvent.keyCode === 229) return;
+                if (event.key === "Enter") changeQuery(input, true);
+                if (event.key === "ArrowDown" && !pagingPending && !event.altKey && !event.shiftKey &&
+                    !event.ctrlKey && !event.metaKey && input === search) {
+                  const first = list.current?.querySelector<HTMLButtonElement>(".bookmark-preview:not(:disabled)");
+                  if (first) { event.preventDefault(); first.focus(); }
+                }
               }}
             />
             {input ? <CapsuleButton className="icon-button" aria-label={t("清空搜索", "Clear search")}
-              onClick={() => changeQuery("")}><X size={16} /></CapsuleButton> : <kbd>Ctrl K</kbd>}
+              onClick={() => changeQuery("", true)}><X size={16} /></CapsuleButton> : <kbd>Ctrl K</kbd>}
           </div>
           <div className="query-tool">
-            <QuerySuggestions text={search} onSelect={value => {
-              changeQuery(value);
+            <QuerySuggestions text={input} onSelect={value => {
+              changeQuery(value, true);
               searchInput.current?.focus();
             }} />
           </div>
@@ -1077,7 +1105,8 @@ function Workbench({
             onClick={() => {
               openView("library");
               setFilters({});
-              changeQuery("");
+              setSummaryStatus("all");
+              changeQuery("", true);
             }}
           >
             <BookmarkIcon />
@@ -1312,8 +1341,15 @@ function Workbench({
                         : semanticSelection ? { ids: items.map(item => item.bookmark_id), reprocess: false }
                           : { scope: collectionScope }) })}
                 />}
-                {showCollectionControls && !semanticSelection && <CollectionTools scope={collectionScope} page={page} display={summaryDisplay} onDisplay={value => { setSummaryDisplay(value); remember("fm-summary-display", value); }}
-                  sort={collectionSort} onSort={value => { setCollectionSort(value); remember("fm-collection-sort", value); setOffset(0); }}
+                {showCollectionControls && !semanticSelection && <CollectionTools scope={collectionScope} page={page} display={display} onDisplay={value => {
+                  if (searching) setSearchDisplay(value);
+                  else if (value !== "match") { setSummaryDisplay(value); remember("fm-summary-display", value); }
+                }}
+                  sort={page?.sort || collectionSort} onSort={value => {
+                    if (searching) setSearchSort(value);
+                    else { setBrowseSort(value); remember("fm-collection-sort", value); }
+                    setOffset(0);
+                  }}
                   onStatus={value => { setSummaryStatus(value); setOffset(0); }} disabled={scopePending}
                   layout={collectionLayout === "list" ? "list" : "grid"} onLayout={value => { setCollectionLayout(value); remember("fm-collection-layout", value); }}
                   job={job} onTask={taskOperations.run} taskBusy={processingBusy} admin={adminAvailable}/>}
@@ -1324,7 +1360,7 @@ function Workbench({
                       <option value="keyword">{t("关键词", "Keyword")}</option>
                       <option value="semantic" disabled={!semantic}>{t("语义检索", "Semantic search")}</option>
                     </select>}
-                    <span className="collection-hint">
+                    <span className="collection-hint" role="status">
                       {search
                         ? searchMode === "semantic" && semantic
                           ? ranking ? t("正在语义检索，先显示关键词结果", "Ranking; showing keyword matches first")
@@ -1366,7 +1402,18 @@ function Workbench({
                   </div>
                 )}
               </header>
-              {rankingError && (
+              {page?.ignored?.length ? (
+              <p className="search-ignored-note" role="status">{t(`已忽略无法识别的条件：${page.ignored.join("、")}`, `Ignored unrecognized filters: ${page.ignored.join(", ")}`)}</p>
+              ) : null}
+              {semanticSelection && summaryStatus !== "all" ? (
+              <div className="semantic-status-note" role="status">
+              <span>{t("关键词模式仍保留摘要状态筛选；当前语义结果未按它过滤。", "Keyword mode keeps a summary-status filter that semantic results do not apply.")}</span>
+              <CapsuleButton type="button" className="text-button" onClick={() => { setSummaryStatus("all"); setOffset(0); }}>{t("清除状态筛选", "Clear status filter")}</CapsuleButton>
+              </div>
+              ) : null}
+
+
+                            {rankingError && (
                 <div className="search-ranking-recovery" role="status">
                   <p>{t("语义检索未完成，关键词结果仍可使用。", "Semantic search did not finish. Keyword matches remain available.")}</p>
                   <div className="search-ranking-actions">
@@ -1418,7 +1465,7 @@ function Workbench({
                     <Skeleton rows />
                   </>
                 ) : !items.length ? (
-                  <div className="empty">
+                  <div className="empty collection-empty">
                     <BookmarkIcon size={36} />
                     <h2>
                       {hasSearchContext
@@ -1428,20 +1475,29 @@ function Workbench({
                     <p>
                       {hasSearchContext
                         ? t(
-                            "试试标题中的词、网址，或减少筛选条件。",
-                            "Try words from the title, a URL, or fewer filters.",
+                            "试试标题、标签或保存过的原文。只记得网站的话，可以输入 domain:github.com。",
+                            "Try a title, tag or saved passage. For a site, try domain:github.com.",
                           )
                         : t(
-                            "导入浏览器书签，就能开始关键词检索。",
-                            "Import your browser bookmarks to start searching by keyword.",
+                            "导入书签或保存第一条链接。搜索和整理都可以直接使用，无需配置 AI。",
+                            "Import bookmarks or save your first link. Search and organize without setting up AI.",
                           )}
                     </p>
+                    {searching && summaryStatus !== "all" && !semanticSelection &&
+                      <CapsuleButton className="primary" onClick={() => {
+                        setSummaryStatus("all"); setOffset(0);
+                      }}>{t("显示全部摘要状态", "Show all summary statuses")}</CapsuleButton>}
+                    {searching && semantic && !semanticSelection &&
+                      <CapsuleButton className="secondary" onClick={() => {
+                        setSearchMode("semantic"); setOffset(0); setDepth(undefined);
+                      }}>{t("试试语义检索", "Try semantic search")}</CapsuleButton>}
                     {hasSearchContext && (
                       <CapsuleButton
                         className="secondary"
                         onClick={() => {
                           setFilters({});
-                          changeQuery("");
+                          setSummaryStatus("all");
+                          changeQuery("", true);
                           setOffset(0);
                         }}
                       >
@@ -1460,7 +1516,7 @@ function Workbench({
                     selected={selected === record.bookmark_id}
                     indexVisible={!drawer && !focusReading}
                     checked={allMatching ? !excludedIds.includes(record.bookmark_id) : selectedIds.includes(record.bookmark_id)}
-                    disabled={scopePending || summaryGeneration.busy || taskBusy} display={summaryDisplay}
+                    disabled={scopePending || summaryGeneration.busy || taskBusy} display={display}
                     processingDisabled={processingBusy}
                     onEdit={adminAvailable && job.state !== "running" && !taskBusy ? () => setLibraryAction({ kind: "edit", record }) : undefined}
                     onCheck={() => {

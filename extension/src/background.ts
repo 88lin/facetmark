@@ -10,6 +10,7 @@
 import { ApiError, api, type CompleteBody, loadSettings, normalizeEndpoint, type QueueItem, requiredOrigins,
   type RequestContext, saveSettings, type Settings } from "./api.ts";
 import { ownerKey, type PendingDelivery, putDelivery, readDeliveries, removeDelivery } from "./delivery.ts";
+import { omniboxTargetUrl } from "./omnibox.ts";
 import { clearPendingResults, confirmSaves, retrySave, savePage } from "./save-delivery.ts";
 
 const QUIET_MS = 1500; // settle time after readyState=complete, for late renders
@@ -65,11 +66,10 @@ chrome.omnibox.onInputChanged.addListener(async (text, suggest) => {
 });
 
 chrome.omnibox.onInputEntered.addListener(async (text) => {
-  const url = /^https?:\/\//.test(text)
-    ? text
-    : `chrome-extension://${chrome.runtime.id}/popup.html?q=${encodeURIComponent(text)}`;
-  try { await chrome.tabs.create({ url }); }
-  catch (error) { await badge("err", error instanceof Error ? error.message : String(error)); }
+  try {
+    const settings = await loadSettings();
+    await chrome.tabs.create({ url: omniboxTargetUrl(text, settings.endpoint) });
+  } catch (error) { await badge("err", error instanceof Error ? error.message : String(error)); }
 });
 
 chrome.alarms.onAlarm.addListener((a) => {

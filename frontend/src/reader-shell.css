@@ -422,3 +422,8 @@
   .preview-drawer .article-source { margin-bottom: 8px; }
   .preview-drawer .preview-title h1 { font-size: 1.625rem; margin-bottom: 10px; }
 }
+
+.reader-match-jump { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 44px; margin-bottom: 18px; padding: 6px 14px; border: 1px solid var(--selected-edge); border-radius: var(--radius-pill); color: var(--accent); background: var(--soft); font-size: var(--type-ui); white-space: nowrap; }
+.reader-match-jump span { min-width: 0; max-width: 48ch; overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-weight: 600; }
+.body-text mark { background: color-mix(in srgb, var(--accent) 20%, transparent); color: inherit; border-radius: 4px; box-decoration-break: clone; }
+.body-text mark:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

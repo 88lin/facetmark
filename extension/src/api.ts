@@ -144,6 +144,7 @@ export interface Hit {
   /** Which facets retrieved this row: the closest thing to "why am I seeing this". */
   facets: string[];
   snippet: string;
+  match?: { source: "body" | "summary" | "title" | "ai_title"; before: string; text: string; after: string; terms?: string[]; start?: number; end?: number };
   folder: string;
   domain: string;
   date_added: number | null;
@@ -253,11 +254,20 @@ function strings(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
+const MATCH_SOURCES = new Set<string>(["body", "summary", "title", "ai_title"]);
+
 function validHit(hit: unknown): boolean {
   return record(hit) && Number.isSafeInteger(hit.bookmark_id) && Number(hit.bookmark_id) > 0
     && typeof hit.url === "string" && typeof hit.title === "string"
     && typeof hit.domain === "string" && typeof hit.folder === "string"
     && typeof hit.snippet === "string" && typeof hit.cold === "boolean"
+    && (hit.match === undefined || (record(hit.match) && typeof hit.match.source === "string"
+      && MATCH_SOURCES.has(hit.match.source)
+      && typeof hit.match.before === "string" && typeof hit.match.text === "string" && hit.match.text.length > 0
+      && typeof hit.match.after === "string"
+      && (hit.match.terms === undefined || strings(hit.match.terms))
+      && (hit.match.start === undefined || Number.isSafeInteger(hit.match.start))
+      && (hit.match.end === undefined || Number.isSafeInteger(hit.match.end))))
     && strings(hit.tags) && strings(hit.facets)
     && (hit.via_kind === undefined || typeof hit.via_kind === "string");
 }
@@ -289,10 +299,10 @@ export const api = {
   health: (context?: RequestContext) =>
     request<{ ok: boolean; version: string; bookmarks: number; provider: string }>("/health", {}, context),
   stats: () => request<Record<string, unknown>>("/stats"),
-  quick: (q: string, limit = 10, offset = 0, depth?: number, context?: RequestContext) =>
+  quick: (q: string, limit = 10, offset = 0, depth?: number, context?: RequestContext, withMatch = false) =>
     request<SearchResponse>(
       `/quick?q=${encodeURIComponent(q)}&limit=${limit}&offset=${offset}` +
-        (depth ? `&depth=${depth}` : ""),
+        (depth ? `&depth=${depth}` : "") + (withMatch ? "&with_match=true" : ""),
       {}, context,
     ).then(searchResult),
   search: (q: string, limit = 20, offset = 0, depth?: number, context?: RequestContext) =>
