@@ -75,6 +75,14 @@ class OperationRequest(RequestModel):
 
 
 class CreateBookmark(OperationRequest):
+    reason: str = Field(default="", strict=True, max_length=1000)
+
+    @field_validator("reason")
+    @classmethod
+    def validate_reason(cls, value):
+        from .reading_notes import clean_reason
+        return clean_reason(value)
+
     url: Url
     title: Text = ""
     folder: Text = ""
@@ -350,7 +358,11 @@ def create_bookmark(conn: sqlite3.Connection, values: CreateBookmark, *, setting
              json.dumps(values.tags, ensure_ascii=False), now, now),
         )
         bid = int(cursor.lastrowid)
-        service.sync_fts_tag_refresh(conn, bid)
+        if values.reason:
+            from .reading_notes import append_reason
+            append_reason(conn, bid, values.reason)
+        else:
+            service.sync_fts_tag_refresh(conn, bid)
         record = service.bookmark_record(conn, bid, settings=settings)
     return {**record, "created": True}
 
@@ -429,18 +441,23 @@ def _delete_ids(conn: sqlite3.Connection, ids: Sequence[int]) -> None:
         conn.execute(f"DELETE FROM bookmark WHERE id IN ({marks})", chunk)
 
 
+def purge_bookmark_rows(conn: sqlite3.Connection, ids: Sequence[int]) -> None:
+    """Caller checks ownership and holds the transaction through session repair."""
+    session_ids: list[int] = []
+    for chunk in in_chunks(ids):
+        marks = ",".join("?" * len(chunk))
+        session_ids.extend(r[0] for r in conn.execute(
+            f"SELECT DISTINCT session_id FROM bookmark_session "
+            f"WHERE bookmark_id IN ({marks})", chunk))
+    _delete_ids(conn, ids)
+    _repair_sessions(conn, session_ids)
+
+
 def delete_bookmarks(conn: sqlite3.Connection, ids: Sequence[int]) -> dict:
     ids = list(dict.fromkeys(ids))
     with transaction(conn):
         _rows(conn, ids)
-        session_ids: list[int] = []
-        for chunk in in_chunks(ids):
-            marks = ",".join("?" * len(chunk))
-            session_ids.extend(r[0] for r in conn.execute(
-                f"SELECT DISTINCT session_id FROM bookmark_session "
-                f"WHERE bookmark_id IN ({marks})", chunk))
-        _delete_ids(conn, ids)
-        _repair_sessions(conn, session_ids)
+        purge_bookmark_rows(conn, ids)
     return {"deleted": len(ids), "ids": ids}
 
 
@@ -671,7 +688,7 @@ def register(app: FastAPI, auth: list) -> None:
     async def create(body: CreateBookmark, request: Request):
         state = request.app.state.fm
         async with state.lock:
-            return perform(state, body.request_id, "create", body.model_dump(exclude={"request_id"}),
+            return perform(state, body.request_id, "create", body.model_dump(exclude={"request_id"} if body.reason else {"request_id", "reason"}),
                            lambda: create_bookmark(state.conn, body, settings=state.settings))
 
     @app.patch("/admin/library/bookmarks/{bookmark_id}", dependencies=deps)

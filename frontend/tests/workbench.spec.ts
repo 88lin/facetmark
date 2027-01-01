@@ -521,3 +521,15 @@ test("render matrix: Chinese, English, light, dark, desktop and narrow", async (
     animations: "disabled",
   });
 });
+
+test("suggestions after a complete quoted phrase append without breaking quotes", async ({ page }) => {
+  await page.goto("/app");
+  const input = page.getByRole("textbox", { name: "搜索书签", exact: true });
+  await input.fill('SQLite "Reading Notes"');
+  await page.locator(".query-help summary").click();
+  await page.getByRole("option", { name: "domain:", exact: true }).click();
+  await expect(input).toHaveValue('SQLite "Reading Notes" domain:');
+  await expect(input).toBeFocused();
+  const value = await input.inputValue();
+  expect((value.match(/"/g) || []).length % 2).toBe(0);
+});

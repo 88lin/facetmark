@@ -83,10 +83,15 @@
     var target = counterpart();
 
     var links = document.querySelectorAll("[data-lang-switch]");
+    function syncLinks() {
+      links.forEach(function (link) { link.setAttribute("href", target + location.hash); });
+    }
+    syncLinks();
+    addEventListener("hashchange", syncLinks);
     for (var i = 0; i < links.length; i++) {
-      links[i].setAttribute("href", target + location.hash);
       links[i].addEventListener("click", function () {
-        if (LS) LS.setItem("fm-lang", other);
+        this.setAttribute("href", target + location.hash);
+        try { if (LS) LS.setItem("fm-lang", other); } catch (e) {}
       });
     }
 
@@ -226,6 +231,29 @@
       });
     }
     var links = document.querySelectorAll(".toc a[href^='#']");
+    var search = document.querySelector(".toc-search");
+    if (search) {
+      search.hidden = false;
+      var narrow = function () {
+        var term = search.value.toLowerCase().trim();
+        var found = false;
+        links.forEach(function (link) {
+          var matches = link.textContent.toLowerCase().includes(term);
+          link.parentElement.hidden = !matches;
+          found = found || matches;
+        });
+        contents.querySelector(".toc-empty").hidden = found;
+      };
+      search.addEventListener("input", narrow);
+      search.addEventListener("keydown", function (event) {
+        if (event.isComposing) return;
+        if (event.key === "Escape") { search.value = ""; narrow(); }
+        if (event.key === "Enter") {
+          var link = contents.querySelector("li:not([hidden]) a");
+          if (link) link.click();
+        }
+      });
+    }
     if (!links.length || !("IntersectionObserver" in window)) return;
     var map = {};
     var seen = [];
@@ -512,55 +540,45 @@
 
   /* ---------- live hero workbench ---------------------------------------- */
 
-  function initWorkbench() {
-    var rootEl = document.querySelector("[data-wb-root]");
+  function initSample() {
+    var rootEl = document.querySelector("[data-sample]");
     if (!rootEl) return;
-    var tabs = rootEl.querySelectorAll("[data-wb-tab]");
-    var panels = rootEl.querySelectorAll("[data-wb-panel]");
-    var outTitle = rootEl.querySelector("[data-wb-out-title]");
-    var outMeta = rootEl.querySelector("[data-wb-out-meta]");
-    var outSum = rootEl.querySelector("[data-wb-out-summary]");
-
-    function pickRow(row) {
-      if (!row) return;
-      var panel = row.closest("[data-wb-panel]");
-      if (panel) {
-        var siblings = panel.querySelectorAll("[data-wb-row]");
-        for (var i = 0; i < siblings.length; i++) {
-          siblings[i].classList.toggle("is-selected", siblings[i] === row);
-        }
-      }
-      if (outTitle) outTitle.textContent = row.getAttribute("data-wb-title") || "";
-      if (outMeta) outMeta.textContent = row.getAttribute("data-wb-meta") || "";
-      if (outSum) outSum.textContent = row.getAttribute("data-wb-summary") || "";
-    }
-
-    rootEl.addEventListener("click", function (e) {
-      var tab = e.target.closest && e.target.closest("[data-wb-tab]");
-      if (tab) {
-        var id = tab.getAttribute("data-wb-tab");
-        for (var i = 0; i < tabs.length; i++) {
-          var on = tabs[i].getAttribute("data-wb-tab") === id;
-          tabs[i].classList.toggle("is-on", on);
-          tabs[i].setAttribute("aria-pressed", on ? "true" : "false");
-        }
-        for (var j = 0; j < panels.length; j++) {
-          var match = panels[j].getAttribute("data-wb-panel") === id;
-          panels[j].hidden = !match;
-          if (match) {
-            var first = panels[j].querySelector("[data-wb-row].is-selected") ||
-              panels[j].querySelector("[data-wb-row]");
-            pickRow(first);
-          }
-        }
-        return;
-      }
-      var row = e.target.closest && e.target.closest("[data-wb-row]");
-      if (row) pickRow(row);
+    var input = rootEl.querySelector("input");
+    var choices = rootEl.querySelector(".sample-choices");
+    var rows = Array.from(rootEl.querySelectorAll("li")).map(function (item) {
+      return { item: item, note: item.querySelector("p").textContent };
     });
-  }
 
-  /* ---------- sliding nav dock thumb ------------------------------------- */
+    function filter() {
+      var term = input.value.trim().toLowerCase();
+      var count = 0;
+      choices.querySelectorAll("button").forEach(function (button) {
+        button.setAttribute("aria-pressed", String(term === button.dataset.clue));
+      });
+      rows.forEach(function (row) {
+        var start = row.note.toLowerCase().indexOf(term);
+        row.item.hidden = start < 0;
+        var text = row.item.querySelector("p");
+        if (start < 0) { text.textContent = row.note; return; }
+        count++;
+        if (!term) { text.textContent = row.note; return; }
+        var mark = document.createElement("mark");
+        mark.textContent = row.note.slice(start, start + term.length);
+        text.replaceChildren(row.note.slice(0, start), mark, row.note.slice(start + term.length));
+      });
+      rootEl.querySelector("[role=status]").hidden = count !== 0;
+    }
+    input.disabled = false;
+    choices.hidden = false;
+    input.addEventListener("input", filter);
+    choices.addEventListener("click", function (event) {
+      var button = event.target.closest("[data-clue]");
+      if (!button) return;
+      input.value = button.dataset.clue;
+      filter();
+    });
+    filter();
+  }
 
   function initNavThumb() {
     var dock = document.querySelector(".nav-dock-island");
@@ -658,20 +676,6 @@
     }
   }
 
-  /* ---------- cursor satin sheen ----------------------------------------- */
-
-  function initSheen() {
-    if (matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    var cards = document.querySelectorAll(".tint-bento, .foot-card, .closing-card, .hero-art");
-    for (var i = 0; i < cards.length; i++) {
-      cards[i].addEventListener("pointermove", function (e) {
-        var r = this.getBoundingClientRect();
-        this.style.setProperty("--mx", Math.round(e.clientX - r.left) + "px");
-        this.style.setProperty("--my", Math.round(e.clientY - r.top) + "px");
-      }, { passive: true });
-    }
-  }
-
   /* ---------- go --------------------------------------------------------- */
 
   function boot() {
@@ -682,10 +686,9 @@
     initCopy();
     initToc();
     initTerm();
-    initWorkbench();
+    initSample();
     initNavThumb();
     initArchDiagram();
-    initSheen();
   }
 
   if (document.readyState === "loading")

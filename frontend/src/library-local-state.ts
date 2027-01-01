@@ -1,6 +1,6 @@
 import type { CollectionScope } from "./api";
 
-export type BookmarkValues = { url: string; title: string; folder: string; tags: string[] };
+export type BookmarkValues = { url: string; title: string; folder: string; tags: string[]; reason?: string };
 export type LibraryChange =
   | { kind: "create"; values: BookmarkValues }
   | { kind: "edit"; bookmarkId: number; values: Partial<BookmarkValues> }
@@ -24,6 +24,10 @@ function bookmarkValues(value: unknown, partial: boolean): Partial<BookmarkValue
     const field = value[key];
     if (key === "tags") { if (!tagList(field)) return null; result.tags = [...field]; }
     else { if (!text(field, key === "url" ? 8192 : 2048) || (key === "url" && !field.trim())) return null; result[key] = field; }
+  }
+  if (Object.hasOwn(value, "reason")) {
+    if (partial || !text(value.reason, 1000)) return null;
+    result.reason = value.reason;
   }
   return Object.keys(result).length ? result : null;
 }

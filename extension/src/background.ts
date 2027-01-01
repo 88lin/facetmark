@@ -9,7 +9,7 @@
 
 import { ApiError, api, type CompleteBody, loadSettings, normalizeEndpoint, type QueueItem, requiredOrigins,
   type RequestContext, saveSettings, type Settings } from "./api.ts";
-import { ownerKey, type PendingDelivery, putDelivery, readDeliveries, removeDelivery } from "./delivery.ts";
+import { ownerKey, type PendingDelivery, pendingProblem, putDelivery, readDeliveries, removeDelivery } from "./delivery.ts";
 import { omniboxTargetUrl } from "./omnibox.ts";
 import { clearPendingResults, confirmSaves, retrySave, savePage } from "./save-delivery.ts";
 
@@ -88,7 +88,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
   if (msg?.type === "save-source") {
-    saveSource(msg.tabId, msg.url).then((result) => sendResponse({ ok: true, result }))
+    saveSource(msg.tabId, msg.url, msg.reason).then((result) => sendResponse({ ok: true, result }))
       .catch((error) => sendResponse(messageError(error)));
     return true;
   }
@@ -224,7 +224,12 @@ async function resumeBrowserResults(): Promise<ReadCounts> {
     const counts = { stored: 0, failed: 0 };
     for (const delivery of await readDeliveries()) {
       if (delivery.owner !== owner) throw new Error("Use the original saved connection before sending these results");
-      counts[await acknowledge(delivery, { settings }, true) ? "stored" : "failed"] += 1;
+      try {
+        counts[await acknowledge(delivery, { settings }, true) ? "stored" : "failed"] += 1;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") throw error;
+        counts.failed += 1;
+      }
     }
     return counts;
   } finally { draining = false; }
@@ -253,8 +258,7 @@ async function acknowledge(delivery: PendingDelivery, context: RequestContext, r
     if (!(error instanceof DOMException && error.name === "AbortError")) {
       const rejected = error instanceof ApiError && [400, 404, 409, 422].includes(error.status)
         && !/^Wait for /i.test(error.message);
-      await putDelivery({ ...delivery, rejected: delivery.rejected || rejected,
-        error: (error instanceof Error ? error.message : String(error)).slice(0, 800) });
+      await putDelivery({ ...delivery, rejected: delivery.rejected || rejected, ...pendingProblem(error) });
     }
     throw error;
   }
@@ -289,10 +293,14 @@ export async function drainQueue(manual = false): Promise<ReadCounts> {
     const owner = await ownerKey(s);
     const pending = await readDeliveries();
     for (const delivery of pending) {
-      if (delivery.owner !== owner) {
-        throw new Error("Pending results belong to another saved connection; review them in settings");
+      if (delivery.owner !== owner) continue;
+      if (controller.signal.aborted) return counts;
+      try {
+        counts[await acknowledge(delivery, context, true) ? "stored" : "failed"] += 1;
+      } catch (error) {
+        if (controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError")) throw error;
+        counts.failed += 1;
       }
-      counts[await acknowledge(delivery, context, true) ? "stored" : "failed"] += 1;
     }
     if (controller.signal.aborted) return counts;
     for (let batch = 0; batch < MAX_BATCHES && !controller.signal.aborted; batch += 1) {
@@ -356,8 +364,9 @@ export async function drainQueue(manual = false): Promise<ReadCounts> {
     activeController = undefined;
     activeSettings = undefined;
     draining = false;
-    await chrome.action.setBadgeText({ text: "" });
+    // An idle queue poll must not clear an unrelated save notification.
     if (problem) await badge("err", problem);
+    else if (badgeTimer === undefined) await chrome.action.setBadgeText({ text: "" });
   }
   if (manual && failure) throw failure;
   return counts;
@@ -370,7 +379,7 @@ interface Rendered {
   verification?: boolean;
 }
 
-async function saveSource(tabId: number, url: string) {
+async function saveSource(tabId: number, url: string, reason?: string) {
   if (!Number.isInteger(tabId) || typeof url !== "string" || !/^https?:\/\//i.test(url))
     throw new ApiError("Open the original page before saving its text", 0, "source-tab-changed");
   const [result] = await chrome.scripting.executeScript({ target: { tabId }, func: extractFromPage });
@@ -378,7 +387,7 @@ async function saveSource(tabId: number, url: string) {
   if (!page || page.url !== url) throw new ApiError("The active page changed", 0, "source-tab-changed");
   if (page.verification) throw new ApiError("Complete verification in the browser first", 0, "source-verification");
   if (!page.text) throw new ApiError("The page has no readable text yet", 0, "source-empty");
-  return savePage({ url, title: page.title || url, source_text: page.text });
+  return savePage({ url, title: page.title || url, source_text: page.text, ...(reason ? { reason } : {}) });
 }
 
 function renderInTab(url: string, signal: AbortSignal): Promise<Rendered> {
@@ -488,18 +497,31 @@ export function extractFromPage(): Rendered {
   return { text: text.slice(0, 200_000), title, url };
 }
 
+let badgeTimer: ReturnType<typeof setTimeout> | undefined;
+
+function clearBadgeTimer(): void {
+  if (badgeTimer !== undefined) {
+    clearTimeout(badgeTimer);
+    badgeTimer = undefined;
+  }
+}
+
 async function progress(done: number, total: number): Promise<void> {
+  clearBadgeTimer();
+  await chrome.action.setTitle({ title: "Facetmark" });
   await chrome.action.setBadgeText({ text: `${done}/${total}` });
   await chrome.action.setBadgeBackgroundColor({ color: "#0279EE" });
 }
 
 async function badge(kind: "ok" | "err", title?: string): Promise<void> {
+  clearBadgeTimer();
   await chrome.action.setBadgeText({ text: kind === "ok" ? "+1" : "!" });
   await chrome.action.setBadgeBackgroundColor({
     color: kind === "ok" ? "#2563eb" : "#d13456",
   });
-  if (title) await chrome.action.setTitle({ title: `Facetmark: ${title}` });
-  setTimeout(() => {
+  await chrome.action.setTitle({ title: title ? `Facetmark: ${title}` : "Facetmark" });
+  badgeTimer = setTimeout(() => {
+    badgeTimer = undefined;
     void chrome.action.setBadgeText({ text: "" });
     void chrome.action.setTitle({ title: "Facetmark" });
   }, 2500);

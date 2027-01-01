@@ -114,14 +114,10 @@ EN = {
     # ----------------------------------------------------------------- index
     "index": {
         "kicker": "Local-first bookmark retrieval",
-        "h1": "Good things you saved.<br><em>Find them again.</em>",
-        "lede": (
-            "Turn your browser bookmarks into a searchable personal library. Search by keywords, describe what "
-            "you remember, or browse by date. Your library lives on the computer or server where you run "
-            "facetmark."
-        ),
+        "h1": "Find the page<br><em>you meant to keep.</em>",
+        "lede": "Keep bookmarks and notes in your own library. Search a phrase from a saved page or your own words, even without an AI account.",
         "cta": [("Get started", "quickstart.html", True), ("Explore the app", "webui.html", False)],
-        "chips": [("Requires", "Python 3.10+"), ("Storage", "SQLite"), ("License", "MIT")],
+        "chips": [("CLI", "Python 3.10+"), ("Storage", "SQLite"), ("License", "MIT")],
         "term_title": "facetmark demo --size 60",
         "term_note": (
             "Real output from <code>facetmark demo</code>, which builds a "
@@ -192,7 +188,7 @@ EN = {
             ),
             (
                 '<b>Content</b><br><span class="tiny">dense vector</span>',
-                "An embedding of the extracted page body, not the title.",
+                "Title, summary, context and a body excerpt. Personal notes stay out of vectors.",
                 "Paraphrase. The idea you remember when the words are gone.",
                 '<span class="badge pass">on</span><br><span class="tiny">W1 winner, 0.643</span>',
             ),
@@ -304,96 +300,19 @@ EN = {
         "app_cta": "Start from nothing \u2192",
         # --- extension
         "shot_label": "In the browser",
-        "shot_h2": "An extension that talks to localhost and nothing else",
-        "shot_lede": (
-            "Manifest V3. Host permissions are "
-            "<code>http://127.0.0.1:8787/*</code> and "
-            "<code>http://localhost:8787/*</code>. It reaches your own "
-            "machine, pairs with a token, and never writes to your browser's "
-            "bookmark store."
-        ),
-        "shots": [
-            (
-                "assets/popup-mock.png",
-                "facetmark popup showing grouped results",
-                "<b>Popup.</b> Every result carries the facets that matched, "
-                "and pages you saved in the same session arrive as their own "
-                "group rather than shuffled into the ranking. This frame "
-                "follows the theme of the page you are reading.",
-            ),
-            (
-                "assets/options.png",
-                "facetmark options page",
-                "<b>Options.</b> Endpoint, pairing token, an optional second "
-                "channel, and a pause switch. Four fields, no account.",
-            ),
-        ],
-        "shot_dark": (
-            "assets/popup-mock-dark.png",
-            "the same popup in dark mode",
-        ),
-        "shot_dark_opts": (
-            "assets/options-dark.png",
-            "the same options page in dark mode",
-        ),
-        "shot_legend": (
-            "What the markers on a row mean",
-            [
-                (
-                    "chip",
-                    "about",
-                    "the <b>content</b> facet matched: a vector over the page "
-                    "body. The one facet that is on by default.",
-                ),
-                (
-                    "chip",
-                    "asked as",
-                    "the <b>intent</b> facet matched: vectors over questions "
-                    "generated for the page. Off by default.",
-                ),
-                (
-                    "chip",
-                    "words",
-                    "the <b>lexical \u00b7 segments</b> facet matched: FTS5 "
-                    "over words. Off by default.",
-                ),
-                (
-                    "chip",
-                    "substring",
-                    "the <b>lexical \u00b7 trigram</b> facet matched: FTS5 "
-                    "over characters. Off by default.",
-                ),
-                (
-                    "cold",
-                    "cold",
-                    "the link looks dead, so the row is demoted rather than "
-                    "removed. <code>facetmark health</code> says why.",
-                ),
-                (
-                    "group",
-                    "saved around these",
-                    "a second group, from one hop over session and semantic "
-                    "edges. Never mixed into the ranking above it.",
-                ),
-            ],
-        ),
-        "shot_note": (
-            "These are UI previews rendered against mock data, not screenshots "
-            "of a real library \u2014 a real one would put somebody's browsing "
-            "history on a public page."
-        ),
-        # --- measured
+        "shot_h2": "Save a page while it’s open",
+        "shot_lede": "The Chromium extension pairs with your local service. Save the link or include page text. Background reading of queued pages needs extra site permissions.",
+        "shots": [["assets/popup-mock.png", "Save controls and keyword matches", "<b>Popup.</b> Add a searchable note, or use ↑ and ↓ to pick a result and Enter to open it."], ["assets/options.png", "Local service and page reading options", "<b>Options.</b> Check the connection, pause page reading or confirm a pending save."]],
+        "shot_dark": ["assets/popup-mock-dark.png", "Popup in dark mode"],
+        "shot_dark_opts": ["assets/options-dark.png", "Options in dark mode"],
+        "shot_legend": ["What gets saved", [["chip", "Link", "Save the URL and title to your Facetmark library."], ["chip", "Text", "Capture text from the open page for later reading. Check private pages before saving."], ["group", "Note", "Your reason stays with the reading note. Shared-folder sync leaves it out."]]],
+        "shot_note": "Development builds shown with synthetic data in Chromium. Features and layout may differ in the latest release.",
         "meas_label": "Evidence",
-        "meas_h2": "Four features were measured and lost. They are off.",
-        "meas_lede": (
-            "The interesting part of this project is not the features that "
-            "worked. It is the ones that were built, pre-registered, "
-            "measured, and then turned off \u2014 including one that had "
-            "already shipped."
-        ),
+        "meas_h2": "What changed after testing",
+        "meas_lede": "W1 compared retrieval strategies on 479 queries from one library. These results describe that experiment.",
         "meas_stats": [
             ("0.643", "Recall@5 on 479 real queries, one facet", "good"),
-            ("\u22125.4pp", "what turning on all four facets cost", "bad"),
+            ("\u22125.4pp", "change from A to B after adding lexical signals", "bad"),
             ("\u221218.83pp", "what the shipped episodic gate cost", "bad"),
         ],
         "meas_bars_title": "W1 \u00b7 Recall@5 by rung, 479 queries, one real library",
@@ -403,22 +322,7 @@ EN = {
             ("<b>C</b> all four facets", "0.635", 63.5, False),
             ("<b>D</b> + context + graph", "0.639", 63.9, False),
         ],
-        "meas_body": (
-            "<p>Three criteria were registered before the run. All three "
-            "failed. Fusion cost 5.4 percentage points of Recall@5 and made "
-            "queries 3.5\u00d7 slower \u2014 148 ms at p50 became 526 ms. The "
-            "four-facet default was withdrawn the same day.</p>"
-            "<p>Two things did survive that run and are shipped: graph "
-            "expansion as a separate result group (+2.09pp, 10 wins, 0 "
-            "losses, p=0.0019) and the reranker on Recall@1 (+4.80pp, CI95 "
-            "[+1.46, +8.35]).</p>"
-            "<p>Then there is the episodic gate. It won its holdout "
-            "(+3.09pp, 19 wins, 0 losses, p=3.8e\u22126) and shipped. A "
-            "361-query probe set built afterwards to ask what it does when it "
-            "fires on the <em>wrong</em> query answered "
-            "<b>\u221218.83pp</b>, 3 wins against 71 losses. The default was "
-            "reverted.</p>"
-        ),
+        "meas_body": "<p>Recall@5 was 0.643 with content vectors (A), 0.589 after adding lexical signals (B), and 0.635 with all four signals (C). Median latency was 148 ms for A and 526 ms for C.</p><p>The semantic default uses content vectors and cold-link decay, with graph results shown separately. Reranking is optional. Keyword search works independently.</p>",
         "meas_cta": "Read all nine results \u2192",
         # --- quickstart
         "qs_label": "Quickstart",
@@ -428,14 +332,13 @@ EN = {
             "models, indexing, local use and server access."
         ),
         "qs_code": (
-            "python -m pip install https://github.com/88lin/facetmark/releases/download/v@@VERSION@@/facetmark-@@VERSION@@-py3-none-any.whl\nfacetmark import\nfacetmark index --no-fetch\nfacetmark serve"
+            "python -m pip install https://github.com/88lin/facetmark/releases/download/v@@VERSION@@/facetmark-@@VERSION@@-py3-none-any.whl\nfacetmark import bookmarks.html\nfacetmark serve"
         ),
         "qs_steps": [
-            "<b>On your computer.</b> Run the commands on the machine that holds your browser bookmarks.",
+            "<b>On your computer.</b> Export bookmarks as HTML and replace bookmarks.html with your filename.",
             "<b>On a server.</b> Export a bookmark file and transfer it to the server before importing.",
-            "<b>Check the flow first.</b> <code>--no-fetch</code> skips page downloads; existing stored text can "
-            "still be used.",
-            "<b>Add content.</b> Configure a model and run <code>facetmark index</code>.",
+            "<b>Search first.</b> Open <code>http://127.0.0.1:8787/app</code> and try a keyword.",
+            "<b>Add content.</b> Configure chat and embeddings before running <code>facetmark index</code>.",
             '<a href="quickstart.html">Follow the complete tutorial →</a>',
         ],
         "qs_offline": (
@@ -523,11 +426,7 @@ EN = {
             ),
             (
                 "Can I use it with no LLM at all?",
-                "<p>Yes, and it will be worse, and it will tell you so. Without a model you keep both lexical facets "
-                "and the whole session and domain graph. You lose the content facet — the one that measured best — "
-                "and the intent facet.</p><p>A middle path: run a local embedding model for the content facet and "
-                "skip the chat model. You lose enrichment summaries and generated intents, keep paraphrase "
-                "search.</p>",
+                "<p>Yes. Import bookmarks, write notes and search for keywords with no model configured. You can also run <code>facetmark search --quick</code> followed by your query.</p><p>Summary generation needs a chat connection. Full CLI indexing requires both chat and embeddings.</p>",
             ),
             (
                 "What does indexing cost?",
@@ -538,11 +437,7 @@ EN = {
             ),
             (
                 "Why is the default only using one facet?",
-                "<p>Because four-facet fusion was measured on 479 real queries and came out 5.4 points of Recall@5 "
-                "<em>behind</em> the content facet on its own, at 3.5× the latency.</p><p>The mechanism is written "
-                "up: flat-weight RRF lets a coincidence on two weak facets (0.0279) outvote confidence on one strong "
-                "facet (0.0164). The facets still exist and are still tested. <code>--config C</code> turns them all "
-                "on if you want to see it for yourself.</p>",
+                "<p>On W1, Recall@5 was 0.643 for content vectors and 0.635 for four-way fusion. Median latency rose from 148 to 526 ms. Compare the latter with <code>--config C</code>.</p>",
             ),
             (
                 "Who is it for?",
@@ -711,8 +606,7 @@ EN["quickstart"] = {
                 ("cb", "shell", "facetmark index\nfacetmark stats"),
                 (
                     "p",
-                    "Indexing fetches pages, prepares summaries and vectors, and builds sessions and links. The stages "
-                    "depend on your model settings. Fetching respects site limits; a large library can take time.",
+                    "Full CLI indexing requires chat and embedding models. It can fetch pages, generate summaries, embed text and build sessions and links. Fetching respects site limits; a large library can take time.",
                 ),
                 (
                     "callout",
@@ -1328,7 +1222,7 @@ EN["guide"] = {
                 (
                     "p",
                     "Selected facets each return up to <code>CANDIDATES_PER_FACET</code> hits. Reciprocal rank fusion "
-                    "combines them as <code>sum_f w_f / (k + rank_f)</code> with <code>k = 60</code>. Then context, "
+                    "combines them as <code>sum_f w_f / (k + rank_f)</code> with <code>k = 60</code>. When enabled, context, "
                     "decay and rerank run in that order, and one-hop graph expansion is returned as a <em>separate "
                     "group</em> — not mixed into the ranking, because it was measured as an addition, not a "
                     "replacement.",
@@ -1587,7 +1481,7 @@ EN["guide"] = {
                         ],
                         [
                             "karakeep bridge",
-                            "<code>POST /karakeep/documents</code> · <code>POST /karakeep/documents/delete</code> · "
+                            "<code>POST /karakeep/documents</code> · <code>POST /karakeep/documents/delete</code> · <code>POST /karakeep/documents/delete-user</code> · "
                             "<code>POST /karakeep/search</code> · <code>POST /karakeep/clear</code> · <code>GET "
                             "/karakeep/stats</code>",
                         ],
@@ -2040,11 +1934,11 @@ EN["guide"] = {
                 (
                     "steps",
                     [
-                        "Copy the plugin into karakeep's plugin package.",
+                        "Use Karakeep v0.36.0 with the matching development version of Facetmark. Copy the plugin into Karakeep’s plugin package.",
                         "Register it in the exports map.",
-                        "Load it <b>after</b> meilisearch, because the plugin manager hands out the last provider "
+                        "Load it <b>after</b> search-turbopuffer. The plugin manager uses the last provider "
                         "registered.",
-                        "Point it at a running facetmark service.",
+                        "Use a dedicated Facetmark library for one person. User filters apply after ranking.",
                     ],
                 ),
                 (
@@ -2063,7 +1957,7 @@ EN["guide"] = {
                     "cb",
                     "ts",
                     "// packages/shared-server/src/plugins.ts, in loadAllPlugins()\n"
-                    'await import("@karakeep/plugins/search-meilisearch");\n'
+                    'await import("@karakeep/plugins/search-turbopuffer");\n'
                     'await import("@karakeep/plugins/search-facetmark");  // must come after',
                 ),
                 (
@@ -2445,8 +2339,7 @@ EN["guide"] = {
                         [
                             "<code>export [FILE] [QUERY]</code>",
                             "Write the library, or the part a filter query names, as JSON that <code>import</code> reads "
-                            "back. Filters only — the top of a ranking is not a backup. Derived data is left out; "
-                            "<code>index</code> rebuilds it.",
+                            "back. Filters only — the top of a ranking is not a backup. With <code>--full</code>, saved text, notes, summaries and in-scope chats can be restored. Rebuild vectors after import.",
                             "<code>--full</code>",
                         ],
                         [
@@ -2663,7 +2556,7 @@ EN["measured"] = {
                 ),
                 (
                     "p",
-                    "Fusion cost <b>5.4pp</b> of Recall@5 and made queries <b>3.5×</b> slower. Config A by query type: "
+                    "Moving from A to B cost <b>5.43pp</b> of Recall@5. C scored 0.635 at <b>3.5×</b> the median latency of A. Config A by query type: "
                     "content-style <b>0.959</b>, vague <b>0.706</b>, episodic <b>0.279</b>.",
                 ),
                 ("h3", "Why it lost"),
@@ -2686,7 +2579,7 @@ EN["measured"] = {
                             "9 ms",
                         ],
                         [
-                            "Reranker, on Recall@1",
+                            "Experimental reranker, on Recall@1",
                             "<b>+4.80pp</b> CI95 [+1.46, +8.35]",
                             "45 / 22",
                             "0.0067",
@@ -2696,7 +2589,7 @@ EN["measured"] = {
                 ),
                 (
                     "p",
-                    "Both shipped. Note that graph expansion only works as an <em>addition</em> — returned as its own "
+                    "Reranking is optional and off by default. Graph expansion returns its own "
                     "group rather than merged into the ranking.",
                 ),
             ],
@@ -3128,7 +3021,7 @@ EN["webui"] = {
     "h1": "Using the app",
     "lede": (
         "Search, read continuously with J/K, explore the interactive SVG relation graph, jump anywhere with "
-        "the Ctrl+Shift+P command palette, or collapse the sidebar (Ctrl+B) in Porcelain Light and Obsidian Dark."
+        "the Ctrl+Shift+P command palette, or collapse the sidebar (Ctrl+B) in light or dark mode."
     ),
     "toc_title": "On this page",
     "sections": [

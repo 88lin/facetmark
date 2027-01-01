@@ -262,7 +262,7 @@ def r_blocks(blocks: list[tuple]) -> str:
 
 DIAGRAM = {
     "en": {
-        "zones": ["01 INPUT", "02 PARALLEL RECALL", "03 FUSION & RANK", "04 OUTPUT & GRAPH"],
+        "zones": ["01 INPUT", "02 CANDIDATES", "03 FUSION & RANK", "04 OUTPUT & GRAPH"],
         "q": ("Your Query", "one line, typed"),
         "u": ("Understand", "language & intent"),
         "f": [
@@ -271,9 +271,9 @@ DIAGRAM = {
             ("Content Vector", "dense body embedding", ""),
             ("Intent Vector", "generated questions", "off by default"),
         ],
-        "parallel": ("four facets, in parallel", "one of them is on by default"),
+        "parallel": ("four available signals", "one of them is on by default"),
         "rrf": ("RRF Fusion", "k = 60"),
-        "post": ("Post-Stages", ["context gate", "cold layer", "reranker"]),
+        "post": ("Post-Stages", ["cold link decay"]),
         "hits": ("Ranked Hits", "top-k results"),
         "graph": ("1-Hop Graph", "session + semantic edges"),
         "linked": ("Related Group", "separate list"),
@@ -286,19 +286,19 @@ DIAGRAM = {
         "specs": {
             "query": ("Your Query", "Active · Input", "Accepts natural language, exact error strings, or structured filters like domain:, tag:, added:<7d."),
             "understand": ("Understand", "Active · Parser", "Detects CJK/Latin language, parses structured filter operators, and routes filter-only queries without calling any model."),
-            "lex_tri": ("Lexical · Trigram", "Off by default · −5.4pp when fused", "FTS5 character trigram index for exact IDs, code, and CJK substrings. Available automatically when no embedding model is configured."),
-            "lex_seg": ("Lexical · Segments", "Off by default · −5.4pp when fused", "FTS5 word-segmented index over title, URL, and body. Kept testable via --config C."),
-            "content": ("Content Vector", "Active · W1 Winner (0.643 Recall@5)", "Dense embedding of extracted page body (not just title). Highest measured recall on 479 real queries at 148 ms p50."),
+            "lex_tri": ("Lexical · Trigram", "Optional in semantic search", "FTS5 trigrams match substrings and code in keyword mode. The W1 B variant added both lexical indexes."),
+            "lex_seg": ("Lexical · Segments", "Optional in semantic search", "FTS5 word-segmented index over title, URL, and body. Kept testable via --config C."),
+            "content": ("Content Vector", "Active · W1 Winner (0.643 Recall@5)", "The input can include title, summary, metadata and a body excerpt. W1 measured 148 ms median latency for A across 479 queries."),
             "intent": ("Intent Vector", "Off by default · 38% plausible", "Candidate questions generated per page and self-filtered. Switched off by default after W4 intent-strata measurement."),
             "rrf": ("RRF Fusion (k = 60)", "Active · Rank Aggregator", "Reciprocal Rank Fusion combines active candidate lists without needing score calibration across models."),
-            "post": ("Post-Stages", "Active · Rerank +4.80pp R@1", "Reranker lifts Recall@1 by +4.80pp; cold layer demotes dead links without deleting; episodic context gate rolled back (−18.83pp)."),
+            "post": ("Post-Stages", "Active · Cold link decay", "Cold links can move down the list without being deleted. The reranker and context gate are off by default."),
             "hits": ("Ranked Hits", "Active · Primary Output", "Deterministic ranked bookmark list with matched-facet badges and preserved reading context."),
             "graph": ("1-Hop Graph Expansion", "Active · +2.09pp, 10W/0L, 9ms", "Walks one hop along save-session and semantic edges from fused hits."),
             "linked": ("Related Group", "Active · Separate Section", "Returned alongside ranked hits as a dedicated group so related pages never pollute primary ranking."),
         },
     },
     "zh": {
-        "zones": ["01 输入解析", "02 四路并行召回", "03 融合与后置", "04 排序与图谱"],
+        "zones": ["01 输入解析", "02 候选来源", "03 融合与后置", "04 排序与图谱"],
         "q": ("你的问题", "打出来的一句话"),
         "u": ("理解与解析", "语言、过滤语法"),
         "f": [
@@ -307,9 +307,9 @@ DIAGRAM = {
             ("内容向量", "正文稠密嵌入", ""),
             ("意图向量", "生成问句嵌入", "默认关闭"),
         ],
-        "parallel": ("四路并行", "默认只开一路"),
+        "parallel": ("四种信号", "默认只开一路"),
         "rrf": ("RRF 融合", "k = 60"),
-        "post": ("后置阶段", ["情景闸门", "冷层降权", "重排"]),
+        "post": ("后置阶段", ["冷链接降权"]),
         "hits": ("排序结果", "主结果列表"),
         "graph": ("一跳图扩展", "会话边 + 语义边"),
         "linked": ("相关推荐", "单独成组"),
@@ -322,12 +322,12 @@ DIAGRAM = {
         "specs": {
             "query": ("你的问题", "激活 · 查询入口", "支持自然语言描述、精确报错串、中文子串以及 domain: / tag: / added:<7d 等过滤语法。"),
             "understand": ("理解与解析", "激活 · 查询路由", "识别中英文与过滤操作符；纯过滤查询直接走本地 SQLite 浏览，完全不调用模型。"),
-            "lex_tri": ("词面 · 三元组", "默认关闭 · 融合损 5.4pp", "FTS5 字符三元组索引，擅长精确代码、报错与无空格中文；未配置向量模型时自动兜底。"),
-            "lex_seg": ("词面 · 分词", "默认关闭 · 融合损 5.4pp", "FTS5 分词索引，覆盖标题、URL 与正文；可通过 --config C 随时开启对比。"),
-            "content": ("内容向量", "默认开启 · W1 赢家 0.643 Recall@5", "基于正文抽取结果计算稠密向量而非仅标题。479 条真实查询实测最高召回，p50 延迟 148 ms。"),
+            "lex_tri": ("词面 · 三元组", "语义检索中可选", "关键词模式可通过 FTS5 三元组查找代码和中文子串。W1 的 B 档同时加入了两路词面索引。"),
+            "lex_seg": ("词面 · 分词", "语义检索中可选", "FTS5 分词索引，覆盖标题、URL 与正文；可通过 --config C 随时开启对比。"),
+            "content": ("内容向量", "默认开启 · W1 赢家 0.643 Recall@5", "向量输入可包含标题、摘要、元数据和正文片段。W1 的 479 条查询中，A 档的中位延迟为 148 毫秒。"),
             "intent": ("意图向量", "默认关闭 · 仅 38% 意图站得住", "模型为页面生成候选问句并做回捞过滤，W4 实测后默认关闭以降低延迟与噪音。"),
             "rrf": ("RRF 融合 (k = 60)", "默认开启 · 排名融合", "倒数排名融合将各激活通道结果合并，无需跨模型校准原始分数。"),
-            "post": ("后置阶段", "默认开启 · 重排 +4.80pp R@1", "重排提升 Recall@1 (+4.80pp)；冷层仅降权死链永不删除；情景门因 −18.83pp 已默认回滚。"),
+            "post": ("后置阶段", "默认开启 · 冷链接降权", "冷链接可能下移，书签仍保留在库中。实验性重排与情景闸门默认关闭。"),
             "hits": ("排序结果", "激活 · 主结果输出", "输出最终排序列表，每条附带命中面标记，点击预览不丢失检索上下文。"),
             "graph": ("一跳图扩展", "默认开启 · +2.09pp，10 胜 0 负，9 ms", "沿保存会话边与语义边向外扩展一跳，发掘同批次收藏的相关页面。"),
             "linked": ("相关推荐", "默认开启 · 独立分组", "作为单独一组返回，永不混入主排序结果，保持主列表精准。"),
@@ -697,14 +697,13 @@ def nav_html(t: dict, page: str) -> str:
     out.append('<div class="nav-util-island">')
     out.append(
         '<details class="mobile-nav"><summary>'
-        + ("更多" if z else "More")
+        + ("菜单" if z else "Menu")
         + "</summary><div>"
     )
-    for key, href, on, small in items:
-        if small:
-            current = ' aria-current="page"' if on else ""
-            rel = ' target="_blank" rel="noopener"' if href.startswith("http") else ""
-            out.append(f'<a href="{href}"{rel}{current}>{esc(t["nav"][key])}</a>')
+    for key, href, on, _ in items:
+        current = ' aria-current="page"' if on else ""
+        rel = ' target="_blank" rel="noopener"' if href.startswith("http") else ""
+        out.append(f'<a href="{href}"{rel}{current}>{esc(t["nav"][key])}</a>')
     out.append("</div></details>")
     out.append(
         f'<a class="ctl" data-lang-switch href="{page}{".html" if z else ".zh.html"}" title="{esc(t["other_title"])}" '
@@ -825,13 +824,9 @@ def shell(t: dict, page: str, body: str) -> str:
         f'<link rel="alternate" hreflang="en" href="{canon_en}">\n'
         f'<link rel="alternate" hreflang="zh-CN" href="{canon_zh}">\n'
         f'<link rel="alternate" hreflang="x-default" href="{canon_en}">\n'
-        # The project owner's own mark, taken verbatim from
-        # computer-repair-skill/docs/assets/img/favicon.svg. An earlier version
-        # redrew the same grammar as four equal bars; the owner's reading of
-        # that was that the icon had not been changed, so it is now the file
-        # itself with only the title and aria-label renamed.
+        # Use the same F mark as the native shell and extension.
         '<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">\n'
-        '<link rel="mask-icon" href="assets/favicon.svg" color="#71519b">\n'
+        '<link rel="mask-icon" href="assets/favicon.svg" color="#2353cb">\n'
         # No font request. The stacks in style.css are system faces, which is
         # what the reference site ships and what keeps the page correct with
         # no network. See `TestTheFontPolicy` in tests/test_web.py.
@@ -898,86 +893,35 @@ def _shot(item: tuple, dark: tuple | None = None) -> str:
 
 
 def hero_workbench(z: bool) -> str:
-    """Live interactive Facetmark workbench collage for the dealt collage hero."""
-    modes = (
-        [
-            ("semantic", "语义描述", "让应用在断网时也能搜索", [
-                ("sqlite-vec: 本地向量索引笔记", "alexgarcia.xyz · 内容面", "0.94", "正文提及在单文件 SQLite 中嵌入 1536 维向量，无需独立服务即可完成离线语义检索。"),
-                ("Local-first software: You own your data", "inkandswitch.com · 内容面", "0.89", "系统论述本地优先软件架构：离线可读可搜，云端仅作可选同步介质。"),
-                ("FTS5 Trigram 中文无分词检索实战", "sqlite.org · 词面", "0.81", "通过字符三元组索引解决中英文混排与报错堆栈的精确子串定位。"),
-            ]),
-            ("keyword", "关键词", "domain:github.com sqlite-vec", [
-                ("asg017/sqlite-vec · Vector search SQLite", "github.com · 词面", "0.98", "零依赖 C 扩展，在单个 SQLite 文件内执行余弦相似度与 KNN 查询。"),
-                ("88lin/facetmark · 本地优先书签检索", "github.com · 词面", "0.95", "支持浏览器只读导入、多面检索、AI 摘要阅读与 13 工具 MCP 服务。"),
-                ("simonw/llm · CLI utility for LLMs", "github.com · 词面", "0.79", "将嵌入向量与对话记录全部写入本地 SQLite，方便回溯与二次过滤。"),
-            ]),
-            ("session", "保存批次", "上个月收藏的数据库文章", [
-                ("Evaluating pgvector HNSW vs IVFFlat", "jkatz05.com · 会话批次", "同批次", "与 sqlite-vec 笔记在同一晚 22:14 连续收藏，属于向量数据库选型调研。"),
-                ("SQLite WAL 模式并发读写的边界条件", "sqlite.org · 会话批次", "同批次", "同一次浏览会话保存，解释桌面端读写并发与锁等待处理。"),
-                ("Hybrid Search RRF 融合消融实验记录", "facetmark · 关联图", "一跳扩展", "通过语义边与会话边一跳扩展发现，单独分组展示不污染主排名。"),
-            ]),
-        ]
-        if z
-        else [
-            ("semantic", "By idea", "search that works without a connection", [
-                ("sqlite-vec: local vector search notes", "alexgarcia.xyz · content", "0.94", "Embeds 1536-dim vectors right inside a single SQLite file for offline semantic recall."),
-                ("Local-first software: You own your data", "inkandswitch.com · content", "0.89", "Explains local-first architecture where your data stays searchable on your own machine."),
-                ("SQLite FTS5 Trigram substring matching", "sqlite.org · lexical", "0.81", "Character trigrams for exact identifiers, stack traces, and CJK substrings."),
-            ]),
-            ("keyword", "By words", "domain:github.com sqlite-vec", [
-                ("asg017/sqlite-vec · Vector search SQLite", "github.com · lexical", "0.98", "Zero-dependency C extension for fast cosine similarity inside SQLite."),
-                ("88lin/facetmark · Local-first bookmark search", "github.com · lexical", "0.95", "Read-only browser import, faceted recall, AI reading summaries, and 13-tool MCP hub."),
-                ("simonw/llm · CLI utility for LLMs", "github.com · lexical", "0.79", "Stores embeddings and logs in local SQLite for inspectable personal workflows."),
-            ]),
-            ("session", "By session", "database articles saved last month", [
-                ("Evaluating pgvector HNSW vs IVFFlat", "jkatz05.com · session", "batch", "Saved in the same 22:14 research session alongside your sqlite-vec notes."),
-                ("SQLite WAL concurrency boundaries", "sqlite.org · session", "batch", "Saved in the same sitting; covers local desktop read/write concurrency."),
-                ("Hybrid RRF fusion ablation notes", "facetmark · 1-hop graph", "linked", "Surfaced via 1-hop session & semantic edges in a separate group."),
-            ]),
-        ]
+    """A local substring search over three fictional reading notes."""
+    examples = [
+        ("夜车", "通往北方的慢旅行", "journeys.example", "周五下班后搭夜车，早上七点到海边看日出。"),
+        ("月台", "旧车站摄影地图", "atlas.example", "西侧月台下午四点有斜射光，记得带长焦镜头。"),
+        ("海边", "沿海步道开放日历", "trails.example", "海边这段步道只在退潮时开放，出发前查潮汐。"),
+    ] if z else [
+        ("night train", "The slow route north", "journeys.example", "Catch the Friday night train after work. Arrive at the coast in time for sunrise."),
+        ("platform", "A photographer’s station map", "atlas.example", "Take the long lens. Light hits the west platform at four in the afternoon."),
+        ("coast", "Walking the tidal path", "trails.example", "The coast path opens at low tide. Check the tide tables before leaving."),
+    ]
+    label = "试搜示例笔记" if z else "Search sample notes"
+    clear = "全部" if z else "All"
+    empty = "没找到这条线索，试试上方的示例词。" if z else "No match. Try a sample word above."
+    choices = "".join(f'<button type="button" data-clue="{word}">{word}</button>' for word, *_ in examples)
+    rows = "".join(
+        f'<li><small>{host}</small><strong>{title}</strong><p>{note}</p></li>'
+        for _, title, host, note in examples
     )
-    tabs_html = "".join(
-        f'<button type="button" class="wb-tab{" is-on" if idx == 0 else ""}" '
-        f'data-wb-tab="{mid}" aria-pressed="{"true" if idx == 0 else "false"}">{esc(label)}</button>'
-        for idx, (mid, label, _, _) in enumerate(modes)
-    )
-    panels_html = []
-    for idx, (mid, _label, query, rows) in enumerate(modes):
-        hidden = "" if idx == 0 else " hidden"
-        row_items = []
-        for ridx, (rtitle, rmeta, rscore, rsum) in enumerate(rows):
-            sel = " is-selected" if ridx == 0 else ""
-            row_items.append(
-                f'<button type="button" class="wb-row{sel}" data-wb-row '
-                f'data-wb-title="{html.escape(rtitle, quote=True)}" '
-                f'data-wb-meta="{html.escape(rmeta, quote=True)}" '
-                f'data-wb-summary="{html.escape(rsum, quote=True)}">'
-                f'<span class="wb-row-main"><b>{esc(rtitle)}</b><small>{esc(rmeta)}</small></span>'
-                f'<span class="wb-score">{esc(rscore)}</span></button>'
-            )
-        panels_html.append(
-            f'<div class="wb-panel" data-wb-panel="{mid}"{hidden}>'
-            f'<div class="wb-query"><span class="wb-q-mark" aria-hidden="true">/</span>'
-            f'<span class="wb-q-text">{esc(query)}</span></div>'
-            f'<div class="wb-rows">{"".join(row_items)}</div></div>'
-        )
-    first_row = modes[0][3][0]
-    card_tag = "AI 摘要 · 原文线索" if z else "AI Summary · Source"
     return (
-        '<div class="hero-art" data-wb-root>'
-        '<div class="wb-win">'
-        '<div class="wb-bar">'
-        '<span class="wb-brand">facetmark</span>'
-        f'<div class="wb-tabs" role="tablist">{tabs_html}</div>'
-        '</div>'
-        f'<div class="wb-body">{"".join(panels_html)}</div>'
-        '</div>'
-        '<div class="wb-float">'
-        f'<div class="wb-float-head"><span class="wb-float-tag">{esc(card_tag)}</span>'
-        f'<span class="wb-float-meta" data-wb-out-meta>{esc(first_row[1])}</span></div>'
-        f'<h3 class="wb-float-title" data-wb-out-title>{esc(first_row[0])}</h3>'
-        f'<p class="wb-float-sum" data-wb-out-summary>{esc(first_row[3])}</p>'
-        '</div></div>'
+        '<section class="sample" data-sample aria-labelledby="sample-label">'
+        f'<label id="sample-label" for="sample-query">{label}</label>'
+        '<div class="sample-paper"><div class="sample-search">'
+        '<svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" '
+        'fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>'
+        f'<input id="sample-query" type="search" value="{examples[0][0]}" maxlength="80" '
+        'autocomplete="off" spellcheck="false" aria-controls="sample-results" disabled></div>'
+        f'<div class="sample-choices" hidden>{choices}<button type="button" data-clue="">{clear}</button></div>'
+        f'<ul id="sample-results" aria-live="polite">{rows}</ul><p role="status" hidden>{empty}</p>'
+        '</div></section>'
     )
 
 
@@ -988,8 +932,8 @@ def page_index(t: dict) -> str:
     suffix = ".zh.html" if z else ".html"
     o: list[str] = ['<main id="main">']
 
-    # ---- 00 hero: dealt `collage` split (left copy + right live workbench) -
-    o.append('<section class="hero hero--collage"><div class="hero-inner">')
+    # ---- 00 hero: product and searchable sample notes -
+    o.append('<section class="hero"><div class="hero-inner">')
     o.append('<div class="hero-copy">')
     o.append(f"<h1>{i['h1']}</h1>")
     o.append(f'<p class="lede">{i["lede"]}</p>')
@@ -1004,7 +948,7 @@ def page_index(t: dict) -> str:
             bcls = "btn ghost"
         o.append(f'<a class="{bcls}" href="{href}"{rel}>{esc(label)}</a>')
     o.append('</div><p class="hero-proof">')
-    o.append(" · ".join(f"{esc(k)} <b>{esc(v)}</b>" for k, v in i["chips"]))
+    o.append("".join(f"<span>{esc(k)} <b>{esc(v)}</b></span>" for k, v in i["chips"]))
     o.append("</p></div>")
     o.append(hero_workbench(z))
     o.append("</div></section>")
@@ -1012,7 +956,8 @@ def page_index(t: dict) -> str:
     # ---- 01 desktop workbench preview (real light/dark screenshot stage) ---
     preview = i.get("desktop_preview")
     if preview:
-        title, body, download, note = preview
+        _, body, download, note = preview
+        title = "对照原文，接着读" if z else "Read alongside your results"
         o.append('<section class="band spotlight" id="desktop-preview"><div class="wrap">')
         o.append('<div class="spot-head reveal">')
         o.append(f"<h2>{title}</h2>")
@@ -1043,7 +988,7 @@ def page_index(t: dict) -> str:
         f'<div class="win-note">{i["term_note"]}</div></div>'
     )
 
-    # ---- 02 three recall paths: luminous porcelain 01/02/03 bento ----------
+    # ---- 02 three recall paths --------------------------------------------
     o.append('<section class="band alt bento-band" id="queries"><div class="wrap">')
     o.append('<div class="sec-head">')
     o.append(f'<h2 class="reveal">{i["prob_h2"]}</h2>')
@@ -1303,6 +1248,8 @@ def page_doc(t: dict, key: str) -> str:
     # Spacious centered editorial canvas + always-visible lightweight right-edge TOC rail
     o.append('<div class="wrap doc-shell-wrap"><div class="doc doc-editorial">')
     o.append("<article>")
+    search_label = "查找本页章节" if z else "Find a section"
+    no_results = "没有匹配章节" if z else "No matching sections"
     for idx, (sid, title, blocks) in enumerate(d["sections"], 1):
         companion = GUIDE_COMPANIONS.get(sid) if key == "guide" else None
         back = ""
@@ -1337,7 +1284,9 @@ def page_doc(t: dict, key: str) -> str:
     o.append(
         f'<aside class="toc toc-rail"><details open>'
         f'<summary><span>{esc(d["toc_title"])}</span>'
-        f'<span class="toc-count">{len(d["sections"])}</span></summary><ol>'
+        f'<span class="toc-count">{len(d["sections"])}</span></summary>'
+        f'<input class="toc-search" type="search" aria-label="{search_label}" placeholder="{search_label}" hidden>'
+        f'<p class="toc-empty" role="status" hidden>{no_results}</p><ol>'
     )
     for idx, (sid, title, _) in enumerate(d["sections"], 1):
         o.append(f'<li><a href="#{sid}"><span class="toc-n">{idx:02d}</span><span>{esc(title)}</span></a></li>')

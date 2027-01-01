@@ -381,3 +381,38 @@ test("record the search-to-reading interaction on the actual shared frontend", a
   await context.close();
   await video?.saveAs("recordings/facetmark-reading.webm");
 });
+
+test("long saved source keeps its expanded state across related-tab roundtrip", async ({ page, request }) => {
+  const boot = await request.get("/app/boot");
+  expect(boot.ok()).toBeTruthy();
+  const headers = { Authorization: `Bearer ${(await boot.json()).token}` };
+  const marker = "longsrc" + Date.now();
+  const created = await request.post("/admin/library/bookmarks", {
+    headers, data: { url: `https://longsource.example/${marker}`, title: marker },
+  });
+  expect(created.ok()).toBeTruthy();
+  const record = await created.json();
+  const body = "Field observation notes.\n\n".repeat(520);
+  expect(body.length).toBeGreaterThan(8000);
+  const saved = await request.post(`/admin/library/bookmarks/${record.bookmark_id}/source`, {
+    headers, data: { url: record.url, body },
+  });
+  expect(saved.ok()).toBeTruthy();
+  try {
+    await page.goto("/app");
+    await page.getByRole("textbox", { name: "搜索书签", exact: true }).fill(marker);
+    const row = page.locator(`.result-row[data-bookmark-id="${record.bookmark_id}"]`);
+    await expect(row).toBeVisible();
+    await row.locator(".bookmark-preview").click();
+    const details = page.locator("details.reader-original");
+    await expect(details).toHaveCount(1);
+    await expect(details).toHaveJSProperty("open", false);
+    await details.locator(":scope > summary").click();
+    await expect(details).toHaveJSProperty("open", true);
+    await page.getByRole("tab", { name: "相关书签", exact: true }).click();
+    await page.getByRole("tab", { name: "阅读", exact: true }).click();
+    await expect(page.locator("details.reader-original")).toHaveJSProperty("open", true);
+  } finally {
+    await request.delete(`/admin/library/bookmarks/${record.bookmark_id}`, { headers });
+  }
+});

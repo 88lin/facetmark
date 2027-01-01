@@ -1,51 +1,27 @@
-# Workbench screenshot provenance
+# Workbench screenshots
 
-These are actual Facetmark shared React `/app` screenshots, captured by Playwright
-on a disposable GitHub Actions runner. They use repository synthetic bookmarks and
-controlled API fixtures. No personal bookmarks, browser profiles or generated UI
-mockups were used.
+The four images below come from the shared React workbench at `/app` on a
+disposable GitHub Actions runner. They show a synthetic library with an article
+and a personal note open in the reader. No personal browser profile is used.
 
-- [Capture run 38200196817](https://github.com/88lin/facetmark/actions/runs/38200196817)
-- Capture source: `da0b08eef38ba1a3284fa6dfe7fc57c558927c7e`
-- [Visual artifact 11725421003](https://github.com/88lin/facetmark/actions/runs/38200196817/artifacts/11725421003)
+- [Source revision f15a1b9](https://github.com/88lin/facetmark/commit/f15a1b94b3a0eb5626d3acabf52e1c0b83dad890)
+- [Capture run 53112832321](https://github.com/88lin/facetmark/actions/runs/53112832321)
+- [Public site review artifact](https://github.com/88lin/facetmark/actions/runs/53112832321/artifacts/18390258304) (short retention)
 
-The collection now has direct original-page title links, separate selection and
-Preview controls, multiline summaries in cards and lists, and expansion when text
-is actually clipped. A compact status row and an expandable display/batch panel
-support scoped summary processing. The white/lake-blue palette, readable type and
-searchable vertical categories follow the user's chosen direction.
+[The capture tests](../../../frontend/site/public.spec.ts) set each language and
+theme, open the travel article from [the demo library](../../../scripts/experience_server.py)
+and wait for its note and body before taking a 1440 × 960 screenshot. Each file
+is copied unchanged from the artifact's `artifacts/review/` directory.
 
-| Website asset | Source artifact file |
+| File | SHA-256 |
 | --- | --- |
-| workbench-en-light.png | en-light-1440.png |
-| workbench-en-dark.png | en-dark-1440.png |
-| workbench-zh-light.png | zh-light-1440.png |
-| workbench-zh-dark.png | zh-dark-1440.png |
+| workbench-en-dark.png | `19fcc2f2c67b73f9ad9c99690e05c195b4f2e1de9b06ca0f093a572342e5ee29`
+| workbench-en-light.png | `f564385d8bf981c1eaeb259b5bb92904626583a733b601fdf4a9982862eae7be`
+| workbench-zh-dark.png | `eae4fbbbb096d85d3eac3c332b87216db5c44d5638f5e4e3f97f087bba1b25f4`
+| workbench-zh-light.png | `bbecb08f96f174edba9d17ce101b76fd1cc7092789d78e9ca33e102694ab38af`
 
-These four 1440 × 960 matrix captures include the optional reader alongside the
-collection. `collection-1366x768.png` in the artifact shows the main collection
-without the reader. The four copied PNGs retain identical raster chunks; embedded
-metadata records the source commit, run and synthetic-data origin. All **65 capture
-hashes** match `provenance.json`. Small local evidence is kept under
-`.desktop-build/bookmark-native-38200196817`.
-
-The run passed 45 ordinary browser scenarios plus the separate 200,000-record
-browser test. The artifact includes desktop/mobile summaries and display options,
-reprocessing confirmation, agent settings, category search, management and sync,
-theme/language/viewport variants, and interaction recordings. Fixture screenshots
-do not establish real model-account connectivity or installed Windows behavior.
-
-The collection density captures use 1,892 synthetic bookmarks and 295 folders.
-At 1366 × 768 the first card starts at 213.4px; the collection viewport is 505.6px
-high. Multiline summaries make cards taller than in the previous one-line design.
-All five density viewports report no horizontal document overflow; see
-`collection-density.json` for the full measurements.
-
-The independent reviewer scored the sole reprocessing-copy finding **resolved**
-using the new desktop/mobile screenshots: the count and explanation change with
-the reprocessing checkbox. That verdict covers this fix only. Windows validation
-is tracked separately in `docs/desktop-validation.md`.
-
-These files replace the prior workbench captures. Eighteen untouched legacy landing
-rasters are outside this refresh and retain their existing metadata. No landing
-deployment is part of this update.
+These development screenshots document the reader preview only. The public
+site capture step succeeded before the full suite reported failures in
+collection title size and generated HTML consistency. Refer to the pull
+request checks for validation of subsequent changes. The Windows release
+can differ from these images.

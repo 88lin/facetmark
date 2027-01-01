@@ -615,8 +615,8 @@ def export(
     db: Path | None = typer.Option(None, "--db"),
     full: bool = typer.Option(
         False, "--full",
-        help="Also write the derived fields -- summary, topics, language. For "
-             "reading; import ignores them."),
+        help="Include saved page text, personal notes, summaries and in-scope "
+             "conversations. Protect this file. Rebuild vectors after import."),
 ) -> None:
     """Write the library, or a filtered part of it, as JSON.
 

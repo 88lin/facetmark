@@ -304,6 +304,13 @@ def review(context, worker, report: dict):
     assert row["body_text"] == captured["source_text"]
     report["scenarios"].append("visible challenge is rejected, then the existing open tab supplies real rendered text without opening a background tab")
 
+    page.locator("#reason").fill("Night train timetable")
+    page.locator("#save").click()
+    expect(page.locator("#save-status")).to_contain_text("线索已记入笔记")
+    expect(page.locator("#reason")).to_have_value("")
+    assert calls("/bookmark/annotated")[-1]["body"]["reason"] == "Night train timetable"
+    report["scenarios"].append("annotated save clears only after confirmation")
+
     queued = server("/_test/queue", {})
     options.locator("#drain").click()
     expect(options.locator("#state")).to_contain_text("已保存 1 页正文，0 页未读到正文")
@@ -397,6 +404,9 @@ def review(context, worker, report: dict):
         options.set_viewport_size({"width": width, "height": height})
         options.emulate_media(color_scheme=theme, reduced_motion="reduce")
         language(options, lang)
+        expect(options.locator(".pending-result .pending-error")).to_contain_text(
+            "无法连接 Facetmark" if lang == "zh" else "Cannot reach Facetmark"
+        )
         options.locator("#endpoint").focus()
         options.keyboard.press("Tab")
         assert options.evaluate("document.activeElement.id") == "token"
@@ -409,6 +419,7 @@ def review(context, worker, report: dict):
     search.locator("#q").fill("Original")
     title = search.locator('#results a[href$="/99"] .title')
     expect(title).to_have_attribute("title", "原保存内容与长标题 Original saved content " * 10)
+    expect(search.locator('#results a[href$="/99"] .chip.tag')).to_have_attribute("title", "#原标签 original tag")
     assert title.evaluate("el => el.scrollHeight > el.clientHeight && el.clientHeight <= 2 * parseFloat(getComputedStyle(el).lineHeight) + 1")
     expect(search.locator("#results a").nth(1)).to_be_in_viewport(ratio=0.5)
     capture(search, "extension-popup-zh-dark-320")

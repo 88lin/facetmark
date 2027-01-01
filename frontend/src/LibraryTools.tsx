@@ -123,7 +123,7 @@ function OperationSummary({ change }: { change: LibraryChange }) {
   const t = useText();
   const values: [string, string][] = change.kind === "create" || change.kind === "edit"
     ? Object.entries(change.values).map(([key, value]) => [key === "url" ? t("网址", "URL") : key === "title" ? t("标题", "Title")
-      : key === "folder" ? t("文件夹", "Folder") : t("标签", "Tags"), Array.isArray(value) ? value.join(" · ") : value])
+      : key === "reason" ? t("收藏理由", "Save reason") : key === "folder" ? t("文件夹", "Folder") : t("标签", "Tags"), Array.isArray(value) ? value.join(" · ") : value])
     : change.kind === "bulk" ? [[t("操作", "Action"), change.action === "delete" ? t("删除收藏", "Delete bookmarks")
       : change.action === "move" ? t("移动收藏", "Move bookmarks") : change.action === "tag-add" ? t("添加标签", "Add tags") : t("移除标签", "Remove tags")],
       [t("原先选择", "Original selection"), t(`${change.ids.length} 条收藏`, `${change.ids.length} bookmarks`)],
@@ -167,6 +167,7 @@ export function LibraryDialog({ action, onClose, onChanged, onTask, onPending, o
   const bulkInitial = action.kind === "bulk" ? action.initial : undefined;
   const nameInitial = action.kind === "taxonomy" ? action.initial : undefined;
   const [url, setUrl] = useState(values?.url ?? source?.url ?? "");
+  const [reason, setReason] = useState(values?.reason ?? "");
   const [title, setTitle] = useState(values?.title ?? source?.title ?? "");
   const [folder, setFolder] = useState(values?.folder ?? bulkInitial?.folder ?? source?.folder ?? filters.folder ?? "");
   const [tags, setTags] = useState<string[]>(values?.tags ?? bulkInitial?.tags ?? source?.tags ?? (action.kind === "create" && filters.tag ? [filters.tag] : []));
@@ -331,7 +332,7 @@ export function LibraryDialog({ action, onClose, onChanged, onTask, onPending, o
     let draftValues: BookmarkValues | undefined;
     if (action.kind === "create" || action.kind === "edit") {
       const values = { url: url.trim(), title: title.trim(), folder: folder.trim(), tags: [...tags] };
-      if (action.kind === "create") change = { kind: "create", values };
+      if (action.kind === "create") change = { kind: "create", values: reason.trim() ? { ...values, reason: reason.trim() } : values };
       else {
         draftValues = values;
         const changed = Object.fromEntries(Object.entries(values).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(action.record[key as keyof Bookmark] ?? (key === "tags" ? [] : ""))));
@@ -378,6 +379,10 @@ export function LibraryDialog({ action, onClose, onChanged, onTask, onPending, o
           {(action.kind === "create" || action.kind === "edit") && <>
             <label className="field">{t("网址", "URL")}<input aria-label={t("收藏网址", "Bookmark URL")} type="url" required value={url} maxLength={8192} onChange={e => setUrl(e.target.value)} placeholder="https://" autoComplete="url"/></label>
             <label className="field">{t("标题", "Title")}<input aria-label={t("收藏标题", "Bookmark title")} value={title} maxLength={2048} onChange={e => setTitle(e.target.value)}/></label>
+            {action.kind === "create" && <label className="field">{t("为什么收藏？", "Why save this?")}
+              <input maxLength={1000} value={reason} onChange={event => setReason(event.target.value)}
+                placeholder={t("选填，存入个人笔记，之后可用关键词找回", "Optional searchable note, kept out of AI prompts")}/>
+            </label>}
             <FolderPicker label={t("收藏文件夹", "Bookmark folder")} value={folder} onChange={setFolder}/>
             <label className="field-label">{t("标签", "Tags")}</label><TagEditor tags={tags} onChange={setTags}/>
             {action.kind === "edit" && <p className="hint">{t("修改网址会清除旧网页正文与索引；修改标题后需重新生成 AI 内容。整理文件夹和标签会保留现有正文与摘要。", "Changing the URL clears old text and indexes. Title changes require generating new AI content. Folder and tag changes preserve saved text and summaries.")}</p>}

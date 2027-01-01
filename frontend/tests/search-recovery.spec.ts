@@ -329,3 +329,38 @@ test("one-hop expanded results stay in a separate group and open without losing 
   await expect(group).toBeVisible();
   await expect(input).toHaveValue("synthetic staged retrieval");
 });
+
+test("a transient status error keeps pairing and reconnects without a second token", async ({ page, request }) => {
+  const { token } = await (await request.get("/app/boot")).json();
+  await page.addInitScript(value => sessionStorage.setItem("fm-session-token", value), token);
+  await page.route("**/app/boot", route => route.fulfill({ json: { paired: false } }));
+  await page.route("**/stats", route => route.fulfill({ status: 503, json: { detail: "warming up" } }), { times: 1 });
+  await page.goto("/app");
+  const retry = page.getByRole("button", { name: "重新连接", exact: true });
+  await expect(retry).toBeVisible();
+  expect(await page.evaluate(() => Boolean(sessionStorage.getItem("fm-session-token")))).toBe(true);
+  await retry.click();
+  await expect(page.locator(".result-row")).toHaveCount(30);
+});
+
+test("typing retains a non-interactive snapshot until the new results arrive", async ({ page }) => {
+  await page.goto("/app");
+  const input = page.getByRole("textbox", { name: "搜索书签", exact: true });
+  await expect(page.locator(".result-row")).toHaveCount(30);
+  await input.fill("SQLite");
+  await expect(page.locator(".result-list")).toHaveAttribute("aria-busy", "false");
+  const title = await page.locator(".result-title").first().innerText();
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/bookmarks?**", async route => { await hold; await route.continue(); });
+  try {
+    await input.fill("SQLite delivery");
+    const pending = page.locator(".result-list[inert]");
+    await expect(pending.locator(".result-title").first()).toHaveText(title);
+    await expect(pending.locator(".bookmark-preview").first()).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(page.locator(".result-list")).toHaveAttribute("aria-busy", "false");
+  await expect(page.locator(".result-list[inert]")).toHaveCount(0);
+});

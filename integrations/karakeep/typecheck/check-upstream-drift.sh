@@ -51,7 +51,7 @@ then
   exit 2
 fi
 
-IFS=$'\t' read -r pinned_repo pinned_ref < "$tmp/meta.tsv"
+IFS=$'\t' read -r pinned_repo pinned_ref < <(tr -d '\r' < "$tmp/meta.tsv")
 REPO=${KARAKEEP_REPO:-$pinned_repo}
 REF=${KARAKEEP_REF:-$pinned_ref}
 echo "checking ${REPO}@${REF} against ${PINS}"
@@ -80,7 +80,7 @@ while IFS=$'\t' read -r path want; do
     printf '  DRIFT  %s\n         pinned %s\n         actual %s\n' "$path" "$want" "$got"
     drifted=$((drifted + 1))
   fi
-done < "$tmp/pins.tsv"
+done < <(tr -d '\r' < "$tmp/pins.tsv")
 
 if [ "$seen" -eq 0 ]; then
   echo "read zero pins -- refusing to report success"

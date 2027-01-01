@@ -4,7 +4,10 @@
 .reader-notes-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .reader-notes-heading h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1rem; font-weight: 650; }
 .reader-note-invitation, .reader-note-help { color: var(--secondary-ink); font-size: .8125rem; line-height: 1.7; margin: 8px 0 0; }
-.reader-note-saved, .reader-note-legacy { margin-top: 12px; }
+.reader-note-saved, .reader-note-legacy { margin-top: 8px; }
+.reader-note-peek { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 4px; font-size: 1rem; line-height: 1.65; color: var(--ink); }
+.reader-note-saved[open] .reader-note-peek { display: none; }
+.reader-note-peek mark { background: var(--selected); color: var(--accent); font-weight: 650; }
 .reader-note-saved > summary, .reader-note-legacy > summary, .reader-note-conflict summary { color: var(--accent); cursor: pointer; font-size: .875rem; overflow-wrap: anywhere; }
 .reader-note-saved > summary:focus-visible, .reader-note-legacy > summary:focus-visible, .reader-note-conflict summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
 .reader-note-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 12px 0 0; max-height: 28rem; overflow: auto; line-height: 1.8; }

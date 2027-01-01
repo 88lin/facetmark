@@ -13,6 +13,7 @@ import {
 import { post, type Bookmark } from "./api";
 import { useText } from "./locale";
 import { facetLabel, facetLabels } from "./search-facets";
+import { querySuggestionContext } from "./query-fragment";
 import "./search-tools.css";
 
 type Suggestion = { label: string; insert: string; detail: string };
@@ -41,7 +42,7 @@ export function QuerySuggestions({
   const trigger = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const descriptionId = useId();
-  const fragment = text.match(/(?:^|\s)(-?\w+:(?:"[^"]*"|[^\s]*)|[^\s]+)$/)?.[1] || "";
+  const { fragment, prefix } = querySuggestionContext(text);
   useEffect(() => {
     if (!open) return;
     const abort = new AbortController();
@@ -81,7 +82,7 @@ export function QuerySuggestions({
         ? item.insert.slice(0, colon + 1) + JSON.stringify(value)
         : item.insert;
     setOpen(false);
-    onSelect(text.slice(0, text.length - fragment.length) + insert);
+    onSelect(prefix + insert);
   };
   return (
     <details

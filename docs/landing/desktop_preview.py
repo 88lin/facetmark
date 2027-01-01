@@ -4,11 +4,11 @@
 def extend(content):
     zh = content['code'] == 'zh'
     title = '下载 Windows 桌面版' if zh else 'Download Windows desktop'
-    body = ('提供 Tauri 2 桌面应用与共享 React 19 工作台（浅色光感瓷釉 & 深色黑曜玻璃双主题），内置全局命令中心（Ctrl+Shift+P）、可折叠目录栏（Ctrl+B）、交互式 SVG 记忆关系星图与 13 工具 MCP 协作中心。无需 Key 也能使用关键词检索，原始浏览器书签只读。' if zh else
-            'Ships a Tauri 2 desktop app and shared React 19 workbench (Porcelain Light & Obsidian Dark), with Command Palette (Ctrl+Shift+P), collapsible sidebar (Ctrl+B), interactive SVG Relation Graph, and a 13-tool MCP hub. Keyword search works without keys; browser bookmarks stay read-only.')
+    body = ('安装后可直接新增一条收藏或导入浏览器导出的书签。按 Ctrl+K 搜索，点标题打开原网页，点预览在库内阅读。' if zh else
+            'Add one bookmark or import a browser export. Press Ctrl+K to search. Open the original from its title or preview the saved text in your library.')
     download = '<a href="https://github.com/88lin/facetmark/releases">' + ('前往 GitHub Releases 下载正式安装包' if zh else 'Download latest release from GitHub Releases') + '</a>'
-    note = ('提供 Windows x64 安装包、浏览器扩展 ZIP、Python wheel 与 SHA-256 校验文件。动态网页优先复用系统 Edge/Chrome（已瘦身约 124 MB）。安装包未签名，可能触发 SmartScreen 提示。' if zh else
-            'Includes Windows x64 installer, extension ZIP, Python wheel, and SHA-256 checksums. Dynamic page reading falls back to system Edge/Chrome (~124 MB leaner). Unsigned installer may show SmartScreen.')
+    note = ('下载页提供 Windows x64 安装包、扩展 ZIP、Python wheel 和 SHA-256 校验文件。安装包未签名，可能出现 SmartScreen 提示。截图来自开发版合成数据，已发布版本可能不同。' if zh else
+            'Releases include the Windows x64 installer, extension ZIP, Python wheel and SHA-256 checksums. The unsigned installer may trigger SmartScreen. Screenshots use synthetic data from development builds and may differ from the release.')
     blocks = [('p', body), ('p', download), ('callout', '', title, '<p>' + note + '</p>')]
     content['quickstart']['sections'].insert(0, ('desktop-preview', title, blocks))
     content['webui']['sections'].insert(0, ('desktop-preview', title, blocks))
@@ -30,13 +30,13 @@ def extend(content):
             say('确认数据发送范围后开始索引；可以跳过 AI，直接用关键词检索。任务显示阶段和真实失败，可取消或重试。', 'Confirm what is sent before indexing. You can skip AI and search by keyword. Tasks show stages and actual failures, with cancellation and retry.'),
         ])],
         'tabs': [('table', [say('入口', 'View'), say('用途', 'Purpose')], [
-            [say('全部书签', 'All bookmarks'), say('真实分页，文件夹／标签／站点筛选；输入词语或查询语法开始搜索。', 'Paginated browsing with folder, tag and site filters; search with words or query syntax.')],
+            [say('全部书签', 'All bookmarks'), say('按文件夹或标签筛选。查站点可输入 domain:github.com。', 'Filter by folder or tag. To search a site, try domain:github.com.')],
             [say('阅读预览', 'Reading preview'), say('正文、AI 摘要和相关书签。打开原网页使用系统浏览器，预览不丢失搜索条件。', 'Page text, AI summary and related pages. Originals open externally; preview preserves your query.')],
             [say('综合回答', 'Answer from this library'), say('位于搜索结果上方，确认后发送问题与最多 8 条来源摘要，回答附编号引用与证据局限。', 'Above search results. Confirmation sends the question and up to 8 source excerpts; answers carry numbered citations and evidence limits.')],
             [say('浏览批次', 'Saving sessions'), say('选择收藏时段，以批次范围继续检索。', 'Select a saving session and search within it.')],
             [say('任务与设置', 'Tasks and settings'), say('索引、取消、诊断、双模型连接、扩展配对和手动检查更新。', 'Indexing, cancellation, diagnostics, independent models, extension pairing and manual update checks.')],
         ])],
-        'read': [('shot', light, alt, caption, dark, alt), ('p', say('从收藏索引中打开文章，搜索条件和列表位置会保留。桌面可展开专注阅读；窄窗口以全屏阅读打开，点击“返回收藏”继续查找。展开“收藏信息与检索线索”查看来源信息；排名不是事实核查。', 'Open an article from the collection while keeping your query and list position. Expand focused reading on desktop; narrow windows use full-screen reading with a “Back to collection” action. Expand “Saved details &amp; search context” for source information; ranking is not fact checking.'))],
+        'read': [('p', say('开发版支持在新增收藏或扩展保存时写下理由。通过扩展再次保存同一链接会追加新理由，原笔记保留。用关键词可以搜到笔记。笔记包含在完整 JSON 备份中，不随共享文件夹同步，也不自动加入 AI 提示词。', 'In development builds, add a reason in the new bookmark form or the matching extension. Saving an existing link through the extension appends a new reason. Notes are keyword searchable and included in full JSON backups. Folder sync and AI prompts exclude them.')), ('shot', light, alt, caption, dark, alt), ('p', say('从收藏索引中打开文章，搜索条件和列表位置会保留。桌面可展开专注阅读；窄窗口以全屏阅读打开，点击“返回收藏”继续查找。展开“收藏信息与检索线索”查看来源信息；排名不是事实核查。', 'Open an article from the collection while keeping your query and list position. Expand focused reading on desktop; narrow windows use full-screen reading with a “Back to collection” action. Expand “Saved details &amp; search context” for source information; ranking is not fact checking.'))],
         'keys': [('table', [say('操作', 'Action'), say('结果', 'Result')], [
             ['Ctrl+K', say('聚焦搜索；支持中文输入法组合输入。', 'Focus search; IME composition is preserved.')],
             ['Ctrl+Shift+P', say('打开全局快捷命令中心，一键跳转视图、MCP 中心或切换主题。', 'Open the global Command Palette to jump to any view, MCP hub, or theme.')],

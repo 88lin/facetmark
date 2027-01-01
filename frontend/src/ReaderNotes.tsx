@@ -14,7 +14,17 @@ function fromRecord(record: Bookmark): SavedNote {
 }
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
 
-export default function ReaderNotes({ record, emptyToolbar }: { record: Bookmark; emptyToolbar?: HTMLElement | null }) {
+function notePreview(text: string, clue = "") {
+  const term = clue.trim().replace(/^"([^"]+)"$/, "$1");
+  const index = term ? text.toLowerCase().indexOf(term.toLowerCase()) : -1;
+  if (index < 0) return text.length > 220 ? text.slice(0, 220) + "…" : text;
+  const start = Math.max(0, index - 20);
+  const end = index + term.length;
+  const stop = Math.max(end, start + 220);
+  return <>{start > 0 && "…"}{text.slice(start, index)}<mark>{text.slice(index, end)}</mark>{text.slice(end, stop)}{stop < text.length && "…"}</>;
+}
+
+export default function ReaderNotes({ record, emptyToolbar, clue }: { record: Bookmark; emptyToolbar?: HTMLElement | null; clue?: string }) {
   const t = useText();
   const [state, render] = useState<State>(() => {
     const saved = fromRecord(record);
@@ -24,20 +34,36 @@ export default function ReaderNotes({ record, emptyToolbar }: { record: Bookmark
       editing: Boolean(local), conflict: Boolean(local && !local.pending && local.baseRevision !== saved.revision), canEditPending: false, error: "", message: "" };
   });
   const current = useRef(state), alive = useRef(true), lock = useRef(false), editor = useRef<HTMLTextAreaElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null), wasEditing = useRef(state.editing);
   const [busy, setBusy] = useState(false);
   const update = (next: State) => { current.current = next; if (alive.current) render(next); };
   const persist = (value: NoteDraft) => { try { return writeNoteDraft(localStorage, value); } catch { return false; } };
   const clear = () => { try { return removeNoteDraft(localStorage, record.bookmark_id); } catch { return false; } };
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  useEffect(() => {
-    const incoming = fromRecord(record), previous = current.current;
+  const applyIncoming = (incoming: SavedNote) => {
+    const previous = current.current;
     if (incoming.revision <= previous.saved.revision || previous.local.pending) return;
     const dirty = previous.local.draft !== previous.saved.note;
     const local = dirty ? previous.local : { ...previous.local, draft: incoming.note, baseRevision: incoming.revision };
     if (!dirty) clear();
     update({ ...previous, saved: incoming, local, conflict: dirty });
-  }, [record.note_revision, record.note, record.note_updated_at, record.legacy_note_text]);
+  };
+  useEffect(() => { applyIncoming(fromRecord(record)); }, [record.note_revision, record.note, record.note_updated_at, record.legacy_note_text]);
+  useEffect(() => {
+    const controller = new AbortController();
+    api<unknown>(`/admin/library/bookmarks/${record.bookmark_id}/note`, { signal: controller.signal })
+      .then(value => {
+        const incoming = savedNote(value);
+        if (incoming && incoming.bookmark_id === record.bookmark_id) applyIncoming(incoming);
+      })
+      .catch(() => { /* Keep the record snapshot when a background refresh fails. */ });
+    return () => controller.abort();
+  }, [record.bookmark_id]);
   useEffect(() => { if (state.editing && !state.local.pending) editor.current?.focus({ preventScroll: true }); }, [state.editing]);
+  useEffect(() => {
+    if (wasEditing.current && !state.editing) editButton.current?.focus({ preventScroll: true });
+    wasEditing.current = state.editing;
+  }, [state.editing]);
 
   const accepted = (value: unknown, original: NoteDraft) => {
     const result = savedNote(value), operation = original.pending;
@@ -115,9 +141,10 @@ export default function ReaderNotes({ record, emptyToolbar }: { record: Bookmark
   const change = (draft: string) => {
     const previous = current.current;
     if (lock.current || previous.local.pending) return;
-    const local = { ...previous.local, draft };
-    const retained = persist(local);
-    update({ ...previous, local, error: retained ? "" : t("本机草稿未能保留，请复制内容后保存。", "The local draft could not be retained. Copy it before saving."), message: "" });
+    const clean = draft === previous.saved.note;
+    const local = clean ? { ...previous.local, draft, baseRevision: previous.saved.revision } : { ...previous.local, draft };
+    const retained = clean ? clear() : persist(local);
+    update({ ...previous, local, conflict: clean ? false : previous.conflict, error: retained ? "" : t("本机草稿未能保留，请复制内容后保存。", "The local draft could not be retained. Copy it before saving."), message: "" });
   };
   const start = () => { update({ ...current.current, editing: true, message: "" }); };
   const dirty = state.local.draft !== state.saved.note;
@@ -125,10 +152,11 @@ export default function ReaderNotes({ record, emptyToolbar }: { record: Bookmark
     && !state.conflict && !state.error && !state.message && !state.saved.legacy_text;
   const section = <section className={`reader-notes${empty ? " is-empty" : ""}`} data-bookmark-id={record.bookmark_id} aria-label={t("我的笔记", "My note")}>
     <div className="reader-notes-heading">{!empty && <h2><StickyNote size={16} aria-hidden="true"/>{t("我的笔记", "My note")}</h2>}
-      {!state.editing && <CapsuleButton type="button" className="text-button" onClick={start}>
+      {!state.editing && <CapsuleButton ref={editButton} type="button" className="text-button" onClick={start}>
         <Pencil size={14} aria-hidden="true"/>{dirty || state.local.pending ? t("继续编辑笔记", "Continue note draft") : state.saved.note ? t("编辑笔记", "Edit note") : t("写笔记", "Write a note")}
       </CapsuleButton>}</div>
-    {!state.editing && !empty && (state.saved.note ? <details className="reader-note-saved"><summary>{t("阅读完整笔记", "Read full note")}</summary>
+    {!state.editing && !empty && (state.saved.note ? <details className="reader-note-saved">
+      <summary><span>{t("阅读完整笔记", "Read full note")}</span><span className="reader-note-peek">{notePreview(state.saved.note, clue)}</span></summary>
       <p className="reader-note-text">{state.saved.note}</p></details> : <p className="reader-note-invitation">{t("记下收藏的原因，或自己的想法。", "Remember why you saved this page, or add your own thoughts.")}</p>)}
     {!state.editing && dirty && <p className="reader-note-help" role="status">{t("未保存的草稿已保留。", "Your unsaved draft is retained.")}</p>}
     {state.editing && <form className="reader-note-editor" onSubmit={event => { event.preventDefault(); void save(); }}>

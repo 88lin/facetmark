@@ -166,6 +166,7 @@ function Workbench({
   const [loadedPage, setPage] = useState<Page | null>(null);
   const [loadedContext, setLoadedContext] = useState("");
   const [loadedScope, setLoadedScope] = useState("");
+  const [lastSearchGroup, setLastSearchGroup] = useState("");
   const [preferredLayout, setCollectionLayout] = useState(() => remember("fm-collection-layout") || "");
   const searching = Boolean(search.trim());
   const collectionLayout = preferredLayout === "grid" || preferredLayout === "list" ? preferredLayout : searching ? "list" : "grid";
@@ -458,7 +459,8 @@ function Workbench({
         try {
           await api("/stats");
           setPaired(true); setPairingRequired(false); setConnectionError("");
-        } catch {
+        } catch (error) {
+          if (!(error instanceof ApiError) || ![401, 403].includes(error.status)) throw error;
           setToken(""); setPairingRequired(true);
         }
       } else setPairingRequired(true);
@@ -607,8 +609,9 @@ function Workbench({
   const filterKey = JSON.stringify(filters);
   const resultScope = JSON.stringify([search, filterKey, summaryStatus, collectionSort, searchMode]);
   const resultContext = JSON.stringify([search, offset, filterKey, summaryStatus, collectionSort, searchMode]);
-  // Paging keeps the current scope, so the previous rows stay on screen until
-  // the next page arrives. A new query changes the scope and clears them.
+  // While refining a query, keep the last view out of the actionable page.
+  // Selection, pagination, keyboard navigation and synthesis all read page.
+  const searchGroup = searching ? JSON.stringify([filterKey, summaryStatus, collectionSort, searchMode]) : "";
   const page =
     loadedContext === resultContext || (loadedScope === resultScope && loadedPage)
       ? loadedPage
@@ -654,6 +657,7 @@ function Workbench({
         setPage(data);
         setLoadedContext(resultContext);
         setLoadedScope(resultScope);
+        setLastSearchGroup(searchGroup);
         if (data.depth) setDepth(data.depth);
         setLoading(false);
       }
@@ -746,6 +750,8 @@ function Workbench({
     return () => abort.abort();
   }, [selected, previewRevision]);
   const items = page?.items || page?.hits || [];
+  const retaining = Boolean(!page && !error && searchGroup && searchGroup === lastSearchGroup && loadedPage);
+  const visibleItems = retaining ? loadedPage?.items || loadedPage?.hits || [] : items;
   const expandedItems = searching && page?.expanded ? page.expanded : [];
   const semanticSelection = Boolean(search.trim() && searchMode === "semantic" && semantic);
   const display = semanticSelection ? "match" : searching ? searchDisplay : summaryDisplay;
@@ -1446,7 +1452,8 @@ function Workbench({
                 className="result-list"
                 ref={list}
                 aria-label={t("书签列表", "Bookmark results")}
-                aria-busy={loading || ranking}
+                inert={retaining}
+                aria-busy={loading || ranking || retaining}
               >
                 {search.trim() && (
                   <SearchAnswer
@@ -1458,14 +1465,14 @@ function Workbench({
                     onSelect={select}
                   />
                 )}
-                {error && !items.length ? null : (loading || ranking || !page) && !items.length ? (
+                {error && !items.length ? null : (loading || ranking || !page) && !visibleItems.length ? (
                   <>
                     <span role="status" className="sr-only">
                       {t("正在检索…", "Searching…")}
                     </span>
                     <Skeleton rows />
                   </>
-                ) : !items.length ? (
+                ) : !visibleItems.length ? (
                   <div className="empty collection-empty">
                     <BookmarkIcon size={36} />
                     <h2>
@@ -1513,7 +1520,7 @@ function Workbench({
                     )}
                   </div>
                 ) : (
-                  items.map((record, index) => <BookmarkCard key={record.bookmark_id} record={record} entranceOrder={index}
+                  visibleItems.map((record, index) => <BookmarkCard key={record.bookmark_id} record={record} entranceOrder={index}
                     selected={selected === record.bookmark_id}
                     indexVisible={!drawer && !focusReading}
                     checked={allMatching ? !excludedIds.includes(record.bookmark_id) : selectedIds.includes(record.bookmark_id)}

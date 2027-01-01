@@ -295,6 +295,14 @@ class ReleaseRequest(BaseModel):
 
 
 class SaveRequest(BaseModel):
+    reason: str = Field(default="", strict=True, max_length=1000)
+
+    @field_validator("reason")
+    @classmethod
+    def validate_reason(cls, value):
+        from .reading_notes import clean_reason
+        return clean_reason(value)
+
     url: str
     title: str = ""
     folder: str = ""
@@ -352,10 +360,15 @@ class KarakeepAddRequest(BaseModel):
 
 class KarakeepDeleteRequest(BaseModel):
     ids: list[str]
+    userId: str | None = Field(default=None, pattern=r"\S")
+
+
+class KarakeepDeleteUserRequest(BaseModel):
+    userId: str = Field(pattern=r"\S")
 
 
 class KarakeepSearchRequest(BaseModel):
-    """``SearchOptions`` verbatim, plus the ablation rung for experiments."""
+    """The plugin translates the Karakeep user scope to an equality filter."""
 
     query: str = ""
     filter: list[dict] = Field(default_factory=list)
@@ -636,12 +649,15 @@ def _register(app: FastAPI) -> None:  # noqa: C901 - a route table, not a branch
 
     # ---------------- writes ----------------
 
+    @app.post("/bookmark/annotated", dependencies=auth)
     @app.post("/bookmark/source", dependencies=auth)
     @app.post("/bookmark", dependencies=auth)
     async def save(req: SaveRequest, state: AppState = Depends(get_state)) -> dict:
         async with state.lock:
             try:
                 excluded = {"request_id"}
+                if not req.reason:
+                    excluded.add("reason")
                 if req.source_text is None:
                     excluded.add("source_text")
                 digest = client_operations.fingerprint("save", req.model_dump(exclude=excluded))
@@ -662,6 +678,10 @@ def _register(app: FastAPI) -> None:  # noqa: C901 - a route table, not a branch
                         record = service.bookmark_record(state.conn, bid, settings=state.settings)
                         assert record is not None
                         result = {**record, "created": result["created"], "source_saved": True}
+                    if req.reason:
+                        from .reading_notes import append_reason
+                        append_reason(state.conn, result["bookmark_id"], req.reason)
+                        result["reason_saved"] = True
                     client_operations.accept(state.conn, req.request_id, action="save", digest=digest, result=result)
                     return result
             except client_operations.ClientOperationConflict as error:
@@ -825,7 +845,7 @@ def _register(app: FastAPI) -> None:  # noqa: C901 - a route table, not a branch
         return out
 
     # -- karakeep search provider ------------------------------------------
-    # Four routes mirroring packages/shared/search.ts. They live behind the same
+    # Five routes mirroring packages/shared/search.ts. They live behind the same
     # pairing token as everything else, and they are the only endpoints that
     # write bookmarks from an external system.
 
@@ -844,7 +864,14 @@ def _register(app: FastAPI) -> None:  # noqa: C901 - a route table, not a branch
         req: KarakeepDeleteRequest, state: AppState = Depends(get_state)
     ) -> dict:
         async with state.lock:
-            return kkbridge.delete_documents(state.conn, req.ids)
+            return kkbridge.delete_documents(state.conn, req.ids, user_id=req.userId)
+
+    @app.post("/karakeep/documents/delete-user", dependencies=auth)
+    async def karakeep_delete_user(
+        req: KarakeepDeleteUserRequest, state: AppState = Depends(get_state)
+    ) -> dict:
+        async with state.lock:
+            return kkbridge.delete_user_documents(state.conn, req.userId)
 
     @app.post("/karakeep/search", dependencies=auth)
     async def karakeep_search(

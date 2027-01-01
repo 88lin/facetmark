@@ -22,7 +22,7 @@ CSS_URL_RE = re.compile(r"""url\(\s*['"]?([^'")]+)['"]?\s*\)""")
 def _is_external(ref: str) -> bool:
     return (
         not ref
-        or ref.startswith(("#", "/", "http://", "https://", "mailto:", "tel:", "data:", "javascript:"))
+        or ref.startswith(("#", "http://", "https://", "mailto:", "tel:", "data:", "javascript:"))
     )
 
 
@@ -75,7 +75,7 @@ def stage(source: Path = LANDING, dest: Path | None = None) -> list[str]:
         if not clean:
             continue
         target = (out / clean).resolve()
-        if out not in target.parents or not target.is_file():
+        if clean.startswith("/") or out not in target.parents or not target.is_file():
             missing.append(ref)
     if missing:
         raise SystemExit(f"staged site has unresolved local references: {sorted(set(missing))[:20]}")

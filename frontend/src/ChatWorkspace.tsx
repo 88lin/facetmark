@@ -83,7 +83,7 @@ export function ChatWorkspace({ active, launch, setup, language, onPreview, onSe
   const historyMoreRequest = useRef<AbortController | null>(null);
   const recoveryRead = useRef<AbortController | null>(null);
   const editor = useRef<HTMLTextAreaElement>(null), messages = useRef<HTMLDivElement>(null);
-  const historyButton = useRef<HTMLButtonElement>(null);
+  const historyButton = useRef<HTMLButtonElement>(null), deleteOpener = useRef<HTMLButtonElement | null>(null);
   const nearBottom = useRef(true);
   const currentKey = currentId || "draft:" + scope.nonce;
   const draft = Object.hasOwn(drafts, currentKey) ? drafts[currentKey] : "";
@@ -604,7 +604,7 @@ export function ChatWorkspace({ active, launch, setup, language, onPreview, onSe
                 <CapsuleButton type="button" className="chat-history-open" aria-current={item.id === currentId ? "true" : undefined} onClick={() => choose(item.id)}>
                   <span>{item.title || t("未命名对话", "Untitled chat")}</span><small>{new Date(item.updated_at * 1000).toLocaleDateString(language === "zh" ? "zh-CN" : "en")}{item.running ? " · " + t("正在生成", "Generating") : ""}</small>
                 </CapsuleButton>
-                <CapsuleButton type="button" className="icon-button" disabled={item.running} aria-label={t("删除对话：", "Delete chat: ") + item.title} onClick={() => { setDeleteTarget(item); setDeleteError(""); }}><Trash2 size={15}/></CapsuleButton>
+                <CapsuleButton type="button" className="icon-button" disabled={item.running} aria-label={t("删除对话：", "Delete chat: ") + item.title} onClick={event => { deleteOpener.current = event.currentTarget; setDeleteTarget(item); setDeleteError(""); }}><Trash2 size={15}/></CapsuleButton>
               </div>)}
           {historyItems.length < historyTotal && <CapsuleButton type="button" className="secondary chat-history-more" disabled={historyBusy} onClick={() => void loadMoreHistory()}>{t("加载更多历史", "Load more history")}</CapsuleButton>}
         </div>
@@ -612,7 +612,14 @@ export function ChatWorkspace({ active, launch, setup, language, onPreview, onSe
     </Dialog.Portal></Dialog.Root>
     <Dialog.Root open={Boolean(deleteTarget)} onOpenChange={open => { if (!open && !deleteBusy) setDeleteTarget(null); }}><Dialog.Portal>
       <Dialog.Overlay className="chat-delete-overlay"/>
-      <Dialog.Content className="chat-delete-dialog" aria-describedby="chat-delete-description">
+      <Dialog.Content className="chat-delete-dialog" aria-describedby="chat-delete-description" onCloseAutoFocus={event => {
+        event.preventDefault();
+        const origin = deleteOpener.current;
+        if (origin?.isConnected) { origin.focus({ preventScroll: true }); return; }
+        const panel = document.querySelector<HTMLElement>(".chat-history-panel");
+        const fallback = panel?.querySelector<HTMLElement>(".chat-history-open, button:not([disabled])") ?? historyButton.current;
+        fallback?.focus({ preventScroll: true });
+      }}>
         <Dialog.Title>{t("删除这段对话？", "Delete this conversation?")}</Dialog.Title>
         <Dialog.Description id="chat-delete-description">{deleteTarget?.title}</Dialog.Description>
         {deleteError && <p className="error" role="alert">{deleteError}</p>}

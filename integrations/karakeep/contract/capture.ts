@@ -8,7 +8,7 @@
  * describe separately is not the same as one program agreeing with another.
  *
  * How it works. `FacetmarkProvider` is driven exactly the way karakeep drives
- * it -- environment variables, `getClient()`, then the four `SearchIndexClient`
+ * it -- environment variables, `getClient()`, then the five `SearchIndexClient`
  * methods -- with `globalThis.fetch` replaced by a recorder. Nothing about the
  * plugin is stubbed or re-implemented here; the request bodies written to
  * `wire.json` are the bytes a real karakeep would put on the socket.
@@ -143,9 +143,9 @@ const DOCS: BookmarkSearchDocument[] = [
 ];
 
 const SEARCH_FULL: SearchOptions = {
+  userId: "u1",
   query: "kubernetes 探针",
   filter: [
-    { type: "eq", field: "userId", value: "u1" },
     { type: "in", field: "id", values: ["kk-full", "kk-min"] },
   ],
   limit: 5,
@@ -183,13 +183,23 @@ step("addDocuments_retry_unbatched");
 await client.addDocuments([DOCS[1]!], { batch: false });
 
 step("deleteDocuments");
-await client.deleteDocuments(["kk-nulls", "kk-does-not-exist"]);
+await client.deleteDocuments(["kk-nulls", "kk-does-not-exist"], { userId: "u2" });
 
 step("search_full");
 const full: SearchResponse = await client.search(SEARCH_FULL);
 
 step("search_minimal");
-const minimal: SearchResponse = await client.search({ query: "sourdough" });
+const minimal: SearchResponse = await client.search({ userId: "u1", query: "sourdough" });
+
+for (const call of recorded.filter(c => c.path === "/karakeep/search")) {
+  const scope = (call.body as { filter: { field: string; value: string }[] }).filter;
+  if (!scope.some(f => f.field === "userId" && f.value === "u1")) {
+    fail(`${call.label}: the Karakeep user scope was lost`);
+  }
+}
+
+step("deleteUserDocuments");
+await client.deleteUserDocuments("u2");
 
 step("clearIndex");
 await client.clearIndex();
@@ -217,9 +227,7 @@ for (const [name, r] of [["search_full", full], ["search_minimal", minimal]] as 
       fail(`${name}: hit score is ${typeof h.score}`);
     }
   }
-  // Both are required in karakeep's SearchResponse. A route that omits either
-  // one type-checks here and breaks there, which is exactly the class of bug
-  // a single-language test cannot see.
+  // Karakeep allows an unknown total. Facetmark always returns its mapped count.
   if (typeof r.totalHits !== "number") fail(`${name}: totalHits is ${typeof r.totalHits}`);
   if (typeof r.processingTimeMs !== "number") {
     fail(`${name}: processingTimeMs is ${typeof r.processingTimeMs}`);

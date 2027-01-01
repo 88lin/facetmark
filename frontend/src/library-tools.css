@@ -18,7 +18,7 @@
 @media(prefers-reduced-motion:reduce){.library-summary-selection{transition:none}}
 @media(forced-colors:active){.library-summary-selection{border-color:ButtonText}.library-summary-selection[data-selected=true]{border-color:Highlight}.library-selection-mark{forced-color-adjust:none;border-color:ButtonText;background:Canvas}.library-summary-selection[data-selected=true] .library-selection-mark{background:Highlight;border-color:Highlight;color:HighlightText}}
 .library-tools .action-short{display:none}
-.library-tools .library-add{--button-bg:var(--accent-solid);--button-fg:var(--on-accent);--button-bg-hover:var(--accent-solid-hover);--button-bg-pressed:var(--accent-solid-hover);border-color:rgba(255,255,255,0.16);background-image:linear-gradient(180deg,rgba(255,255,255,0.18) 0%,rgba(255,255,255,0) 58%);box-shadow:inset 0 1px 0 rgba(255,255,255,0.34),var(--pill-shadow)}
+.library-tools .library-add{--button-bg:var(--accent-solid);--button-fg:var(--on-accent);--button-bg-hover:var(--accent-solid-hover);--button-bg-pressed:var(--accent-solid-hover);border-color:transparent;box-shadow:var(--pill-shadow)}
 .library-manage{position:relative}
 .library-manage>summary{display:flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;cursor:pointer;list-style:none;font-size:.8125rem;font-weight:580;color:var(--secondary-ink);border:1px solid var(--rule);background:var(--inset);border-radius:var(--radius-pill);transition:border-color 160ms ease,background-color 160ms ease,color 160ms ease}
 .library-manage>summary::-webkit-details-marker{display:none}

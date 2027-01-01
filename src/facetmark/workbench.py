@@ -255,6 +255,17 @@ def browse(conn, *, limit=40, offset=0, folder=None, tag=None, domain=None, sess
             facets.append("url")
         item["facets"] = facets
     add_match_context(conn, items, parsed)
+    # Only mark an exact clue in a saved note on the visible page. Neither
+    # the note nor a snippet belongs in the collection response.
+    clue = parsed.plain_text.strip().casefold()
+    if clue and items:
+        visible = {item["bookmark_id"]: item for item in items}
+        for bid, note in conn.execute(
+            "SELECT bookmark_id,note FROM bookmark_note WHERE bookmark_id IN "
+            "(SELECT value FROM json_each(?))", (json.dumps(list(visible)),),
+        ):
+            if clue in note.casefold():
+                visible[bid]["note_match"] = True
     return {
         "items": items,
         "total": total,

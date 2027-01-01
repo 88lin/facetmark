@@ -19,6 +19,7 @@ export type Bookmark = {
   date_added?: number;
   body_text?: string;
   note?: string;
+  note_match?: boolean;
   note_revision?: number;
   note_updated_at?: number;
   legacy_note_text?: string;

@@ -1,20 +1,20 @@
 /**
  * A karakeep Search plugin that forwards ranking to a facetmark service.
  *
- * karakeep's search is a plugin (`packages/shared/search.ts`): four methods, and
+ * karakeep's search is a plugin (`packages/shared/search.ts`): five methods, and
  * nothing else in the codebase assumes MeiliSearch is behind them. This file is
  * the whole TypeScript side of the integration -- all the retrieval logic lives
  * in the Python service, reachable over HTTP on localhost.
  *
  * WHAT IS AND IS NOT CHECKED. `integrations/karakeep/typecheck` runs `tsc` over
  * this file against hand-written stubs of karakeep's two interface modules, so
- * the four method signatures below are known to satisfy `SearchIndexClient` and
+ * the five method signatures below are known to satisfy `SearchIndexClient` and
  * the registration in ../index.ts is known to typecheck. The stubs are pinned to
  * upstream by git blob SHA; `npm run check-drift` says whether they are stale.
  *
  * The bytes are checked too, as of the wire contract in `../../contract`. That
  * harness drives this class the way karakeep drives it -- environment variables,
- * `getClient()`, the four methods -- with `globalThis.fetch` replaced by a
+ * `getClient()`, the five methods -- with `globalThis.fetch` replaced by a
  * recorder, and commits the resulting request bodies. `tests/test_karakeep_-
  * contract.py` replays those exact bodies through the real FastAPI app and
  * commits the replies, which the capture then feeds back here. So each language
@@ -33,7 +33,7 @@
  *      `exports` map in `packages/plugins/package.json`
  *   3. add `await import("@karakeep/plugins/search-facetmark");` to
  *      `loadAllPlugins()` in `packages/shared-server/src/plugins.ts`, AFTER the
- *      `search-meilisearch` line -- `PluginManager.getClient` returns the last
+ *      `search-turbopuffer` line -- `PluginManager.getClient` returns the last
  *      registered provider, so ordering is what decides which one serves search
  *   4. set FACETMARK_URL and FACETMARK_TOKEN (from `facetmark token`)
  *
@@ -45,6 +45,7 @@
 import type { PluginProvider } from "@karakeep/shared/plugins";
 import type {
   BookmarkSearchDocument,
+  DeleteDocumentsOptions,
   IndexingOptions,
   SearchIndexClient,
   SearchOptions,
@@ -106,15 +107,22 @@ class FacetmarkClient implements SearchIndexClient {
     await this.call("/karakeep/documents", { documents, embed: true });
   }
 
-  async deleteDocuments(ids: string[], _options?: IndexingOptions): Promise<void> {
+  async deleteDocuments(ids: string[], options?: DeleteDocumentsOptions): Promise<void> {
     if (ids.length === 0) return;
-    await this.call("/karakeep/documents/delete", { ids });
+    await this.call("/karakeep/documents/delete", { ids, userId: options?.userId });
+  }
+
+  async deleteUserDocuments(userId: string): Promise<void> {
+    await this.call("/karakeep/documents/delete-user", { userId });
   }
 
   async search(options: SearchOptions): Promise<SearchResponse> {
+    if (!options.userId?.trim()) throw new Error("Karakeep search requires a userId");
+    // Karakeep v0.36 supplies the owner separately. The bridge uses an
+    // equality filter so older Facetmark search endpoints understand it too.
     const reply = await this.call<FacetmarkSearchReply>("/karakeep/search", {
       query: options.query ?? "",
-      filter: options.filter ?? [],
+      filter: [{ type: "eq", field: "userId", value: options.userId }, ...(options.filter ?? [])],
       limit: options.limit ?? 20,
       offset: options.offset ?? 0,
       sort: options.sort ?? [],

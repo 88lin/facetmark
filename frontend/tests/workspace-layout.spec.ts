@@ -342,7 +342,7 @@ test("reading text has a clear scale, progress stays below the article and missi
   await expect(page.locator(".body-text")).toBeVisible();
   const sizes = await page.evaluate(() => ({
     title: parseFloat(getComputedStyle(document.querySelector(".preview-title h1")!).fontSize),
-    body: parseFloat(getComputedStyle(document.querySelector(".reading")!).fontSize),
+    body: parseFloat(getComputedStyle(document.querySelector(".body-text p")!).fontSize),
     heading: parseFloat(getComputedStyle(document.querySelector(".body-text h2")!).fontSize),
   }));
   expect(sizes.body).toBe(17); expect(sizes.title).toBeGreaterThan(sizes.body * 1.5);

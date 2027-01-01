@@ -107,12 +107,10 @@ ZH = {
 
 ZH["index"] = {
     "kicker": "\u672c\u5730\u4f18\u5148\u7684\u4e66\u7b7e\u68c0\u7d22",
-    "h1": "只记得一点，<br><em>也能找到那一篇。</em>",
-    "lede": (
-        "把浏览器里的书签变成可搜索的个人资料库。用关键词、内容描述或保存时间找回页面，再顺着来源继续阅读。数据保存在你运行 facetmark 的电脑或服务器上。"
-    ),
+    "h1": "想起一句话，<br><em>找回那一页。</em>",
+    "lede": "把书签和随手记下的理由留在自己的资料库。用标题、笔记或存过的正文找回网页，关键词搜索无需配置 AI。",
     "cta": [("开始使用", "quickstart.zh.html", True), ("了解应用界面", "webui.zh.html", False)],
-    "chips": [("运行环境", "Python 3.10+"), ("存储", "SQLite"), ("开源许可", "MIT")],
+    "chips": [("命令行", "Python 3.10+"), ("存储", "SQLite"), ("开源许可", "MIT")],
     "term_title": "facetmark demo --size 60",
     "term_note": (
         "\u8fd9\u662f <code>facetmark demo</code> \u7684\u771f\u5b9e\u8f93\u51fa\uff0c\u5b83"
@@ -182,8 +180,7 @@ ZH["index"] = {
         ),
         (
             '<b>\u5185\u5bb9\u9762</b><br><span class="tiny">\u7a20\u5bc6\u5411\u91cf</span>',
-            "\u9875\u9762\u6b63\u6587\u62bd\u53d6\u540e\u7684\u5d4c\u5165\uff0c\u4e0d\u662f"
-            "\u6807\u9898\u7684\u3002",
+            "由标题、摘要、上下文和截取的正文构成。个人笔记不进入向量。",
             "\u6362\u8bf4\u6cd5\u3002\u8bcd\u5fd8\u4e86\u3001\u610f\u601d\u8fd8\u5728\u7684"
             "\u90a3\u79cd\u3002",
             '<span class="badge pass">\u5f00</span><br>'
@@ -292,108 +289,23 @@ ZH["index"] = {
     "app_cta": "\u4ece\u96f6\u5f00\u59cb\u4e0a\u624b \u2192",
     # --- extension
     "shot_label": "\u5728\u6d4f\u89c8\u5668\u91cc",
-    "shot_h2": "\u4e00\u4e2a\u53ea\u548c localhost \u8bf4\u8bdd\u7684\u6269\u5c55",
-    "shot_lede": (
-        "Manifest V3\u3002\u4e3b\u673a\u6743\u9650\u53ea\u6709 "
-        "<code>http://127.0.0.1:8787/*</code> \u548c "
-        "<code>http://localhost:8787/*</code>\u3002\u5b83\u53ea\u8bbf\u95ee\u4f60\u81ea\u5df1"
-        "\u7684\u673a\u5668\uff0c\u7528\u4e00\u4e2a\u914d\u5bf9\u4ee4\u724c\u63e1\u624b\uff0c"
-        "\u5e76\u4e14\u4ece\u4e0d\u5199\u4f60\u6d4f\u89c8\u5668\u7684\u4e66\u7b7e\u5e93\u3002"
-    ),
-    "shots": [
-        (
-            "assets/popup-mock.png",
-            "facetmark \u5f39\u7a97\u641c\u7d22\u7ed3\u679c",
-            "<b>\u5f39\u7a97\u3002</b>\u6bcf\u6761\u7ed3\u679c\u90fd\u5e26\u7740\u547d\u4e2d"
-            "\u5b83\u7684\u9762\uff0c\u800c\u540c\u4e00\u6b21\u4fdd\u5b58\u4f1a\u8bdd\u91cc"
-            "\u7684\u9875\u9762\u4f1a\u5355\u72ec\u6210\u4e00\u7ec4\uff0c\u4e0d\u6df7\u8fdb"
-            "\u6392\u540d\u3002\u8fd9\u4e2a\u753b\u6846\u8ddf\u7740\u4f60\u6b63\u5728\u770b"
-            "\u7684\u8fd9\u4e2a\u9875\u9762\u5207\u4e3b\u9898\u3002",
-        ),
-        (
-            "assets/options.png",
-            "facetmark \u8bbe\u7f6e\u9875",
-            "<b>\u8bbe\u7f6e\u9875\u3002</b>\u7aef\u70b9\u3001\u914d\u5bf9\u4ee4\u724c\u3001"
-            "\u4e00\u4e2a\u53ef\u9009\u7684\u7b2c\u4e8c\u901a\u9053\uff0c\u4e00\u4e2a\u6682"
-            "\u505c\u5f00\u5173\u3002\u56db\u4e2a\u5b57\u6bb5\uff0c\u6ca1\u6709\u8d26\u53f7"
-            "\u3002",
-        ),
-    ],
-    "shot_dark": (
-        "assets/popup-mock-dark.png",
-        "\u6df1\u8272\u6a21\u5f0f\u4e0b\u7684\u540c\u4e00\u4e2a\u5f39\u7a97",
-    ),
-    "shot_dark_opts": (
-        "assets/options-dark.png",
-        "\u6df1\u8272\u6a21\u5f0f\u4e0b\u7684\u540c\u4e00\u4e2a\u8bbe\u7f6e\u9875",
-    ),
-    "shot_legend": (
-        "\u7ed3\u679c\u884c\u4e0a\u7684\u6bcf\u4e2a\u6807\u8bb0\u662f\u4ec0\u4e48\u610f\u601d",
-        [
-            (
-                "chip",
-                "about",
-                "\u547d\u4e2d\u4e86<b>\u5185\u5bb9</b>\u9762\uff1a\u6b63\u6587\u7684"
-                "\u5411\u91cf\u3002\u552f\u4e00\u4e00\u4e2a\u9ed8\u8ba4\u5f00\u7740"
-                "\u7684\u9762\u3002",
-            ),
-            (
-                "chip",
-                "asked as",
-                "\u547d\u4e2d\u4e86<b>\u610f\u56fe</b>\u9762\uff1a\u4e3a\u8fd9\u4e2a"
-                "\u9875\u9762\u751f\u6210\u7684\u95ee\u53e5\u7684\u5411\u91cf\u3002"
-                "\u9ed8\u8ba4\u5173\u95ed\u3002",
-            ),
-            (
-                "chip",
-                "words",
-                "\u547d\u4e2d\u4e86<b>\u8bcd\u9762 \u00b7 \u5206\u8bcd</b>\u9762\uff1a"
-                "FTS5\uff0c\u6309\u8bcd\u5207\u3002\u9ed8\u8ba4\u5173\u95ed\u3002",
-            ),
-            (
-                "chip",
-                "substring",
-                "\u547d\u4e2d\u4e86<b>\u8bcd\u9762 \u00b7 \u4e09\u5143\u7ec4</b>\u9762"
-                "\uff1aFTS5\uff0c\u6309\u5b57\u7b26\u5207\u3002\u9ed8\u8ba4\u5173\u95ed"
-                "\u3002",
-            ),
-            (
-                "cold",
-                "cold",
-                "\u94fe\u63a5\u770b\u8d77\u6765\u5df2\u7ecf\u6b7b\u4e86\uff0c\u8fd9"
-                "\u4e00\u884c\u53ea\u964d\u6743\uff0c\u4e0d\u5220\u3002\u4e3a\u4ec0"
-                "\u4e48\uff0c\u95ee <code>facetmark health</code>\u3002",
-            ),
-            (
-                "group",
-                "saved around these",
-                "\u5355\u72ec\u7684\u7b2c\u4e8c\u7ec4\uff0c\u6cbf\u4f1a\u8bdd\u8fb9"
-                "\u548c\u8bed\u4e49\u8fb9\u8d70\u4e00\u8df3\u5f97\u5230\u3002\u6c38"
-                "\u8fdc\u4e0d\u6df7\u8fdb\u4e0a\u9762\u7684\u6392\u540d\u3002",
-            ),
-        ],
-    ),
-    "shot_note": (
-        "\u8fd9\u4e9b\u662f\u7528 mock \u6570\u636e\u6e32\u67d3\u7684\u754c\u9762\u9884"
-        "\u89c8\uff0c\u4e0d\u662f\u771f\u5b9e\u5e93\u7684\u622a\u56fe \u2014\u2014 \u771f\u7684"
-        "\u622a\u4e00\u5f20\uff0c\u7b49\u4e8e\u628a\u67d0\u4e2a\u4eba\u7684\u6d4f\u89c8\u5386"
-        "\u53f2\u8d34\u5230\u516c\u5f00\u7f51\u9875\u4e0a\u3002"
-    ),
+    "shot_h2": "趁页面还开着，记下为什么收藏",
+    "shot_lede": "Chromium 扩展与本机服务配对后，可只保存链接，也可以一起保存正文。后台读取排队页面需要另行授予站点权限。",
+    "shots": [["assets/popup-mock.png", "保存操作与关键词结果", "<b>弹窗</b>　可写下能搜到的个人笔记。用上下键选择结果，按回车打开。"], ["assets/options.png", "本机服务与页面读取设置", "<b>设置</b>　检查服务连接、暂停正文读取，或确认上次的保存结果。"]],
+    "shot_dark": ["assets/popup-mock-dark.png", "深色弹窗"],
+    "shot_dark_opts": ["assets/options-dark.png", "深色设置页"],
+    "shot_legend": ["保存到哪里", [["chip", "链接", "网址和标题保存在 Facetmark 书库。"], ["chip", "正文", "提取当前页面中的文字，供稍后阅读。保存前请检查登录后的私人内容。"], ["group", "笔记", "收藏理由存入个人笔记，不随共享文件夹同步。"]]],
+    "shot_note": "图为开发版在 Chromium 中使用合成数据的实拍。已发布版的功能和布局可能有所不同。",
     "meas_label": "\u8bc1\u636e",
-    "meas_h2": "\u56db\u4e2a\u529f\u80fd\u88ab\u5b9e\u6d4b\uff0c\u56db\u4e2a\u90fd\u8f93\u4e86\u3002\u5b83\u4eec\u73b0\u5728\u662f\u5173\u7684\u3002",
-    "meas_lede": (
-        "\u8fd9\u4e2a\u9879\u76ee\u6709\u610f\u601d\u7684\u90e8\u5206\u4e0d\u662f\u90a3\u4e9b"
-        "\u6210\u529f\u7684\u529f\u80fd\uff0c\u800c\u662f\u90a3\u4e9b\u5199\u5b8c\u4e86\u3001"
-        "\u9884\u6ce8\u518c\u4e86\u3001\u6d4b\u5b8c\u4e86\u3001\u7136\u540e\u88ab\u5173\u6389"
-        "\u7684 \u2014\u2014 \u5305\u62ec\u4e00\u4e2a\u5df2\u7ecf\u53d1\u51fa\u53bb\u7684\u3002"
-    ),
+    "meas_h2": "检索默认值是怎么选的",
+    "meas_lede": "W1 用同一个书签库的 479 条查询比较不同组合。这里的召回率只代表这次实验。",
     "meas_stats": [
         (
             "0.643",
             "479 \u6761\u771f\u5b9e\u67e5\u8be2\u3001\u5355\u4e00\u4e2a\u9762\u7684 Recall@5",
             "good",
         ),
-        ("\u22125.4pp", "\u56db\u4e2a\u9762\u5168\u6253\u5f00\u7684\u4ee3\u4ef7", "bad"),
+        ("\u22125.4pp", "A 到 B 加入两路关键词后的变化", "bad"),
         (
             "\u221218.83pp",
             "\u5df2\u7ecf\u53d1\u51fa\u53bb\u7684\u60c5\u666f\u95e8\u7684\u4ee3\u4ef7",
@@ -407,25 +319,7 @@ ZH["index"] = {
         ("<b>C</b> \u56db\u4e2a\u9762\u5168\u4e0a", "0.635", 63.5, False),
         ("<b>D</b> \uff0b\u4e0a\u4e0b\u6587\uff0b\u56fe", "0.639", 63.9, False),
     ],
-    "meas_body": (
-        "<p>\u4e09\u6761\u6807\u51c6\u5728\u8dd1\u4e4b\u524d\u5c31\u5199\u597d\u4e86\u3002"
-        "\u4e09\u6761\u5168\u6ca1\u8fbe\u5230\u3002\u878d\u5408\u4ed8\u51fa\u4e86 5.4 \u4e2a"
-        "\u767e\u5206\u70b9\u7684 Recall@5\uff0c\u5e76\u4e14\u628a\u67e5\u8be2\u53d8\u6162"
-        "\u4e86 3.5 \u500d \u2014\u2014 p50 \u4ece 148 ms \u5230 526 ms\u3002\u56db\u9762"
-        "\u878d\u5408\u7684\u9ed8\u8ba4\u5f53\u5929\u5c31\u64a4\u4e86\u3002</p>"
-        "<p>\u90a3\u4e00\u8f6e\u91cc\u6d3b\u4e0b\u6765\u4e24\u4e2a\uff0c\u73b0\u5728\u90fd"
-        "\u5728\u8dd1\uff1a\u56fe\u6269\u5c55\u4f5c\u4e3a\u5355\u72ec\u4e00\u7ec4\u8fd4\u56de"
-        "\uff08+2.09pp\uff0c10 \u80dc 0 \u8d1f\uff0cp=0.0019\uff09\uff0c\u4ee5\u53ca\u91cd"
-        "\u6392\u5bf9 Recall@1 \u7684\u63d0\u5347\uff08+4.80pp\uff0cCI95 [+1.46, +8.35]"
-        "\uff09\u3002</p>"
-        "<p>\u7136\u540e\u662f\u60c5\u666f\u95e8\u3002\u5b83\u5728\u81ea\u5df1\u7684 holdout "
-        "\u4e0a\u8d62\u4e86\uff08+3.09pp\uff0c19 \u80dc 0 \u8d1f\uff0cp=3.8e\u22126\uff09"
-        "\u5e76\u4e14\u53d1\u4e86\u51fa\u53bb\u3002\u4e4b\u540e\u53e6\u5efa\u7684 361 \u6761"
-        "\u63a2\u9488\u96c6\u95ee\u4e86\u53e6\u4e00\u4e2a\u95ee\u9898 \u2014\u2014 \u5b83\u5728"
-        "<em>\u4e0d\u8be5</em>\u89e6\u53d1\u7684\u67e5\u8be2\u4e0a\u89e6\u53d1\u4e86\u4f1a"
-        "\u600e\u6837\uff1f\u7b54\u6848\u662f <b>\u221218.83pp</b>\uff0c3 \u80dc 71 \u8d1f"
-        "\u3002\u9ed8\u8ba4\u56de\u6eda\u4e86\u3002</p>"
-    ),
+    "meas_body": "<p>内容向量 A 的 Recall@5 为 0.643。加入两路关键词的 B 降到 0.589，加入意图的 C 回到 0.635。A 与 C 的中位延迟分别为 148 和 526 毫秒。</p><p>当前默认语义搜索使用内容向量和冷链接衰减，关联结果单独展示。重排仅在选用相应配置时启用。日常关键词检索仍可独立使用。</p>",
     "meas_cta": "\u770b\u5b8c\u6574\u7684\u4e5d\u4e2a\u7ed3\u679c \u2192",
     "qs_label": "\u5feb\u901f\u5f00\u59cb",
     "qs_h2": "先跑通，再逐步完善你的库",
@@ -433,13 +327,13 @@ ZH["index"] = {
         "在 Python 3.10+ 环境中安装，导入书签，然后打开应用。完整教程会带你选择模型、建立索引，并区分本机使用与服务器访问。"
     ),
     "qs_code": (
-        "python -m pip install https://github.com/88lin/facetmark/releases/download/v@@VERSION@@/facetmark-@@VERSION@@-py3-none-any.whl\nfacetmark import\nfacetmark index --no-fetch\nfacetmark serve"
+        "python -m pip install https://github.com/88lin/facetmark/releases/download/v@@VERSION@@/facetmark-@@VERSION@@-py3-none-any.whl\nfacetmark import bookmarks.html\nfacetmark serve"
     ),
     "qs_steps": [
-        "<b>本机使用。</b>在有浏览器书签的电脑上运行命令。",
+        "<b>本机使用。</b>将浏览器书签导出为 HTML，把 bookmarks.html 换成自己的文件名。",
         "<b>服务器部署。</b>先导出书签文件，再传到服务器导入。",
-        "<b>先验证流程。</b><code>--no-fetch</code> 跳过网页下载；已有的正文仍可使用。",
-        "<b>补全内容。</b>配置模型后运行 <code>facetmark index</code>。",
+        "<b>试搜关键词。</b>打开 <code>http://127.0.0.1:8787/app</code> 即可查找。",
+        "<b>补全内容。</b>配置聊天和向量模型后运行 <code>facetmark index</code>。",
         '<a href="quickstart.zh.html">按完整教程操作 →</a>',
     ],
     "qs_offline": (
@@ -519,8 +413,7 @@ ZH["index"] = {
         ),
         (
             "完全不用大模型能用吗？",
-            "<p>能，会差，而且它会告诉你差在哪。不接模型，你保留两个词面、整套保存会话和域名图。你失去内容面 —— 就是测得最好的那个 —— "
-            "和意图面。</p><p>折中方案：只跑一个本地嵌入模型支撑内容面，不接 chat 模型。你失去摘要和生成意图，保住换说法搜索。</p>",
+            "<p>可以。导入、笔记和关键词检索都不需要配置模型。命令行也可以在 <code>facetmark search --quick</code> 后面加上关键词。</p><p>生成摘要需要聊天连接。用命令行建立完整索引需要同时配置聊天和向量模型。</p>",
         ),
         (
             "建索引需要多少时间和费用？",
@@ -528,8 +421,7 @@ ZH["index"] = {
         ),
         (
             "为什么默认只开一个面？",
-            "<p>因为四面融合在 479 条真实查询上被测了，结果比单独用内容面<em>低</em> 5.4 个百分点的 Recall@5，延迟还高 3.5 倍。</p><p>机制也写下来了：平权重的 RRF "
-            "下，两个弱面碰巧的一致（0.0279）能投赢一个强面的确定（0.0164）。四个面都还在，都还有测试。<code>--config C</code> 一下就全打开了，你可以自己看。</p>",
+            "<p>W1 中内容向量的 Recall@5 为 0.643，四路融合为 0.635。后者的中位延迟从 148 毫秒增加到了 526 毫秒。可用 <code>--config C</code> 对比四路融合。</p>",
         ),
         (
             "适合用来做什么？",
@@ -673,7 +565,7 @@ ZH["quickstart"] = {
                 ("cb", "shell", "facetmark index\nfacetmark stats"),
                 (
                     "p",
-                    "索引会依次抓取网页、准备摘要与向量、整理浏览批次和关联。具体阶段取决于模型配置。抓取遵守网站限制，大型书签库可能需要较长时间。",
+                    "命令行完整索引需要聊天和向量模型。它会抓取网页、准备摘要与向量、整理浏览批次和关联。抓取遵守网站限制，大型书签库可能需要较长时间。",
                 ),
                 (
                     "callout",
@@ -1199,7 +1091,7 @@ ZH["guide"] = {
                 (
                     "p",
                     "选中的每个面各返回最多 <code>CANDIDATES_PER_FACET</code> 条候选。RRF 按 <code>sum_f w_f / (k + rank_f)</code> "
-                    "合并，<code>k = 60</code>。然后按顺序跑上下文、衰减、重排；一跳图扩展作为<em>单独一组</em>返回 —— "
+                    "合并，<code>k = 60</code>。上下文、衰减和重排按配置启用，一跳图扩展作为<em>单独一组</em>返回 —— "
                     "不混进排名，因为当初测的就是它作为“补充”的效果，不是“替代”。",
                 ),
                 (
@@ -1409,7 +1301,7 @@ ZH["guide"] = {
                         ],
                         [
                             "karakeep 桥",
-                            "<code>POST /karakeep/documents</code> · <code>POST /karakeep/documents/delete</code> · "
+                            "<code>POST /karakeep/documents</code> · <code>POST /karakeep/documents/delete</code> · <code>POST /karakeep/documents/delete-user</code> · "
                             "<code>POST /karakeep/search</code> · <code>POST /karakeep/clear</code> · <code>GET "
                             "/karakeep/stats</code>",
                         ],
@@ -1799,10 +1691,10 @@ ZH["guide"] = {
                 (
                     "steps",
                     [
-                        "把插件拷进 karakeep 的插件包。",
+                        "本说明适用于 Karakeep v0.36.0 与对应的 Facetmark 开发版。将插件复制到 Karakeep 的插件包。",
                         "在 exports 映射里注册它。",
-                        "在 meilisearch <b>之后</b>加载，因为插件管理器发出去的是最后注册的那个提供者。",
-                        "把它指向一个在跑的 facetmark 服务。",
+                        "在 search-turbopuffer <b>之后</b>加载。插件管理器使用最后注册的搜索服务。",
+                        "建议每人使用独立的 Facetmark 资料库。用户筛选在排序之后生效。",
                     ],
                 ),
                 (
@@ -1821,7 +1713,7 @@ ZH["guide"] = {
                     "cb",
                     "ts",
                     "// packages/shared-server/src/plugins.ts 的 loadAllPlugins()\n"
-                    'await import("@karakeep/plugins/search-meilisearch");\n'
+                    'await import("@karakeep/plugins/search-turbopuffer");\n'
                     'await import("@karakeep/plugins/search-facetmark");  // 必须在后面',
                 ),
                 (
@@ -2155,7 +2047,7 @@ ZH["guide"] = {
                         [
                             "<code>export [FILE] [QUERY]</code>",
                             "把库、或者一条过滤查询选中的那部分，写成 <code>import</code> 能读回来的 "
-                            "JSON。只接受过滤器——排序结果的前几条不是备份。派生数据不写进去，<code>index</code> 会重建。",
+                            "JSON。只接受过滤器——排序结果的前几条不是备份。加上 <code>--full</code> 可恢复已存正文、笔记、摘要和范围内的对话。导入后需要重建向量。",
                             "<code>--full</code>",
                         ],
                         [
@@ -2339,7 +2231,7 @@ ZH["measured"] = {
                 ),
                 (
                     "p",
-                    "融合付出了 <b>5.4pp</b> 的 Recall@5，并且慢了 <b>3.5 倍</b>。A 档分类型看：内容型 <b>0.959</b>、模糊型 <b>0.706</b>、情景型 "
+                    "从 A 到 B 的 Recall@5 下降了 <b>5.43 个百分点</b>。C 为 0.635，中位延迟约为 A 的 <b>3.5 倍</b>。A 档分类型看：内容型 <b>0.959</b>、模糊型 <b>0.706</b>、情景型 "
                     "<b>0.279</b>。",
                 ),
                 ("h3", "它为什么输"),
@@ -2360,7 +2252,7 @@ ZH["measured"] = {
                             "9 ms",
                         ],
                         [
-                            "重排，对 Recall@1",
+                            "实验重排，对 Recall@1",
                             "<b>+4.80pp</b> CI95 [+1.46, +8.35]",
                             "45 / 22",
                             "0.0067",
@@ -2370,7 +2262,7 @@ ZH["measured"] = {
                 ),
                 (
                     "p",
-                    "两个都发了出去。注意图扩展只在作为<em>补充</em>时成立 —— 单独成组返回，不合进排名。",
+                    "默认启用图扩展，结果单独成组。重排可选，默认关闭。",
                 ),
             ],
         ),
@@ -2728,7 +2620,7 @@ ZH["meta"]["integrations"] = (
 ZH["webui"] = {
     "h1": "应用使用指南",
     "lede": (
-        "在浅色光感瓷釉与深色黑曜玻璃双主题下检索书签：支持 J/K 无缝连续预览、交互式 SVG 记忆关系星图、"
+        "用关键词搜书签，打开阅读器后可用 J/K 切换文章，也能查看相关收藏。支持 "
         "Ctrl+Shift+P 快捷命令中心与 Ctrl+B 一键收放目录栏。"
     ),
     "toc_title": "本页目录",

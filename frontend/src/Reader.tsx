@@ -243,7 +243,7 @@ export default function Reader({
   }, [selected]);
   useLayoutEffect(() => {
     setSourceExpanded(!longSource);
-  }, [selected, tab, longSource]);
+  }, [selected, longSource]);
   useLayoutEffect(() => {
     if (scroller.current) scroller.current.scrollTop = scrollPositions.current[tab] || 0;
   }, [tab]);
@@ -723,7 +723,8 @@ export default function Reader({
                   aria-labelledby={`preview-tab-${tab}`}
                   tabIndex={0}
                 >
-                  {tab === "body" && !pending && !error && record && <ReaderNotes key={record.bookmark_id} record={record} emptyToolbar={noteToolbar}/>}
+                  {tab === "body" && !pending && !error && record && <ReaderNotes key={record.bookmark_id} record={record} emptyToolbar={noteToolbar}
+                    clue={hit?.note_match ? search : undefined}/>}
                   {content}
                 </div>
                 {record?.privacy_skipped && (

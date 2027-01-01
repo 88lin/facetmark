@@ -483,7 +483,9 @@ def test_one_summary_batch_renders_public_pages_and_preserves_specific_failures(
     records = {name: client.get(f"/bookmark/{bid}?body=true").json() for name, bid in ids.items()}
     assert job["items"] == {"done": 5, "total": 5, "failed": 2}, {k: v["indexed"] for k, v in records.items()}
     prompts = instances[0].prompts
-    assert len(prompts) == 3 and all(any(text in p for p in prompts) for text in (article, dynamic, description))
+    assert len(prompts) == 3
+    for path, text in (("article", article), ("app", dynamic), ("description", description)):
+        assert any(text in p for p in prompts), (path, visits, records[path]["indexed"], records[path]["source_description"])
     assert dynamic in records["app"]["body_text"] and visits.count("/app") == 1
     assert records["description"]["source_description"] == description and not records["description"]["body_text"]
     assert records["challenge"]["indexed"]["error"] == "Website verification required"

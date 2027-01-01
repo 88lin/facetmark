@@ -1,13 +1,27 @@
-import { type CompleteBody, normalizeEndpoint, type Settings } from "./api.ts";
+import { ApiError, type CompleteBody, normalizeEndpoint, type Settings } from "./api.ts";
 import { sameRequest } from "./request-value.ts";
 
-export interface PendingDelivery {
+export interface PendingProblem {
+  error?: string;
+  errorCode?: string;
+  errorStatus?: number;
+}
+
+// The worker does not know which language a settings window will use.
+export function pendingProblem(error: unknown): PendingProblem {
+  return {
+    error: (error instanceof Error ? error.message : String(error)).slice(0, 800),
+    errorCode: error instanceof ApiError ? error.code : undefined,
+    errorStatus: error instanceof ApiError ? error.status : undefined,
+  };
+}
+
+export interface PendingDelivery extends PendingProblem {
   version: 1;
   owner: string;
   body: CompleteBody;
   savedAt: number;
   rejected?: boolean;
-  error?: string;
 }
 
 export const FETCH_DELIVERIES_KEY = "fetch-deliveries";

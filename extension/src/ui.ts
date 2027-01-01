@@ -13,6 +13,7 @@ export function describeError(error: unknown): string {
     if (error.code === "source-empty") return t("pop.sourceEmpty");
     if (error.code === "source-tab-changed") return t("pop.sourceTabChanged");
     if (error.code === "source-unsupported") return t("pop.sourceUnsupported");
+    if (error.code === "reason-unsupported") return t("pop.reasonUnsupported");
   }
   return error instanceof Error ? error.message : String(error);
 }

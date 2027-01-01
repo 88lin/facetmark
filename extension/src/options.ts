@@ -257,6 +257,11 @@ async function renderPending(): Promise<void> {
       if (isSave && body.folder) meta.textContent += ` · ${body.folder}`;
       if (isSave && body.tags?.length) meta.textContent += ` · ${body.tags.join(" · ")}`;
       content.appendChild(meta);
+      if (isSave && body.reason) {
+        const note = document.createElement("pre");
+        note.textContent = body.reason;
+        content.appendChild(note);
+      }
       if (item.owner !== owner) {
         const mismatch = document.createElement("p");
         mismatch.className = "pending-error";
@@ -266,7 +271,9 @@ async function renderPending(): Promise<void> {
       if (item.error) {
         const problem = document.createElement("p");
         problem.className = "pending-error";
-        problem.textContent = item.error;
+        problem.textContent = item.errorCode
+          ? describeError(new ApiError(item.error, item.errorStatus ?? 0, item.errorCode))
+          : item.error;
         content.appendChild(problem);
       }
       if (isSave) {
